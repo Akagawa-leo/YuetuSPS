@@ -1,0 +1,7 @@
+
+spring:
+  datasource:
+    driver-class-name: com.kingbase8.Driver
+    url: jdbc:kingbase8://localhost:54321/agv_inspection
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}

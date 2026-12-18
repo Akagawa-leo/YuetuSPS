@@ -1,0 +1,32 @@
+server:
+  address: 127.0.0.1
+  port: 8088
+
+spring:
+  profiles:
+    default: demo
+  sql:
+    init:
+      mode: never
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: deleteFlag
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+agv:
+  mock-mode: true
+  control-mode: mock
+  control-timeout-ms: 3000
+  cloud-upload-enabled: false
+  cloud-upload-path: /agv/task/upload
+  easy-api-base-url: ${EASY_API_BASE_URL:}
+  easy-api-authorization: ${EASY_API_AUTHORIZATION:}
+
+dify:
+  base-url: ${DIFY_BASE_URL:http://localhost/v1}
+  api-key: ${DIFY_API_KEY:}

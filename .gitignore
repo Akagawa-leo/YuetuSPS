@@ -18,3 +18,19 @@
 .env
 .DS_Store
 Thumbs.db
+
+# AGV services and local-only configuration
+/backend/target/
+/backend/config/
+/backend/logs/
+/backend/data/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/coverage/
+/frontend/public/libs/easyplayer/
+/frontend/public/images/
+.env.*
+!.env.example
+*.local.yml
+*.local.properties
+Yuetu-*.json
