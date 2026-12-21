@@ -6,7 +6,7 @@ public class CameraController : MonoBehaviour
 {
 
     [SerializeField]
-    [Header("…„œÒª˙")]
+    [Header("ÊëÑÂÉèÊú∫")]
     private Camera[] cameras;
 
     private static Camera[] _cameras;
@@ -15,17 +15,24 @@ public class CameraController : MonoBehaviour
     {
         cameras = GetComponentsInChildren<Camera>();
         _cameras = cameras;
+        SimulationRuntime.RegisterCameras(_cameras);
         ReSetCamera();
     }
 
     public void ReSetCamera()
     {
-        foreach (var cam in _cameras)
+        if (_cameras == null || _cameras.Length == 0)
         {
-            cam.transform.position = new Vector3(cam.transform.position.x, (float)Config.Instance.cameraHeight, cam.transform.position.z);
-            cam.transform.rotation = Quaternion.Euler((float)Config.Instance.cameraAngle, cam.transform.rotation.eulerAngles.y, cam.transform.rotation.eulerAngles.z);
-            float radian = 2 * Mathf.Atan(12f / (float)Config.Instance.cameraFocal);
-            cam.fieldOfView = Mathf.Rad2Deg * radian;
+            _cameras = GetComponentsInChildren<Camera>();
+            SimulationRuntime.RegisterCameras(_cameras);
+        }
+        try
+        {
+            SimulationRuntime.ApplyCameraSettings(_cameras, Config.Instance);
+        }
+        catch (SimulationValidationException ex)
+        {
+            Debug.LogWarning("Camera settings rejected: " + ex.Message);
         }
     }
 }

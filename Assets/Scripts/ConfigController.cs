@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -16,45 +15,55 @@ public class ConfigController : MonoBehaviour
     public void LoadDefaultConfig()
     {
         inputs = GetComponentsInChildren<TMP_InputField>();
-        var defaultConfig = Config.Instance;
+        RefreshInputs();
+        Deactivate();
+    }
+
+    public static void RefreshInputs()
+    {
+        if (inputs == null)
+        {
+            return;
+        }
+        var config = Config.Instance;
         foreach (var input in inputs)
         {
             switch (input.name)
             {
                 case "UrlInput":
-                    input.text = defaultConfig.url;
+                    input.text = config.url;
                     break;
                 case "IntervalInput":
-                    input.text = defaultConfig.interval.ToString();
-                    break;  
+                    input.text = config.interval.ToString();
+                    break;
                 case "NameInput":
-                    input.text = defaultConfig.name;
+                    input.text = config.name;
                     break;
                 case "LuminanceInput":
-                    input.text = defaultConfig.luminance.ToString();
+                    input.text = config.luminance.ToString();
                     break;
                 case "LengthInput":
-                    input.text = defaultConfig.length.ToString();
+                    input.text = config.length.ToString();
                     break;
                 case "CameraHeightInput":
-                    input.text = defaultConfig.cameraHeight.ToString();
+                    input.text = config.cameraHeight.ToString();
                     break;
                 case "CameraAngleInput":
-                    input.text = defaultConfig.cameraAngle.ToString();
+                    input.text = config.cameraAngle.ToString();
                     break;
                 case "CameraFocalInput":
-                    input.text = defaultConfig.cameraFocal.ToString();
+                    input.text = config.cameraFocal.ToString();
                     break;
             }
-
-            
         }
-
-        Deactivate();
     }
 
     public void Activate()
     {
+        if (inputs == null)
+        {
+            return;
+        }
         foreach (var input in inputs)
         {
             var cb = input.colors;
@@ -66,86 +75,102 @@ public class ConfigController : MonoBehaviour
 
     public static void ImportConfig()
     {
-        foreach(var input in inputs)
+        try
         {
-            switch (input.name)
-            {
-                case "UrlInput":
-                    input.text = Config.Instance.url;
-                    break;
-                case "IntervalInput":
-                    input.text = Config.Instance.interval.ToString();
-                    break;
-                case "LuminanceInput":
-                    input.text = Config.Instance.luminance.ToString();
-                    break;
-                case "LengthInput":
-                    input.text = Config.Instance.length.ToString();
-                    break;
-                case "CameraHeightInput":
-                    input.text = Config.Instance.cameraHeight.ToString();
-                    break;
-                case "CameraAngleInput":
-                    input.text = Config.Instance.cameraAngle.ToString();
-                    break;
-                case "CameraFocalInput":
-                    input.text = Config.Instance.cameraFocal.ToString();
-                    break;
-            }
+            SimulationRuntime.ApplyConfig(Config.Instance);
         }
-
-        TunnerController tunnerController = new TunnerController();
-        tunnerController.ReBuildTunnel();
-        CameraController cameraController = new CameraController();
-        cameraController.ReSetCamera();    
-        FlawAdder flawAdder = new FlawAdder();
-        flawAdder.AddFlawBatch(Config.Instance.flawList.flaws);
-
-        SoundAdder soundAdder = new SoundAdder();
-        soundAdder.AddSoundBatch(Config.Instance.soundList.sounds);
+        catch (SimulationValidationException ex)
+        {
+            Debug.LogWarning("Config rejected: " + ex.Message);
+            return;
+        }
+        RefreshInputs();
     }
 
     public void SaveConfig()
     {
-        var config = Config.Instance;
+        var candidate = SimulationRuntime.CaptureConfig();
         foreach (var input in inputs)
         {
             switch (input.name)
             {
                 case "UrlInput":
-                    config.url = input.text;
+                    candidate.url = input.text;
                     break;
                 case "IntervalInput":
-                    config.interval=float.Parse(input.text);
+                    if (!SimulationParameterRules.TryParseFloat(input.text, out candidate.interval))
+                    {
+                        Debug.LogWarning("Config rejected: interval is not a valid number.");
+                        return;
+                    }
                     break;
                 case "NameInput":
-                    config.name = input.text;
+                    candidate.name = input.text;
                     break;
                 case "LuminanceInput":
-                    config.luminance = float.Parse(input.text);
+                    float luminance;
+                    if (!SimulationParameterRules.TryParseFloat(input.text, out luminance))
+                    {
+                        Debug.LogWarning("Config rejected: luminance is not a valid number.");
+                        return;
+                    }
+                    candidate.luminance = luminance;
                     break;
                 case "LengthInput":
-                    config.length = int.Parse(input.text);
+                    if (!SimulationParameterRules.TryParseInt(input.text, out candidate.length))
+                    {
+                        Debug.LogWarning("Config rejected: length is not a valid integer.");
+                        return;
+                    }
                     break;
                 case "CameraHeightInput":
-                    config.cameraHeight = float.Parse(input.text);
+                    float cameraHeight;
+                    if (!SimulationParameterRules.TryParseFloat(input.text, out cameraHeight))
+                    {
+                        Debug.LogWarning("Config rejected: camera height is not a valid number.");
+                        return;
+                    }
+                    candidate.cameraHeight = cameraHeight;
                     break;
                 case "CameraAngleInput":
-                    config.cameraAngle = float.Parse(input.text);
+                    float cameraAngle;
+                    if (!SimulationParameterRules.TryParseFloat(input.text, out cameraAngle))
+                    {
+                        Debug.LogWarning("Config rejected: camera angle is not a valid number.");
+                        return;
+                    }
+                    candidate.cameraAngle = cameraAngle;
                     break;
                 case "CameraFocalInput":
-                    config.cameraFocal = float.Parse(input.text);
+                    float cameraFocal;
+                    if (!SimulationParameterRules.TryParseFloat(input.text, out cameraFocal))
+                    {
+                        Debug.LogWarning("Config rejected: camera focal is not a valid number.");
+                        return;
+                    }
+                    candidate.cameraFocal = cameraFocal;
                     break;
             }
         }
-        //Config.SaveConfig(config);
-        TunnerController tunnerController = new TunnerController();
-        tunnerController.ReBuildTunnel();
+
+        try
+        {
+            SimulationRuntime.ApplyConfig(candidate);
+        }
+        catch (SimulationValidationException ex)
+        {
+            Debug.LogWarning("Config rejected: " + ex.Message);
+            return;
+        }
         Deactivate();
     }
 
     public void Deactivate()
     {
+        if (inputs == null)
+        {
+            return;
+        }
         foreach (var input in inputs)
         {
             var cb = input.colors;

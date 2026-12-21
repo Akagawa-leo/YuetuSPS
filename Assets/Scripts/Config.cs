@@ -19,18 +19,33 @@ public class Config
     public FlawList flawList;
     public SoundList soundList;
 
-    private static Config Default = new Config()
+    public Config()
     {
-        url = "http://localhost:8888/tea",
-        interval = 0.5f,
-        luminance = 1.0,
-        length = 10,
-        cameraHeight = 4.2,
-        cameraAngle = 0.0,
-        cameraFocal = 35.0,
-        flawList = new FlawList() { flaws = new List<Flaw>() },
-        soundList = new SoundList() { sounds = new List<Sound>() }
-    };
+        flawList = new FlawList() { flaws = new List<Flaw>() };
+        soundList = new SoundList() { sounds = new List<Sound>() };
+    }
+
+    public static Config CreateDefault()
+    {
+        return new Config()
+        {
+            url = "http://localhost:8888/tea",
+            interval = 0.5f,
+            name = "spsConfig",
+            luminance = 1.0,
+            length = 10,
+            cameraHeight = 4.2,
+            cameraAngle = 0.0,
+            cameraFocal = 35.0,
+            flawList = new FlawList() { flaws = new List<Flaw>() },
+            soundList = new SoundList() { sounds = new List<Sound>() }
+        };
+    }
+
+    public static void ResetToDefault()
+    {
+        Instance = CreateDefault();
+    }
 
     private static Config instance;
     private static readonly object padlock = new object();
@@ -43,7 +58,7 @@ public class Config
             {
                 if (instance == null)
                 {
-                    instance = Default;
+                    instance = CreateDefault();
                 }
                 return instance;
             }
@@ -59,9 +74,13 @@ public class Config
 
     public Flaw GetFlawByName(string name)
     {
+        if (flawList == null || flawList.flaws == null)
+        {
+            return null;
+        }
         foreach (var flaw in flawList.flaws)
         {
-            if (flaw.name == name)
+            if (flaw != null && flaw.name == name)
             {
                 return flaw;
             }
@@ -71,16 +90,19 @@ public class Config
 
     public Sound GetSoundByName(string name)
     {
+        if (soundList == null || soundList.sounds == null)
+        {
+            return null;
+        }
         foreach (var sound in soundList.sounds)
         {
-            if (sound.name == name)
+            if (sound != null && sound.name == name)
             {
                 return sound;
             }
         }
         return null;
     }
-    
 }
 
 [System.Serializable]
@@ -90,12 +112,19 @@ public class FlawList
 
     public void AddFlaw(Flaw flaw)
     {
+        if (flaws == null)
+        {
+            flaws = new List<Flaw>();
+        }
         flaws.Add(flaw);
     }
 
     public void RemoveFlaw(Flaw flaw)
     {
-        flaws.Remove(flaw);
+        if (flaws != null)
+        {
+            flaws.Remove(flaw);
+        }
     }
 }
 
@@ -109,6 +138,10 @@ public class Flaw
     public float rate;
 
     public string imageUrl;
+
+    public Flaw()
+    {
+    }
 
     public Flaw(string name, string type, float xpos, float ypos, float rate, string imageUrl)
     {
@@ -129,12 +162,19 @@ public class SoundList
 
     public void AddSound(Sound sound)
     {
+        if (sounds == null)
+        {
+            sounds = new List<Sound>();
+        }
         sounds.Add(sound);
     }
 
     public void RemoveSound(Sound sound)
     {
-        sounds.Remove(sound);
+        if (sounds != null)
+        {
+            sounds.Remove(sound);
+        }
     }
 }
 
@@ -148,6 +188,10 @@ public class Sound
     public float rate;
 
     public string soundUrl;
+
+    public Sound()
+    {
+    }
 
     public Sound(string name, string type, float startpos, float endpos, float rate, string soundUrl)
     {

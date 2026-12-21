@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class AudioZone : MonoBehaviour
@@ -10,42 +11,98 @@ public class AudioZone : MonoBehaviour
 
     private void Awake()
     {
-        audioSource = GetComponent<AudioSource>();
-        //cam = Camera.main;
+        EnsureInitialized();
+    }
+
+    /// <summary>
+    /// Ensures the zone has an AudioSource even in EditMode or when the script
+    /// is added at runtime.
+    /// </summary>
+    public void EnsureInitialized()
+    {
+        if (audioSource == null)
+        {
+            audioSource = GetComponent<AudioSource>();
+        }
+        if (audioSource == null)
+        {
+            audioSource = gameObject.AddComponent<AudioSource>();
+        }
     }
 
     private void Update()
     {
-        float camX = cameraGroup.transform.position.z;
-        //Debug.Log("Camera Z Position: " + camX);
+        EnsureInitialized();
+        if (cameraGroup == null || audioSource == null)
+        {
+            return;
+        }
 
-        // 判断是否在区间内
+        float camX = cameraGroup.transform.position.z;
+
+        // 鍒ゆ柇鏄惁鍦ㄥ０闊冲尯闂村唴
         if (camX >= startX && camX <= endX)
         {
             if (!audioSource.isPlaying)
+            {
                 audioSource.Play();
+            }
         }
         else
         {
             if (audioSource.isPlaying)
+            {
                 audioSource.Pause();
+            }
         }
     }
 
+    /// <summary>
+    /// Sets the longitudinal sound interval (metres along the tunnel, mapped to
+    /// world Z). startX must be strictly smaller than endX.
+    /// </summary>
     public void SetRange(float x1, float x2)
     {
-        startX = Mathf.Min(x1, x2);
-        endX = Mathf.Max(x1, x2);
+        if (!SimulationParameterRules.IsFinite(x1) || !SimulationParameterRules.IsFinite(x2))
+        {
+            throw new ArgumentOutOfRangeException("x2", "Sound range must be finite.");
+        }
+        if (x2 <= x1)
+        {
+            throw new ArgumentOutOfRangeException("x2", x2, "Sound range end must be greater than start.");
+        }
 
-        // 设置 BoxCollider 大小
+        startX = x1;
+        endX = x2;
+
         var box = GetComponent<BoxCollider>();
-        float length = endX - startX;
+        if (box != null)
+        {
+            float length = endX - startX;
+            box.isTrigger = true;
+            box.size = new Vector3(10f, 10f, length);
+            box.center = new Vector3(0f, 0f, length / 2f);
+        }
 
-        box.isTrigger = true;
-        box.size = new Vector3(length, 10, 10);     // 根据隧道尺寸调
-        box.center = new Vector3(length / 2, 0, 0);
+        Vector3 position = transform.position;
+        transform.position = new Vector3(position.x, position.y, startX);
+    }
 
-        transform.position = new Vector3(startX, 0, 0);
+    /// <summary>
+    /// Maps the normalized sound level parameter [0, 1] directly to
+    /// AudioSource.volume.
+    /// </summary>
+    public void SetVolume(float normalizedVolume)
+    {
+        float volume = SimulationParameterRules.NormalizeSoundVolume(normalizedVolume);
+        EnsureInitialized();
+        audioSource.volume = volume;
+    }
+
+    public float GetVolume()
+    {
+        EnsureInitialized();
+        return audioSource.volume;
     }
 
     public void SetCameraGroup(GameObject group)

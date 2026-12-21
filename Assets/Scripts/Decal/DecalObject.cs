@@ -1,11 +1,12 @@
+using System;
 using UnityEngine;
 
 public class DecalObject : MonoBehaviour
 {
     [Header("Reference")]
-    public Material decalMaterial;   // ‘§÷∆ÃÂ÷–Õœ»Î Base ≤ƒ÷ 
+    public Material decalMaterial;   // È¢ÑÂà∂‰Ωì‰∏≠ÊãñÂÖ• Base ÊùêË¥®
 
-    private Material runtimeMat;     //  µ¿˝ªØ∫Ûµƒ≤ƒ÷ 
+    private Material runtimeMat;     // ÂÆû‰æãÂåñÂêéÁöÑÊùêË¥®
 
     [Header("Dynamic Values")]
     public Texture2D decalTexture;
@@ -13,32 +14,124 @@ public class DecalObject : MonoBehaviour
     private const string litShader = "UI/Lit/Transparent";
     private const string unlitShader = "UI/Unlit/Transparent";
 
+    private Vector3 nativeScale = new Vector3(1f, 1f, 1f);
+    private float scaleFactor = 1f;
+    private bool hasScaleFactor;
+    private bool initialized;
+
     private void Awake()
     {
-        // √ø∏ˆ µ¿˝∂º¥¥Ω®∂¿¡¢≤ƒ÷ 
-        runtimeMat = Instantiate(decalMaterial);
-        GetComponent<MeshRenderer>().material = runtimeMat;
+        EnsureInitialized();
+    }
+
+    /// <summary>
+    /// Lazily initializes runtime material and captures the prefab's native
+    /// local scale. Safe to call outside play mode (e.g. from EditMode tests).
+    /// </summary>
+    public void EnsureInitialized()
+    {
+        if (initialized)
+        {
+            return;
+        }
+        nativeScale = transform.localScale;
+
+        MeshRenderer renderer = GetComponent<MeshRenderer>();
+        if (renderer != null)
+        {
+            if (decalMaterial != null)
+            {
+                runtimeMat = Instantiate(decalMaterial);
+                renderer.material = runtimeMat;
+            }
+            else
+            {
+                runtimeMat = renderer.sharedMaterial;
+            }
+        }
+        initialized = true;
     }
 
     public void SetDecalTexture(Texture2D tex)
     {
+        EnsureInitialized();
         decalTexture = tex;
 
-        // 1. «–ªªµΩ Unlit
-        runtimeMat.shader = Shader.Find(unlitShader);
+        if (runtimeMat != null)
+        {
+            // 1. ÂàáÊç¢Âà∞ Unlit
+            Shader unlit = Shader.Find(unlitShader);
+            if (unlit != null)
+            {
+                runtimeMat.shader = unlit;
+            }
 
-        // 2. ∏≥Ã˘Õº
-        runtimeMat.SetTexture("_MainTex", decalTexture);
+            // 2. ËµãË¥¥Âõæ
+            runtimeMat.SetTexture("_MainTex", decalTexture);
 
-        // 3. «–ªÿ Lit
-        runtimeMat.shader = Shader.Find(litShader);
+            // 3. ÂàáÂõû Lit
+            Shader lit = Shader.Find(litShader);
+            if (lit != null)
+            {
+                runtimeMat.shader = lit;
+            }
+        }
 
-        //Debug.Log(runtimeMat.GetTexture("_MainTex"));
-
+        if (hasScaleFactor)
+        {
+            ApplyScale();
+        }
     }
 
+    /// <summary>
+    /// Applies a uniform magnification factor relative to the prefab's native
+    /// scale. The texture's native aspect ratio is preserved when a texture is
+    /// available.
+    /// </summary>
+    public void SetScaleFactor(float factor)
+    {
+        if (!SimulationParameterRules.IsFinite(factor)
+            || factor < SimulationParameterRules.MinDecalScale
+            || factor > SimulationParameterRules.MaxDecalScale)
+        {
+            throw new ArgumentOutOfRangeException("factor", factor, "Decal scale factor is out of range.");
+        }
+        EnsureInitialized();
+        scaleFactor = factor;
+        hasScaleFactor = true;
+        ApplyScale();
+    }
+
+    public float GetScaleFactor()
+    {
+        return scaleFactor;
+    }
+
+    /// <summary>
+    /// Uniform overload for the decal magnification factor.
+    /// </summary>
+    public void SetSize(float uniformScale)
+    {
+        SetScaleFactor(uniformScale);
+    }
+
+    /// <summary>
+    /// Legacy overload kept for compatibility. Non-uniform sizes would squash
+    /// the decal, so only equal X/Z factors are accepted.
+    /// </summary>
     public void SetSize(float x, float z)
     {
-        transform.localScale = new Vector3(x, 1, z);
+        if (!Mathf.Approximately(x, z))
+        {
+            throw new ArgumentException("Decal size must be uniform; use SetScaleFactor or SetSize(float).", "z");
+        }
+        SetScaleFactor(x);
+    }
+
+    private void ApplyScale()
+    {
+        int width = decalTexture != null ? decalTexture.width : 0;
+        int height = decalTexture != null ? decalTexture.height : 0;
+        transform.localScale = SimulationParameterRules.ComputeDecalScale(nativeScale, scaleFactor, width, height);
     }
 }

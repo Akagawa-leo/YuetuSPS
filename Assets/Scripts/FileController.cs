@@ -1,27 +1,32 @@
 using SFB;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using System.IO;
 using System;
+using System.IO;
+using UnityEngine;
 
 public class FileController : MonoBehaviour
 {
     public void ImportFromFile()
     {
         var paths = StandaloneFileBrowser.OpenFilePanel("Import File", "", "", false);
-        if (paths.Length > 0)
+        if (paths != null && paths.Length > 0)
         {
             string jsonString = File.ReadAllText(paths[0]);
-            Config.Instance = JsonUtility.FromJson<Config>(jsonString);
-            ConfigController.ImportConfig();
+            try
+            {
+                SimulationRuntime.ImportJson(jsonString);
+                ConfigController.RefreshInputs();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Config import rejected: " + ex.Message);
+            }
         }
     }
 
     public void ExportToFile()
     {
         Config cfg = Config.Instance;
-        string jsonString = JsonUtility.ToJson(cfg, true);
+        string jsonString = SimulationRuntime.ExportJson(true);
         var path = StandaloneFileBrowser.SaveFilePanel("Export File", "", cfg.name, "json");
         if (!string.IsNullOrEmpty(path))
         {

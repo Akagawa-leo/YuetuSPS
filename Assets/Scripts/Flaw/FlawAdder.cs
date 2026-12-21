@@ -1,12 +1,10 @@
-using System.Collections;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection.Emit;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using static Config;
 
 public class FlawAdder : MonoBehaviour
 {
@@ -25,24 +23,25 @@ public class FlawAdder : MonoBehaviour
 
     private Dictionary<string, string> map = new Dictionary<string, string>()
     {
-        {"裂缝", "Crack" },
-        {"渗水", "Water" }
+        {"瑁傜紳", "Crack" },
+        {"娓楁按", "Water" }
     };
 
     private void Start()
     {
         _flawItemPrefab = flawItemPrefab;
+        SimulationRuntime.RegisterDecalPrefab(flawItemPrefab);
     }
 
     public void UpdateOptions()
     {
         secondDropdown.options.Clear();
-        secondDropdown.options.Add(new TMP_Dropdown.OptionData("具体故障"));
+        secondDropdown.options.Add(new TMP_Dropdown.OptionData("鍏蜂綋鏁呴殰"));
 
 
         var itemName = firstDropdown.options[firstDropdown.value].text;
-        
-        if(itemName=="故障类型")
+
+        if(itemName=="鏁呴殰绫诲瀷")
         {
             return;
         }
@@ -59,7 +58,7 @@ public class FlawAdder : MonoBehaviour
     {
         var itemName = firstDropdown.options[firstDropdown.value].text;
         var flawName = secondDropdown.options[secondDropdown.value].text;
-        if(flawName=="具体故障")
+        if(flawName=="鍏蜂綋鏁呴殰")
         {
             return;
         }
@@ -75,40 +74,43 @@ public class FlawAdder : MonoBehaviour
 
     public void AddFlaw()
     {
-        // 添加到Config中的当前故障列表
+        // 娣诲姞鍒癈onfig涓殑褰撳墠鏁呴殰鍒楄〃
         var name = nameInput.text;
-        var z = float.Parse(xInput.text);
-        var y = float.Parse(yInput.text);
-        var rate = float.Parse(rateInput.text);
+        float x;
+        float y;
+        float rate;
+        if (!SimulationParameterRules.TryParseFloat(xInput.text, out x)
+            || !SimulationParameterRules.TryParseFloat(yInput.text, out y)
+            || !SimulationParameterRules.TryParseFloat(rateInput.text, out rate))
+        {
+            Debug.LogWarning("Flaw rejected: X, Y and size must be finite numbers.");
+            return;
+        }
 
         var itemName = firstDropdown.options[firstDropdown.value].text;
         var flawName = secondDropdown.options[secondDropdown.value].text;
 
-        Debug.Log("Flaw added: " + secondDropdown.options[secondDropdown.value].text);
+        Debug.Log("Flaw added: " + flawName);
 
-        // 添加到场景
-
-        GameObject item = Instantiate(flawItemPrefab, new Vector3((float)6.75, 4, z), Quaternion.Euler(0, 90, 0));
-        var decal = item.GetComponent<DecalObject>();
-
-
-        //var flaw = Config.Instance.flawList.flaws.FirstOrDefault(f => f.type == itemName && f.name == flawName);
         var flaw = FlawImageManager.Instance.GetFlawMetasForCategory(map[itemName]).FirstOrDefault(f => f.name == flawName);
-
-        if (flaw != null)
+        if (flaw == null)
         {
-            Debug.Log("Flaw found: " + flaw.name);
-            //flaw.relPath
-            Debug.Log("Flaw relative path: " + flaw.relPath);
-            Config.Instance.flawList.AddFlaw(new Flaw(name, itemName, z, y, rate, flaw.relPath));
-            var path = Path.Combine(FlawImageManager.Instance.baseFolder, flaw.relPath);
-            Debug.Log("Loading texture from path: " + path);
-            var texture2d = LoadTexture(path);
-            decal.SetDecalTexture(texture2d);
+            Debug.LogWarning("Flaw rejected: no image selected.");
+            return;
         }
 
-        Debug.Log("Flaw instantiated at position: " + item.transform.position.ToString());
-        //Debug.Log("")
+        try
+        {
+            Debug.Log("Flaw found: " + flaw.name);
+            Debug.Log("Flaw relative path: " + flaw.relPath);
+            SimulationRuntime.AddFlaw(new Flaw(name, itemName, x, y, rate, flaw.relPath));
+        }
+        catch (SimulationValidationException ex)
+        {
+            Debug.LogWarning("Flaw rejected: " + ex.Message);
+            return;
+        }
+
         Reset();
     }
 
@@ -117,7 +119,7 @@ public class FlawAdder : MonoBehaviour
 
         firstDropdown.value = 0;
         secondDropdown.options.Clear();
-        secondDropdown.options.Add(new TMP_Dropdown.OptionData("具体故障"));
+        secondDropdown.options.Add(new TMP_Dropdown.OptionData("鍏蜂綋鏁呴殰"));
         secondDropdown.value = 0;
 
         previewImage.sprite = null;
@@ -127,25 +129,17 @@ public class FlawAdder : MonoBehaviour
         rateInput.text = "";
     }
 
-    Texture2D LoadTexture(string filePath)
-    {
-        byte[] fileData = File.ReadAllBytes(filePath);
-        Texture2D tex = new Texture2D(2, 2);
-        tex.LoadImage(fileData);
-        return tex;
-    }
-
     public void AddFlawBatch(List<Flaw> flaws)
     {
-        foreach (var item in flaws)
+        if (flaws == null)
         {
-            GameObject pf = Instantiate(_flawItemPrefab, new Vector3((float)6.75, 4, item.xpos), Quaternion.Euler(0, 90, 0));
-            var decal = pf.GetComponent<DecalObject>();
-            var path = Path.Combine(FlawImageManager.Instance.baseFolder, item.imageUrl);
-            Debug.Log("Loading texture from path: " + path);
-            var texture2d = LoadTexture(path);
-            decal.SetDecalTexture(texture2d);
-            Debug.Log("Flaw instantiated at position: " + pf.transform.position.ToString());
+            throw new SimulationValidationException("Flaw batch must not be null.");
         }
+        Config candidate = SimulationRuntime.CaptureConfig();
+        candidate.flawList = new FlawList
+        {
+            flaws = new List<Flaw>(flaws.Where(f => f != null).Select(f => new Flaw(f.name, f.type, f.xpos, f.ypos, f.rate, f.imageUrl)))
+        };
+        SimulationRuntime.ApplyConfig(candidate);
     }
 }
