@@ -187,8 +187,22 @@ public class SimulationParameterTests
         Assert.Throws<SimulationValidationException>(() => SimulationRuntime.SetSoundParameters("fan1", 3f, 6f, 1.5f));
         Assert.AreEqual(1f, Config.Instance.GetSoundByName("fan1").rate, 0.0001f);
 
+        Assert.AreEqual(2, SimulationRuntime.SpawnedTunnelSegments.Count);
+        GameObject[] segmentsBefore = SimulationRuntime.SpawnedTunnelSegments.ToArray();
         SimulationRuntime.SetSceneParameters(0.2f, 3.0, 3, 4.5, 5.0, 40.0);
         Assert.AreEqual(3, SimulationRuntime.SpawnedTunnelSegments.Count);
+        // The bound source prefab must survive ApplyConfig/rebuild, and the
+        // rebuild must replace the 2 existing segments with 3 fresh instances.
+        Assert.IsNotNull(tunnelPrefab);
+        foreach (var current in SimulationRuntime.SpawnedTunnelSegments)
+        {
+            Assert.IsNotNull(current);
+            Assert.AreNotSame(tunnelPrefab, current);
+        }
+        foreach (var previous in segmentsBefore)
+        {
+            Assert.IsTrue(previous == null, "Previous runtime tunnel segment should be destroyed on rebuild.");
+        }
         Assert.AreEqual(4.5f, testCamera.transform.position.y, 0.0001f);
         Assert.AreEqual(3, Config.Instance.length);
     }

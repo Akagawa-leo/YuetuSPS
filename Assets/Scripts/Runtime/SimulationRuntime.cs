@@ -480,7 +480,11 @@ public static class SimulationRuntime
         {
             foreach (var tagged in GameObject.FindGameObjectsWithTag("SuiDao"))
             {
-                if (tagged != null && !newSet.Contains(tagged) && !old.Contains(tagged))
+                if (tagged == null || tagged == tunnelSegmentPrefab)
+                {
+                    continue;
+                }
+                if (!newSet.Contains(tagged) && !old.Contains(tagged))
                 {
                     old.Add(tagged);
                 }
