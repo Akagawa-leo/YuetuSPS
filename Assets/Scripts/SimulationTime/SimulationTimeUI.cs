@@ -17,6 +17,7 @@ namespace Yuetu.SimulationTime
         private bool expanded;
         private bool faulted;
         private double previousWallTime;
+        private CrackHistoryView crackHistory;
         private string SavePath => Path.Combine(Application.persistentDataPath, "simulation-timeline.json");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -31,6 +32,7 @@ namespace Yuetu.SimulationTime
             if (Active && Active != this) { Destroy(gameObject); return; }
             Active = this;
             Scheduler = new SimulationScheduler();
+            crackHistory = CrackHistoryView.Create(transform);
             previousWallTime = Time.realtimeSinceStartupAsDouble;
         }
 
@@ -50,6 +52,7 @@ namespace Yuetu.SimulationTime
                 }
                 else Scheduler.Pump(wallDelta);
                 if (before != Scheduler.Clock.CurrentTick || revision != Scheduler.Revision) Publish();
+                crackHistory.RenderAt(Scheduler.Clock.ElapsedSeconds);
             });
         }
 
@@ -60,6 +63,7 @@ namespace Yuetu.SimulationTime
             rate = Scheduler.Clock.Rate.ToString(CultureInfo.InvariantCulture);
             target = null;
             faulted = false;
+            crackHistory.FollowClock(Scheduler.Clock.ElapsedSeconds);
             Publish();
         }
 
@@ -70,7 +74,8 @@ namespace Yuetu.SimulationTime
         {
             if (Scheduler == null) return;
             float width = Mathf.Min(340, Screen.width - 24);
-            GUILayout.BeginArea(new Rect(12, Screen.height - (expanded ? 243 : 43), width, expanded ? 231 : 31), GUI.skin.box);
+            float height = expanded ? Mathf.Min(410, Screen.height - 24) : 31;
+            GUILayout.BeginArea(new Rect(12, Screen.height - height - 12, width, height), GUI.skin.box);
             if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
             if (expanded)
             {
@@ -80,7 +85,7 @@ namespace Yuetu.SimulationTime
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button(target.HasValue ? "Stop" : clock.Paused ? "Continue" : "Pause"))
                     Try(() => { if (target.HasValue) { target = null; clock.Pause(); } else if (clock.Paused) clock.Resume(); else clock.Pause(); });
-                if (GUILayout.Button("Reset")) Try(() => { Scheduler.Reset(); target = null; rate = "1"; Publish(); });
+                if (GUILayout.Button("Reset")) Try(() => { Scheduler.Reset(); target = null; rate = "1"; crackHistory.FollowClock(Scheduler.Clock.ElapsedSeconds); Publish(); });
                 if (GUILayout.Button(Scheduler.Mode == SimulationMode.ShortTerm ? "Short term" : "Long term"))
                     Try(() => { Scheduler.ChangeMode(Scheduler.Mode == SimulationMode.ShortTerm ? SimulationMode.LongTerm : SimulationMode.ShortTerm); Publish(); });
                 GUILayout.EndHorizontal();
@@ -101,6 +106,7 @@ namespace Yuetu.SimulationTime
                 if (GUILayout.Button("Load snapshot")) Try(() => { RestoreStateJson(File.ReadAllText(SavePath)); status = "Snapshot loaded"; });
                 GUILayout.EndHorizontal();
                 GUILayout.Label(status);
+                crackHistory.DrawControls(clock.ElapsedSeconds);
             }
             GUILayout.EndArea();
         }
