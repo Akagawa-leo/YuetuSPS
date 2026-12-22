@@ -91,9 +91,10 @@ namespace Yuetu.SimulationTime
         private void OnGUI()
         {
             if (Scheduler == null) return;
-            float width = Mathf.Min(340, Screen.width - 24);
-            float height = expanded ? Mathf.Min(465, Screen.height - 24) : 31;
-            GUILayout.BeginArea(new Rect(12, Screen.height - height - 12, width, height), GUI.skin.box);
+            float width = Mathf.Min(340, Screen.width - 16);
+            // Keep the expandable panel inside the top-left quadrant so it remains visible at 2x Game zoom.
+            float height = expanded ? Mathf.Min(190, Screen.height - 16) : 31;
+            GUILayout.BeginArea(new Rect(8, 8, width, height), GUI.skin.box);
             if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
             if (expanded)
             {
