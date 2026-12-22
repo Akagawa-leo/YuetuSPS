@@ -173,16 +173,15 @@ SimulationRuntime.ResetRuntime(true); // 清理生成对象与绑定（测试/�
 - `InvalidInputs_AreRejectedUniformly`
 - `JsonImportExport_RoundTripsAndRestoresTransactionallyWithoutDuplicates`
 
-Windows 批处理示例（由共享编辑器编排者执行，本分支不启动 Unity）：
+实测：Windows 上使用 Unity `2021.3.21f1c1`、独立项目副本，对实现提交 `24fea05` 运行上述 EditMode 测试，**5 项通过、0 项失败、0 项跳过**，Unity 退出码 `0`。本机结果为 `D:\UnityTestCache\results\simulation-fixed.xml`。这些是对运行时接口及 Unity 对象的自动化验证，不等同于在主场景手动点击完整 UI 流程。
 
 ```powershell
-Unity.exe -batchmode -nographics `
+Unity.exe -batchmode `
   -projectPath "<path-to-worktree>" `
   -runTests -testPlatform EditMode `
   -testFilter "SimulationParameterTests" `
   -testResults "<output-dir>\simulation-parameters-editmode.xml" `
-  -logFile "<output-dir>\simulation-parameters.log" `
-  -quit
+  -logFile "<output-dir>\simulation-parameters.log"
 ```
 
-若已有场景/资源导入步骤，请先完成一次资源刷新再运行上述命令；测试不依赖新增场景或预制体，均在测试内临时创建并在 `[TearDown]` 清理。
+上面是 Windows 批处理示例。`-runTests` 会在结束后自行退出，不要加 `-quit`。测试不依赖新增场景或预制体，均在测试内临时创建并在 `[TearDown]` 清理。
