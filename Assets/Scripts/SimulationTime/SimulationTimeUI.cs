@@ -95,7 +95,14 @@ namespace Yuetu.SimulationTime
             // Keep the expandable panel inside the top-left quadrant so it remains visible at 2x Game zoom.
             float height = expanded ? Mathf.Min(190, Screen.height - 16) : 31;
             GUILayout.BeginArea(new Rect(8, 8, width, height), GUI.skin.box);
-            if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸", GUILayout.Width(116))) expanded = !expanded;
+            for (int i = 0; i < CrackHistoryView.SamplePressures.Length; ++i)
+            {
+                double choice = CrackHistoryView.SamplePressures[i];
+                if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => PlaySample(choice));
+            }
+            GUILayout.EndHorizontal();
             if (expanded)
             {
                 controlsScroll = GUILayout.BeginScrollView(controlsScroll);

@@ -3,7 +3,7 @@
 ## 在 Unity 看效果
 
 1. 用 Unity `2021.3.21f1c1` 打开 `D:\UnityProjects\YuetuSPS-CrackLab`，运行 `Assets/Scenes/SampleScene.unity`。
-2. 在 Game 左下展开 **Time controls**。**只想看裂缝自动生成和演化时，直接点三个示例按钮之一**：`0.05 MPa`、`0.10 MPa`、`0.15 MPa`。它们固定使用种子 `42`、时长 `180 s`、墙面里程 `6 m`、高度 `4 m`，自动开始真实求解并把巡线车移到 Camera3 侧墙观察位置；时间轴从头以 2 倍速播放，到 180 s 约为 90 秒真实时间。可用 **Pause / Reset / Advance to (s)** 或滑块查看。已有未保存配置会随之重置，原来的手工参数不会被加载。
+2. **只想看裂缝自动生成和演化时，不用展开面板，直接点 Game 画面左上角时间栏上的三个示例按钮之一**：`0.05 MPa`、`0.10 MPa`、`0.15 MPa`；点 `Time controls` 才展开时钟与历史控制。它们固定使用种子 `42`、时长 `180 s`、墙面里程 `6 m`、高度 `4 m`，自动开始真实求解并把巡线车移到 Camera3 侧墙观察位置；时间轴从头以 2 倍速播放，到 180 s 约为 90 秒真实时间。可用 **Pause / Reset / Advance to (s)** 或滑块查看。已有未保存配置会随之重置，原来的手工参数不会被加载。
 
    要自定义工况，填写 **Pressure (MPa) / Seed / Duration (s)**，点 **New calculation**；这是从当前仿真秒开始的恒载计算。也可点 **Load bundled replay**（内置示例为 0.10 → 卸载 → 0.10 MPa）或 **Import JSON** 回放保存的历史。修改载荷后点 **New calculation** 会重新开始一个工况。
 3. 切到巡线车视图，按 `3` 看侧墙。示例贴在里程 6 m 附近、高度 4 m；车组可走到约 10 m，再前后微调。

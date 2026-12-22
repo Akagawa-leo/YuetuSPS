@@ -115,13 +115,6 @@ namespace Yuetu.SimulationTime
         {
             GUILayout.Label("CrackLab V3.1 — evolution history");
             GUILayout.Label("Examples: 180 s, seed 42 (restarts timeline, 2x)");
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < SamplePressures.Length; ++i)
-            {
-                double choice = SamplePressures[i];
-                if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => SimulationTimeUI.Active.PlaySample(choice));
-            }
-            GUILayout.EndHorizontal();
             GUILayout.Label("Or load a saved history:");
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Load bundled replay")) Try(() => {
