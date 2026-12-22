@@ -1,5 +1,9 @@
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public sealed class OperatorAnnotationsTests
@@ -80,6 +84,36 @@ public sealed class OperatorAnnotationsTests
             camera.targetTexture = null;
             Object.DestroyImmediate(capture);
         }
+    }
+
+    [Test]
+    public void SampleSceneBindsAFontWithChineseAnnotationGlyphs()
+    {
+        const string path = "Assets/Scenes/SampleScene.unity";
+        var scene = SceneManager.GetSceneByPath(path);
+        bool openedForTest = !scene.isLoaded;
+        if (openedForTest) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+        try
+        {
+            CameraSwitch controller = null;
+            foreach (var sceneRoot in scene.GetRootGameObjects())
+            {
+                controller = sceneRoot.GetComponentInChildren<CameraSwitch>(true);
+                if (controller) break;
+            }
+            Assert.IsNotNull(controller);
+            var field = new SerializedObject(controller).FindProperty("annotationFont");
+            var fontSource = field.objectReferenceValue as Font;
+            Assert.IsNotNull(fontSource, "The annotation UI needs an explicit Chinese font in SampleScene.");
+            var overlay = OperatorAnnotations.Attach(controller, NewScreen(0), NewScreen(1), null, fontSource);
+            Assert.IsNotNull(overlay);
+            var label = overlay.OperatorCanvas.GetComponentInChildren<TextMeshProUGUI>(true);
+            Assert.AreEqual("辅助标注：关", label.text);
+            const string text = "辅助标注：关辅助标注：开裂缝渗水测试裂缝测试渗水 · 6.5 m";
+            bool supported = label.font.HasCharacters(text, out uint[] missing, true, true);
+            Assert.IsTrue(supported, "Missing code points: " + string.Join(",", missing ?? new uint[0]));
+        }
+        finally { if (openedForTest) EditorSceneManager.CloseScene(scene, true); }
     }
 
     private RawImage NewScreen(int targetDisplay)

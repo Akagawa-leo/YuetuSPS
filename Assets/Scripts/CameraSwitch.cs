@@ -9,6 +9,7 @@ public class CameraSwitch : MonoBehaviour
     public Camera ActiveCamera { get; private set; }
     public RawImage mainDisplay;
     public RawImage secondDisplay;
+    [SerializeField] private Font annotationFont;
     // Start is called before the first frame update
     [SerializeField]
     [Header("ÉãÏñ»ú")]
@@ -36,7 +37,7 @@ public class CameraSwitch : MonoBehaviour
         if (size >= 1)
         {
             SetCurrCamera(1);
-            OperatorAnnotations.Attach(this, mainDisplay, secondDisplay, currCamera.font);
+            OperatorAnnotations.Attach(this, mainDisplay, secondDisplay, currCamera.font, annotationFont);
         }
     }
 

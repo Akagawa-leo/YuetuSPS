@@ -23,6 +23,7 @@ public sealed class OperatorAnnotations : MonoBehaviour
     private RawImage screen;
     private CameraSwitch source;
     private TMP_FontAsset font;
+    private TMP_FontAsset ownedFont;
     private TextMeshProUGUI buttonLabel;
     private bool enabledByOperator;
 
@@ -39,7 +40,7 @@ public sealed class OperatorAnnotations : MonoBehaviour
 
     public static void Untrack(DecalObject decal) => faults.Remove(decal);
 
-    public static OperatorAnnotations Attach(CameraSwitch source, RawImage primary, RawImage secondary, TMP_FontAsset font)
+    public static OperatorAnnotations Attach(CameraSwitch source, RawImage primary, RawImage secondary, TMP_FontAsset fallback, Font chineseFont = null)
     {
         if (!source || !primary || primary == secondary) return null;
         var canvas = primary.GetComponentInParent<Canvas>(true);
@@ -48,7 +49,8 @@ public sealed class OperatorAnnotations : MonoBehaviour
         var viewCamera = rootCanvas.worldCamera;
         if (rootCanvas.targetDisplay != 0 || (viewCamera && viewCamera.targetDisplay != 0)) return null;
         var overlay = primary.gameObject.AddComponent<OperatorAnnotations>();
-        overlay.Build(source, primary, font);
+        overlay.ownedFont = chineseFont ? TMP_FontAsset.CreateFontAsset(chineseFont) : null;
+        overlay.Build(source, primary, overlay.ownedFont ? overlay.ownedFont : fallback);
         return overlay;
     }
 
@@ -91,9 +93,18 @@ public sealed class OperatorAnnotations : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (!OperatorCanvas) return;
-        if (Application.isPlaying) Destroy(OperatorCanvas.gameObject);
-        else DestroyImmediate(OperatorCanvas.gameObject);
+        if (OperatorCanvas) Release(OperatorCanvas.gameObject);
+        if (!ownedFont) return;
+        foreach (var atlas in ownedFont.atlasTextures) Release(atlas);
+        Release(ownedFont.material);
+        Release(ownedFont);
+    }
+
+    private static void Release(Object obj)
+    {
+        if (!obj) return;
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
     }
 
     public void SetVisible(bool visible)

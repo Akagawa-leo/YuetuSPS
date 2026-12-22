@@ -15,6 +15,8 @@
 
 ## 验证结果
 
-在 Windows 的 Unity `2021.3.21f1c1` 上，用隔离副本运行 `OperatorAnnotationsTests`：3 项通过、0 项失败。覆盖画面边界裁剪、画面外／镜头后／深度范围外排除、默认关闭、UI 开关及原始和第二屏纹理引用不变，同时检查标注 Canvas 是无摄像机的独立第一屏覆盖层。
+在 Windows 的 Unity `2021.3.21f1c1` 上，用隔离副本运行 `OperatorAnnotationsTests`：4 项通过、0 项失败。覆盖投影裁剪、默认关闭、UI 开关、画面隔离，以及 `SampleScene` 中标注开关和中文故障标签所需的字形。
 
-本机测试报告：`D:\UnityTestCache\results\operator-annotations-overlay.xml`。此结果为 EditMode 自动化测试；尚未执行主场景的实体双屏或采集卡验收。
+标注独立使用项目已有的 `Assets/Font/MSYH.TTC` 动态生成字形，不再沿用摄像机名称所用的拉丁字体或共享已有 UI 的字形图集。
+
+本机测试报告：`D:\UnityTestCache\results\operator-annotations-font-dynamic.xml`。此结果为 EditMode 自动化测试；尚未执行主场景的实体双屏或采集卡验收。
