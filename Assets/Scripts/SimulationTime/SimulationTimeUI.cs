@@ -1,0 +1,126 @@
+using System;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Yuetu.SimulationTime
+{
+    // The Unity adapter presents time and exposes committed state. The time module does not own scene objects.
+    public sealed class SimulationTimeUI : MonoBehaviour
+    {
+        public static SimulationTimeUI Active { get; private set; }
+        public SimulationScheduler Scheduler { get; private set; }
+        public event Action<EnvironmentState> StateApplied;
+        private double? target;
+        private string rate = "1", goal = "60", status = "";
+        private bool expanded;
+        private bool faulted;
+        private double previousWallTime;
+        private string SavePath => Path.Combine(Application.persistentDataPath, "simulation-timeline.json");
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Install()
+        {
+            if (SceneManager.GetActiveScene().name == "SampleScene" && !Active)
+                new GameObject("Simulation Time").AddComponent<SimulationTimeUI>();
+        }
+
+        private void Awake()
+        {
+            if (Active && Active != this) { Destroy(gameObject); return; }
+            Active = this;
+            Scheduler = new SimulationScheduler();
+            previousWallTime = Time.realtimeSinceStartupAsDouble;
+        }
+
+        private void OnDestroy() { if (Active == this) Active = null; }
+
+        private void Update()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            double wallDelta = Math.Max(0, now - previousWallTime);
+            previousWallTime = now;
+            if (Scheduler == null || faulted) return;
+            long before = Scheduler.Clock.CurrentTick, revision = Scheduler.Revision;
+            Try(() => {
+                if (target.HasValue)
+                {
+                    if (Scheduler.AdvanceTowards(target.Value, 512)) { target = null; status = "Target reached"; }
+                }
+                else Scheduler.Pump(wallDelta);
+                if (before != Scheduler.Clock.CurrentTick || revision != Scheduler.Revision) Publish();
+            });
+        }
+
+        public string SaveStateJson() => JsonUtility.ToJson(Scheduler.Capture(), true);
+        public void RestoreStateJson(string json)
+        {
+            Scheduler.Restore(JsonUtility.FromJson<EnvironmentState>(json));
+            rate = Scheduler.Clock.Rate.ToString(CultureInfo.InvariantCulture);
+            target = null;
+            faulted = false;
+            Publish();
+        }
+
+        // Optional adapters subscribe here and then call the existing SimulationRuntime parameter setters.
+        private void Publish() => StateApplied?.Invoke(Scheduler.Capture());
+
+        private void OnGUI()
+        {
+            if (Scheduler == null) return;
+            float width = Mathf.Min(340, Screen.width - 24);
+            GUILayout.BeginArea(new Rect(12, Screen.height - (expanded ? 243 : 43), width, expanded ? 231 : 31), GUI.skin.box);
+            if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
+            if (expanded)
+            {
+                var clock = Scheduler.Clock;
+                string running = target.HasValue ? "Advancing to target" : clock.Paused ? "Paused" : "Running";
+                GUILayout.Label($"t = {clock.ElapsedSeconds:0.000} s | {running} | {clock.Rate:0.###}x");
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button(target.HasValue ? "Stop" : clock.Paused ? "Continue" : "Pause"))
+                    Try(() => { if (target.HasValue) { target = null; clock.Pause(); } else if (clock.Paused) clock.Resume(); else clock.Pause(); });
+                if (GUILayout.Button("Reset")) Try(() => { Scheduler.Reset(); target = null; rate = "1"; Publish(); });
+                if (GUILayout.Button(Scheduler.Mode == SimulationMode.ShortTerm ? "Short term" : "Long term"))
+                    Try(() => { Scheduler.ChangeMode(Scheduler.Mode == SimulationMode.ShortTerm ? SimulationMode.LongTerm : SimulationMode.ShortTerm); Publish(); });
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                rate = GUILayout.TextField(rate);
+                if (GUILayout.Button("Set rate", GUILayout.Width(100))) Try(() => clock.SetRate(Number(rate)));
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                goal = GUILayout.TextField(goal);
+                if (GUILayout.Button("Advance to (s)", GUILayout.Width(120))) Try(() => {
+                    double value = Number(goal);
+                    if (SimulationClock.SecondsToTicks(value) < clock.CurrentTick) throw new ArgumentException("Target must be in the future.");
+                    clock.Pause(); target = value;
+                });
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Save snapshot")) Try(() => { File.WriteAllText(SavePath, SaveStateJson()); status = "Snapshot written"; });
+                if (GUILayout.Button("Load snapshot")) Try(() => { RestoreStateJson(File.ReadAllText(SavePath)); status = "Snapshot loaded"; });
+                GUILayout.EndHorizontal();
+                GUILayout.Label(status);
+            }
+            GUILayout.EndArea();
+        }
+
+        private static double Number(string value)
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)) throw new FormatException("Enter a decimal number, e.g. 2.5.");
+            return parsed;
+        }
+
+        private void Try(Action action)
+        {
+            try { action(); faulted = false; }
+            catch (Exception ex)
+            {
+                status = ex.Message;
+                target = null;
+                Scheduler.Clock.Pause();
+                faulted = true;
+            }
+        }
+    }
+}
