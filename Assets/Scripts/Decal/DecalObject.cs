@@ -88,6 +88,8 @@ public class DecalObject : MonoBehaviour
     /// scale. The texture's native aspect ratio is preserved when a texture is
     /// available.
     /// </summary>
+    private void OnDestroy() => OperatorAnnotations.Untrack(this);
+
     public void SetScaleFactor(float factor)
     {
         if (!SimulationParameterRules.IsFinite(factor)

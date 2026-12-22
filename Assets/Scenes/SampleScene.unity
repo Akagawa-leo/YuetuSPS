@@ -3213,6 +3213,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   mainDisplay: {fileID: 770766262}
   secondDisplay: {fileID: 701200508}
+  annotationFont: {fileID: 12800000, guid: 161d4d866029b2a45807c18cfec43471, type: 3}
   cameras: []
   currCamera: {fileID: 1223849575}
 --- !u!114 &167503419

@@ -127,6 +127,29 @@ public class SimulationParameterTests
     }
 
     [Test]
+    public void AnnotationTracksCommittedDecalsAcrossUpdatesAndImports()
+    {
+        SimulationRuntime.ApplyConfig(CreateValidConfig());
+        var old = SimulationRuntime.SpawnedDecals[0].GetComponent<DecalObject>();
+        Assert.AreEqual("裂缝 · crack1 · 4 m", OperatorAnnotations.ReadLabel(old));
+        Assert.AreEqual("渗水 · water1 · 9 m", OperatorAnnotations.ReadLabel(SimulationRuntime.SpawnedDecals[1].GetComponent<DecalObject>()));
+
+        string saved = SimulationRuntime.ExportJson();
+        SimulationRuntime.SetFlawParameters("crack1", 12f, 4f, 2f);
+        var replacement = SimulationRuntime.SpawnedDecals[0].GetComponent<DecalObject>();
+        Assert.IsNull(OperatorAnnotations.ReadLabel(old));
+        Assert.AreEqual("裂缝 · crack1 · 12 m", OperatorAnnotations.ReadLabel(replacement));
+        Assert.AreEqual(4f, replacement.transform.position.y, 0.001f);
+        Assert.AreEqual(4f, replacement.transform.localScale.y, 0.001f);
+
+        SimulationRuntime.ImportJson(saved);
+        Assert.IsNull(OperatorAnnotations.ReadLabel(replacement));
+        Assert.AreEqual(2, SimulationRuntime.SpawnedDecals.Count);
+        Assert.AreEqual("裂缝 · crack1 · 4 m", OperatorAnnotations.ReadLabel(SimulationRuntime.SpawnedDecals[0].GetComponent<DecalObject>()));
+        Assert.AreEqual("渗水 · water1 · 9 m", OperatorAnnotations.ReadLabel(SimulationRuntime.SpawnedDecals[1].GetComponent<DecalObject>()));
+    }
+
+    [Test]
     public void ApplyConfig_Twice_DoesNotDuplicateObjectsOrConfigEntries()
     {
         Config config = CreateValidConfig();
