@@ -49,6 +49,6 @@ public sealed class CrackHistoryTests
 
     [TestCase("{\"version\":\"3.0\",\"timeSec\":1,\"edges\":[]}")]
     [TestCase("{\"version\":\"3.1\",\"timeSec\":1,\"edges\":[{\"from\":[0,0],\"to\":[0,1],\"timeSec\":2}]}")]
-    [TestCase("{\"version\":\"3.1\",\"timeSec\":1,\"edges\":[{\"from\":[0,0],\"to\":[250,1],\"timeSec\":1}]}")]
+    [TestCase("{\"version\":\"3.1\",\"timeSec\":1,\"edges\":[{\"from\":[0,0],\"to\":[251,1],\"timeSec\":1}]}")]
     public void InvalidExportsAreRejected(string json) => Assert.Throws<InvalidDataException>(() => CrackHistory.Parse(json));
 }

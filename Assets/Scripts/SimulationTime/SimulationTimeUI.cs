@@ -15,6 +15,7 @@ namespace Yuetu.SimulationTime
         private double? target;
         private string rate = "1", goal = "60", status = "";
         private bool expanded;
+        private Vector2 controlsScroll;
         private bool faulted;
         private double previousWallTime;
         private CrackHistoryView crackHistory;
@@ -74,11 +75,12 @@ namespace Yuetu.SimulationTime
         {
             if (Scheduler == null) return;
             float width = Mathf.Min(340, Screen.width - 24);
-            float height = expanded ? Mathf.Min(410, Screen.height - 24) : 31;
+            float height = expanded ? Mathf.Min(465, Screen.height - 24) : 31;
             GUILayout.BeginArea(new Rect(12, Screen.height - height - 12, width, height), GUI.skin.box);
             if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
             if (expanded)
             {
+                controlsScroll = GUILayout.BeginScrollView(controlsScroll);
                 var clock = Scheduler.Clock;
                 string running = target.HasValue ? "Advancing to target" : clock.Paused ? "Paused" : "Running";
                 GUILayout.Label($"t = {clock.ElapsedSeconds:0.000} s | {running} | {clock.Rate:0.###}x");
@@ -107,6 +109,7 @@ namespace Yuetu.SimulationTime
                 GUILayout.EndHorizontal();
                 GUILayout.Label(status);
                 crackHistory.DrawControls(clock.ElapsedSeconds);
+                GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
         }

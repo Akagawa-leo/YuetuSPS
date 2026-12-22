@@ -59,6 +59,6 @@ namespace Yuetu.SimulationTime
 
         private static bool Finite(double value) => !double.IsInfinity(value) && !double.IsNaN(value);
         private static bool Point(int[] p) => p != null && p.Length == 2 && p[0] >= 0 && p[1] >= 0 &&
-            p[0] < PatchMillimetres && p[1] < PatchMillimetres;
+            p[0] <= PatchMillimetres && p[1] <= PatchMillimetres;
     }
 }

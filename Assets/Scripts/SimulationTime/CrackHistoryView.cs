@@ -16,6 +16,9 @@ namespace Yuetu.SimulationTime
         private MeshRenderer meshRenderer;
         private bool preview;
         private double previewTime;
+        private CrackLabRun calculation;
+        private string pressureText = "0.1", seedText = "42", durationText = "180";
+        private int durationLimit;
         private float mileage = 6, height = 4, patchSize = 2;
         private string mileageText = "6", heightText = "4", sizeText = "2", status = "";
         public int DisplayedEdges { get; private set; }
@@ -35,7 +38,14 @@ namespace Yuetu.SimulationTime
 
         public void Load(string json)
         {
-            var next = CrackHistory.Parse(json);
+            Install(CrackHistory.Parse(json));
+            StopCalculation();
+            preview = false;
+            RenderAt(0);
+        }
+
+        private void Install(CrackHistory next)
+        {
             if (!meshRenderer) meshRenderer = GetComponent<MeshRenderer>();
             if (!material)
             {
@@ -48,16 +58,30 @@ namespace Yuetu.SimulationTime
             Release(mesh);
             mesh = nextMesh;
             history = next;
-            preview = false;
             DisplayedEdges = -1;
             Place();
-            RenderAt(0);
         }
 
         public void RenderAt(double elapsedSeconds)
         {
+            double requested = preview ? previewTime : elapsedSeconds;
+            if (calculation != null)
+            {
+                try
+                {
+                    var result = calculation.TakeCompleted();
+                    if (result != null) Install(CrackHistory.Parse(result));
+                    int seconds = (int)Math.Ceiling(Math.Max(0, Math.Min(durationLimit, requested)));
+                    calculation.Request(Math.Min(seconds, calculation.CompletedSeconds + 10));
+                }
+                catch (Exception ex)
+                {
+                    status = "Solver stopped: " + ex.Message;
+                    StopCalculation();
+                }
+            }
             if (history == null) return;
-            int count = history.VisibleCount(preview ? previewTime : elapsedSeconds);
+            int count = history.VisibleCount(requested);
             if (count == DisplayedEdges) return;
             if (history.Count > 0)
             {
@@ -70,9 +94,9 @@ namespace Yuetu.SimulationTime
 
         public void PreviewAt(double seconds)
         {
-            if (history == null) throw new InvalidOperationException("Load a CrackLab history first.");
+            if (history == null && calculation == null) throw new InvalidOperationException("Load a history or start a calculation first.");
             if (double.IsNaN(seconds) || double.IsInfinity(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
-            previewTime = Math.Max(0, Math.Min(seconds, history.Duration));
+            previewTime = Math.Max(0, Math.Min(seconds, calculation != null ? durationLimit : history.Duration));
             preview = true;
             RenderAt(0);
         }
@@ -100,15 +124,25 @@ namespace Yuetu.SimulationTime
                 Load(File.ReadAllText(file.FullName)); RenderAt(elapsedSeconds);
             });
             GUILayout.EndHorizontal();
-            if (history != null)
+            GUILayout.Label("Pressure (MPa) / Seed / Duration (s)");
+            GUILayout.BeginHorizontal();
+            pressureText = GUILayout.TextField(pressureText);
+            seedText = GUILayout.TextField(seedText);
+            durationText = GUILayout.TextField(durationText);
+            if (GUILayout.Button("New calculation")) Try(StartCalculation);
+            GUILayout.EndHorizontal();
+            if (history != null || calculation != null)
             {
-                double shown = preview ? previewTime : Math.Min(elapsedSeconds, history.Duration);
-                GUILayout.Label($"{(preview ? "Preview" : "Following clock")}  {shown:0.00} / {history.Duration:0.00} s   |   {DisplayedEdges}/{history.Count} edges");
-                if (history.Duration > 0)
+                double range = calculation != null ? durationLimit : history.Duration;
+                double shown = preview ? Math.Min(previewTime, range) : Math.Min(elapsedSeconds, range);
+                GUILayout.Label($"{(preview ? "Preview" : "Following clock")}  {shown:0.00} / {range:0.00} s   |   {Math.Max(0, DisplayedEdges)} edges");
+                if (calculation != null)
+                    GUILayout.Label($"C# solver: reached {calculation.CompletedSeconds} s" + (calculation.Busy ? " (calculating)" : ""));
+                if (range > 0)
                 {
-                    float old = (float)(shown / history.Duration);
+                    float old = (float)(shown / range);
                     float chosen = GUILayout.HorizontalSlider(old, 0f, 1f);
-                    if (chosen != old) PreviewAt(chosen * history.Duration);
+                    if (chosen != old) PreviewAt(chosen * range);
                 }
                 if (GUILayout.Button(preview ? "Follow simulation clock" : "Hold current time for preview"))
                 {
@@ -127,6 +161,29 @@ namespace Yuetu.SimulationTime
                 GUILayout.EndHorizontal();
             }
             if (!string.IsNullOrEmpty(status)) GUILayout.Label(status);
+        }
+
+        private void StartCalculation()
+        {
+            if (!double.TryParse(pressureText, NumberStyles.Float, CultureInfo.InvariantCulture, out double pressure) || !(pressure >= 0 && pressure <= 0.5))
+                throw new FormatException("Pressure must be between 0 and 0.5 MPa.");
+            if (!int.TryParse(seedText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed))
+                throw new FormatException("Seed must be an integer.");
+            if (!int.TryParse(durationText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int duration) || duration < 1 || duration > 3600)
+                throw new FormatException("Duration must be an integer from 1 to 3600 seconds.");
+            StopCalculation();
+            history = null;
+            meshRenderer.enabled = false;
+            DisplayedEdges = 0;
+            durationLimit = duration;
+            calculation = new CrackLabRun(seed, pressure);
+            preview = false;
+        }
+
+        private void StopCalculation()
+        {
+            calculation?.Dispose();
+            calculation = null;
         }
 
         private void Place()
@@ -178,6 +235,6 @@ namespace Yuetu.SimulationTime
             if (!obj) return;
             if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj);
         }
-        private void OnDestroy() { Release(mesh); Release(material); }
+        private void OnDestroy() { StopCalculation(); Release(mesh); Release(material); }
     }
 }
