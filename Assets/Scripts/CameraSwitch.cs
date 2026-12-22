@@ -46,20 +46,33 @@ public class CameraSwitch : MonoBehaviour
     {
         for(int i=1;i<=9;i++){
             if(Input.GetKeyDown(i.ToString())){
-                //Debug.LogFormat("Press Key: {0}", i);
-                if (i <= size)
-                {
-                    mainDisplay.texture = cameras[i - 1].targetTexture;
-                    secondDisplay.texture = cameras[i - 1].targetTexture;
-                    SetCurrCamera(i);
-                }
+                SelectCamera(i);
             }
         }
+    }
+
+    public Camera GetCamera(int i)
+    {
+        if (cameras == null || cameras.Length == 0) cameras = GetComponentsInChildren<Camera>(true);
+        return i >= 1 && i <= cameras.Length ? cameras[i - 1] : null;
+    }
+
+    public bool SelectCamera(int i)
+    {
+        var selected = GetCamera(i);
+        if (!selected) return false;
+        size = cameras.Length;
+        mainDisplay.texture = selected.targetTexture;
+        secondDisplay.texture = selected.targetTexture;
+        SetCurrCamera(i);
+        var highlighter = FindObjectOfType<CameraUIHighlighter>();
+        if (highlighter) highlighter.HighlightCamera(i);
+        return true;
     }
 
     void SetCurrCamera(int i)
     {
         ActiveCamera = cameras[i - 1];
-        currCamera.text = ActiveCamera.name;
+        if (currCamera) currCamera.text = ActiveCamera.name;
     }
 }

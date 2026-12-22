@@ -57,6 +57,23 @@ namespace Yuetu.SimulationTime
             });
         }
 
+        // Deliberate one-button demo: restart the clock, start the real solver and move the trolley to a side view.
+        public void PlaySample(double pressure)
+        {
+            if (Array.IndexOf(CrackHistoryView.SamplePressures, pressure) < 0)
+                throw new ArgumentOutOfRangeException(nameof(pressure));
+            crackHistory.ConfigureSample(pressure);
+            Scheduler.Reset();
+            Scheduler.Clock.SetRate(2);
+            rate = "2";
+            goal = CrackHistoryView.SampleDuration.ToString(CultureInfo.InvariantCulture);
+            target = null;
+            faulted = false;
+            crackHistory.RenderAt(0);
+            Publish();
+            Scheduler.Clock.Resume();
+        }
+
         public string SaveStateJson() => JsonUtility.ToJson(Scheduler.Capture(), true);
         public void RestoreStateJson(string json)
         {

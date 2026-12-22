@@ -22,6 +22,10 @@ namespace Yuetu.SimulationTime
         private float mileage = 6, height = 4, patchSize = 2;
         private string mileageText = "6", heightText = "4", sizeText = "2", status = "";
         public int DisplayedEdges { get; private set; }
+        public static readonly double[] SamplePressures = { 0.05, 0.10, 0.15 };
+        public const int SampleSeed = 42;
+        public const int SampleDuration = 180;
+        public const int SampleMileage = 6;
 
         private void Awake()
         {
@@ -110,8 +114,17 @@ namespace Yuetu.SimulationTime
         public void DrawControls(double elapsedSeconds)
         {
             GUILayout.Label("CrackLab V3.1 — evolution history");
+            GUILayout.Label("Examples: 180 s, seed 42 (restarts timeline, 2x)");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Load example")) Try(() => {
+            for (int i = 0; i < SamplePressures.Length; ++i)
+            {
+                double choice = SamplePressures[i];
+                if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => SimulationTimeUI.Active.PlaySample(choice));
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Or load a saved history:");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Load bundled replay")) Try(() => {
                 var demo = Resources.Load<TextAsset>("CrackLab/DemoHistory");
                 if (!demo) throw new InvalidOperationException("Bundled example is missing.");
                 Load(demo.text); RenderAt(elapsedSeconds);
@@ -163,6 +176,25 @@ namespace Yuetu.SimulationTime
             if (!string.IsNullOrEmpty(status)) GUILayout.Label(status);
         }
 
+        public void ConfigureSample(double pressure)
+        {
+            pressureText = pressure.ToString("0.00", CultureInfo.InvariantCulture);
+            seedText = SampleSeed.ToString(CultureInfo.InvariantCulture);
+            durationText = SampleDuration.ToString(CultureInfo.InvariantCulture);
+            mileage = SampleMileage; height = 4f; patchSize = 2f;
+            mileageText = "6"; heightText = "4"; sizeText = "2";
+            StartCalculation();
+            Place();
+            var cameraSwitch = FindObjectOfType<CameraSwitch>();
+            if (!cameraSwitch) throw new InvalidOperationException("The tunnel camera controller is missing.");
+            var camera = cameraSwitch.GetCamera(3);
+            if (!camera) throw new InvalidOperationException("Camera3 is required for the side-wall example.");
+            // Put the side camera at the patch centre along the tunnel. Only an explicit example button moves the car.
+            cameraSwitch.transform.position += Vector3.forward * (mileage - camera.transform.position.z);
+            if (!cameraSwitch.SelectCamera(3)) throw new InvalidOperationException("Could not select the side camera.");
+            status = $"Running example: {pressureText} MPa, seed {SampleSeed}, {SampleDuration} s";
+        }
+
         private void StartCalculation()
         {
             if (!double.TryParse(pressureText, NumberStyles.Float, CultureInfo.InvariantCulture, out double pressure) || !(pressure >= 0 && pressure <= 0.5))
@@ -173,6 +205,7 @@ namespace Yuetu.SimulationTime
                 throw new FormatException("Duration must be an integer from 1 to 3600 seconds.");
             StopCalculation();
             history = null;
+            if (!meshRenderer) meshRenderer = GetComponent<MeshRenderer>();
             meshRenderer.enabled = false;
             DisplayedEdges = 0;
             durationLimit = duration;

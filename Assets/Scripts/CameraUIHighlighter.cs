@@ -28,7 +28,7 @@ public class CameraUIHighlighter : MonoBehaviour
             outlines[i] = ol;
         }
 
-        Highlight(1);
+        HighlightCamera(1);
     }
     
     void Update()
@@ -37,12 +37,13 @@ public class CameraUIHighlighter : MonoBehaviour
         {
             if (Input.GetKeyDown(i.ToString()))
             {
-                Highlight(i);
+                HighlightCamera(i);
             }
         }
     }
-    void Highlight(int index)
+    public void HighlightCamera(int index)
     {
+        if (outlines == null || index < 1 || index > outlines.Length) return;
         currentIndex = index-1;
 
         for (int i = 0; i < outlines.Length; i++)
