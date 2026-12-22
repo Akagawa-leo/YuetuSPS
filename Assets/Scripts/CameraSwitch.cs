@@ -6,6 +6,7 @@ using UnityEngine.UI;
 
 public class CameraSwitch : MonoBehaviour
 {
+    public Camera ActiveCamera { get; private set; }
     public RawImage mainDisplay;
     public RawImage secondDisplay;
     // Start is called before the first frame update
@@ -35,6 +36,7 @@ public class CameraSwitch : MonoBehaviour
         if (size >= 1)
         {
             SetCurrCamera(1);
+            OperatorAnnotations.Attach(this, mainDisplay, secondDisplay, currCamera.font);
         }
     }
 
@@ -56,6 +58,7 @@ public class CameraSwitch : MonoBehaviour
 
     void SetCurrCamera(int i)
     {
-        currCamera.text = cameras[i - 1].name;
+        ActiveCamera = cameras[i - 1];
+        currCamera.text = ActiveCamera.name;
     }
 }

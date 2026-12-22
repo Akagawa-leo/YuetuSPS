@@ -37,6 +37,8 @@ public class DecalObject : MonoBehaviour
 
     }
 
+    private void OnDestroy() => OperatorAnnotations.Untrack(this);
+
     public void SetSize(float x, float z)
     {
         transform.localScale = new Vector3(x, 1, z);

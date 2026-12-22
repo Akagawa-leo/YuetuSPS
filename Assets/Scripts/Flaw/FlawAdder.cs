@@ -105,6 +105,7 @@ public class FlawAdder : MonoBehaviour
             Debug.Log("Loading texture from path: " + path);
             var texture2d = LoadTexture(path);
             decal.SetDecalTexture(texture2d);
+            OperatorAnnotations.Track(decal, name, map[itemName] == "Water", z);
         }
 
         Debug.Log("Flaw instantiated at position: " + item.transform.position.ToString());
@@ -135,6 +136,12 @@ public class FlawAdder : MonoBehaviour
         return tex;
     }
 
+    private static bool HasWaterPath(string path)
+    {
+        var folder = Path.GetDirectoryName(path);
+        return string.Equals(Path.GetFileName(folder), "Water", System.StringComparison.OrdinalIgnoreCase);
+    }
+
     public void AddFlawBatch(List<Flaw> flaws)
     {
         foreach (var item in flaws)
@@ -145,6 +152,7 @@ public class FlawAdder : MonoBehaviour
             Debug.Log("Loading texture from path: " + path);
             var texture2d = LoadTexture(path);
             decal.SetDecalTexture(texture2d);
+            OperatorAnnotations.Track(decal, item.name, HasWaterPath(item.imageUrl), item.xpos);
             Debug.Log("Flaw instantiated at position: " + pf.transform.position.ToString());
         }
     }
