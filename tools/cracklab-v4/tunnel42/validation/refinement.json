@@ -1,0 +1,62 @@
+{
+  "coarse": {
+    "t": 60,
+    "cells": 1280,
+    "storageM3": 0.2910705707847856,
+    "peakWaterPa": 2489.23693292733,
+    "maxDisplacementM": 0.00008401286185210565,
+    "maxInnerHoopPa": 817284.9174659356,
+    "elapsedMs": 336.503544,
+    "retries": 0,
+    "massErrorM3": -3.885780586188048e-16,
+    "relativeResidual": 9.543220555650638e-10
+  },
+  "timeFine": {
+    "t": 60,
+    "cells": 1280,
+    "storageM3": 0.2910681686520742,
+    "peakWaterPa": 2489.660735243951,
+    "maxDisplacementM": 0.00008401329971438174,
+    "maxInnerHoopPa": 817289.3892928925,
+    "elapsedMs": 400.803246,
+    "retries": 0,
+    "massErrorM3": 1.6653345369377348e-16,
+    "relativeResidual": 9.544822127843136e-10
+  },
+  "spaceFine": {
+    "t": 60,
+    "cells": 2544,
+    "storageM3": 0.291325885387471,
+    "peakWaterPa": 2495.923395724166,
+    "maxDisplacementM": 0.00008404286266180678,
+    "maxInnerHoopPa": 817414.5056374121,
+    "elapsedMs": 348.1022770000001,
+    "retries": 0,
+    "massErrorM3": -3.552713678800501e-15,
+    "relativeResidual": 9.93389117529654e-10
+  },
+  "large": {
+    "t": 5,
+    "cells": 12800,
+    "storageM3": 0.11184172736903819,
+    "peakWaterPa": 0,
+    "maxDisplacementM": 0.00008152844741511138,
+    "maxInnerHoopPa": 794799.2734238883,
+    "elapsedMs": 338.36578099999997,
+    "retries": 0,
+    "massErrorM3": 6.938893903907228e-16,
+    "relativeResidual": 8.148951609696408e-10
+  },
+  "timeRelative": {
+    "storageM3": 0.000008252750200520915,
+    "peakWaterPa": 0.00017025390834227774,
+    "maxDisplacementM": 0.0000052118481198429295,
+    "maxInnerHoopPa": 0.000005471564275065718
+  },
+  "spaceRelative": {
+    "storageM3": 0.0008771570481929102,
+    "peakWaterPa": 0.0026861496020679984,
+    "maxDisplacementM": 0.0003570978185928199,
+    "maxInnerHoopPa": 0.0001585593575840086
+  }
+}

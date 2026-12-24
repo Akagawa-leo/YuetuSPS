@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>YuetuSPS · 隧道环境与裂缝演示</title><style>
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#101923;color:#eaf0f6;--muted:#b9cad8;--line:#354d61;--accent:#78d8e2}body{max-width:1150px;margin:auto;padding:2rem}h1,h2,h3,p{margin:.25em 0 .6em}h1{font-size:clamp(28px,4.5vw,48px);line-height:1.15}h2{font-size:1.55rem}.kicker{color:var(--accent);letter-spacing:.12em;font-weight:700;font-size:.8rem}.muted,small{color:var(--muted)}nav{display:flex;gap:12px;flex-wrap:wrap;margin:1.4rem 0}.card{background:#192735;border:1px solid var(--line);border-radius:12px;padding:1.15rem;margin:1rem 0}a{color:#8ce4ed}nav a,button{padding:.52rem .85rem;border:1px solid #506c82;border-radius:7px;background:#253b4c;color:#fff;text-decoration:none;font:inherit;cursor:pointer}button:hover,nav a:hover{background:#35566a}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.row{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}.row input{min-width:140px;flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.figure{min-width:0}.figure canvas{box-sizing:border-box;width:100%;display:block;border:1px solid var(--line);border-radius:5px;background:#101923}.legend{height:12px;width:170px;background:linear-gradient(90deg,#1d3955,#52d9e6,#ffcb68);border-radius:3px}.metric{color:#dff9fc;font-variant-numeric:tabular-nums}.warn{border-left:3px solid #efbf77;padding-left:.8rem;color:#ffdcab}footer{padding:1rem 0}.steps li{margin:.3em 0}code{overflow-wrap:anywhere}@media(max-width:680px){body{padding:1rem}.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><p class="kicker">YUETUSPS / CRACKLAB</p><h1>隧道环境与裂缝演示</h1><p class="muted">主线：衬砌背后水量 → 水压载荷 → 多圆环变形 → 局部墙块应力。页面回放由求解器实际算出的数据，不在浏览器重算整座隧道。</p><nav aria-label="演示导航"><a href="#groundwater">01 地下水</a><a href="#lining">02 结构与墙块</a><a href="#run">03 运行与验证</a></nav></header>
+<main>
+<section class="card" id="groundwater"><p class="kicker">01 / 对照工况</p><h2>正常排水 vs 局部堵塞</h2><p>同一个 20 米区段、同样的初始条件和外部水头；右侧只在 <b>300–1200 秒</b>降低排水能力。图是<strong>衬砌背后</strong>压力，不是内壁渗水。</p><div class="row"><button id="water-play">播放</button><button id="water-case">跳到 1200 s</button><label for="water-time">仿真时间</label><input type="range" id="water-time" min="0" max="30" value="20"><output id="water-t"></output></div>
+<div class="grid"><div class="figure"><h3>正常排水</h3><canvas width="480" height="216" id="normal" aria-label="正常排水水压展开图"></canvas><p class="metric" id="normal-stats"></p></div><div class="figure"><h3>局部堵塞</h3><canvas width="480" height="216" id="blocked" aria-label="局部堵塞水压展开图"></canvas><p class="metric" id="blocked-stats"></p></div></div>
+<div class="row"><span>0 kPa</span><span class="legend" aria-hidden="true"></span><output id="water-max"></output><small>色标在两幅图和时间轴上固定。横轴里程，纵轴从拱顶沿圆周展开。</small></div></section>
+<section class="card" id="lining"><p class="kicker">02 / 独立沉降算例</p><h2>多圆环传力与局部墙块</h2><p>在 6 米区段中间施加 45 mm 地层沉降（不是直接强制墙体下沉），保留初始静水。墙块位于 <b>里程 3 m / 圆周角 150°</b>。结构内表面三个应力分量作为局部模型边界。</p><div class="row"><button id="wall-play">播放</button><label for="wall-time">仿真时间</label><input id="wall-time" type="range" min="0" max="6" step="0.5" value="6"><output id="wall-t"></output></div><p class="metric" id="wall-stress"></p><p class="metric" id="wall-state"></p><p class="muted" id="wall-note"></p><p class="warn">全隧道采用径向自由度的简化环网，不是完整四节点壳。墙块损伤不会回写全隧道；本工况未起裂，不人为补画。下方可另开 V4.0 实时裂缝算例，观察高载荷下的生长。</p></section>
+<section class="card" id="run"><p class="kicker">03 / 使用与验收</p><h2>原有工具都从这里打开</h2><ul class="steps"><li><a href="tools/cracklab-v4/CrackLab.html">V4.0 实时裂缝实验室</a>：填 <b>0.2 MPa</b> → 重置 → 选「历史裂缝骨架」→ 逐秒推进。这是与隧道回放不同的局部高载演示。</li><li><a href="tools/cracklab-v4/tunnel42/VALIDATION.md">V4.2 验收与局限</a> · <a href="tools/cracklab-v4/tunnel42/README.md">复跑命令和接口</a> · <a href="tools/cracklab-v4/tunnel42/validation/20m-water-comparison.svg">对照图和曲线</a></li><li><a href="tools/cracklab-v4/v43/README.md">V4.3 离线显示与数据管线说明</a> · <a href="docs/演示讲解.md">讲解稿与 Unity 入口</a></li></ul></section>
+</main><footer class="muted">未标定研究原型。水压热图、结构应力与局部损伤是模型结果，不用于工程安全判断。</footer>
+<script src="tools/cracklab-v4/tunnel42/demo-data.js"></script><script>
+'use strict';
+const $=id=>document.getElementById(id),d=window.YUETU_DEMO;
+if(!d) throw Error('缺少 demo-data.js，请完整解压或运行 make-demo.cjs');
+const scale=Math.max(...d.waterFrames.flat().map(f=>f.peak),1),fmt=(v,n=2)=>v.toFixed(n);
+function heat(canvas,frame){
+ const ctx=canvas.getContext('2d'),{spans,sectors,length}=d.grid,w=canvas.width,h=canvas.height,left=34,top=8,pw=w-45,ph=h-36;
+ ctx.fillStyle='#101923';ctx.fillRect(0,0,w,h);
+ for(let r=0;r<spans;r++)for(let j=0;j<sectors;j++){
+  const v=Math.min(1,frame.water[r*sectors+j]/scale),hue=v<.6?211-48*v/.6:163-123*(v-.6)/.4;
+  ctx.fillStyle=`hsl(${hue} ${57+v*25}% ${22+v*44}%)`;
+  ctx.fillRect(left+r*pw/spans,top+j*ph/sectors,pw/spans+.25,ph/sectors+.25);
+ }
+ ctx.fillStyle='#dceaf4';ctx.font='12px sans-serif';ctx.fillText('0°',6,20);ctx.fillText('180°',1,top+ph/2);ctx.fillText('360°',1,top+ph);ctx.fillText('0 m',left,h-7);ctx.fillText(`${length} m`,w-42,h-7);
+}
+function water(){const i=+$('water-time').value;
+ for(const [idx,id] of ['normal','blocked'].entries()){
+  const f=d.waterFrames[idx][i];heat($(id),f);
+  $(`${id}-stats`).textContent=`储水 ${fmt(f.storage,3)} m³ · 峰压 ${fmt(f.peak)} kPa · 最大径向位移 ${fmt(f.maxRadialMM,3)} mm`;
+ }
+ $('water-t').textContent=`${d.waterFrames[0][i].t} s`;$('water-max').textContent=`${fmt(scale)} kPa`;
+}
+function wall(){const f=d.wallCase.frames[Math.round(+$('wall-time').value*2)];$('wall-t').textContent=`${fmt(f.t,1)} s`;
+ $('wall-stress').textContent=`内表面：环向 ${fmt(f.stress[0],3)} MPa · 纵向 ${fmt(f.stress[1],3)} MPa · 剪切 ${fmt(f.stress[2],3)} MPa`;
+ $('wall-state').textContent=`最大径向位移 ${fmt(f.maxRadialMM,3)} mm · 未受接触压的节点 ${f.contactOpen} · 墙块平均损伤 ${fmt(f.damage,6)} · 裂段 ${f.edges.length}`;
+ $('wall-note').textContent=`沉降事件在 1 s 开始，2 s 达到本段最大幅值；应力和墙块状态与上方时刻对应。`;
+}
+function bind(id,render,delay){const slider=$(`${id}-time`),button=$(`${id}-play`);let timer=null;
+ const stop=()=>{clearInterval(timer);timer=null;button.textContent='播放';};
+ button.onclick=()=>{if(timer){stop();return;}if(+slider.value>=+slider.max)slider.value=0;
+  render();button.textContent='暂停';timer=setInterval(()=>{slider.value=+slider.value+(+slider.step||1);render();if(+slider.value>=+slider.max)stop();},delay);};
+ slider.oninput=()=>{stop();render();};return stop;
+}
+const stopWater=bind('water',water,240);bind('wall',wall,320);
+$('water-case').onclick=()=>{stopWater();$('water-time').value=20;water();};water();wall();
+</script></body></html>

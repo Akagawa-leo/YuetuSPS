@@ -1,0 +1,30 @@
+{
+  "uniform": {
+    "exactHoopPa": -735000,
+    "computedPa": -735000,
+    "relativeResidual": 1.2031216831422407e-16
+  },
+  "settlement": {
+    "radialDeltaM": 0.002590389406677538,
+    "axialSurfaceDifferencePa": 18016507.00347483,
+    "openContactNodes": 45,
+    "relativeResidual": 8.722278807518029e-10
+  },
+  "coupled": {
+    "normalLoadN": 6102166.738479739,
+    "resultantN": {
+      "x": 7.009930413914844e-10,
+      "y": 1996487.412516937,
+      "z": 0,
+      "normal": 6102166.738479744
+    },
+    "wallStressMPa": [
+      -0.9292335262974518,
+      -0.185957433731338,
+      -3.081359554679282e-17
+    ],
+    "wallTimeS": 1,
+    "waterIdenticalWithLoadOff": true,
+    "restored": true
+  }
+}
