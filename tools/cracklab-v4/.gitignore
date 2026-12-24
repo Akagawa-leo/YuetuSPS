@@ -1,0 +1,4 @@
+tests/outputs/
+validation/browser-state.json
+validation/state-42-60s.json
+__pycache__/

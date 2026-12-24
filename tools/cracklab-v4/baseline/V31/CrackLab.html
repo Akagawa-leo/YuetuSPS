@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>衬砌裂缝实验室 V3.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f3f2;color:#152f2b;font:14px system-ui,sans-serif}
+main{max-width:1250px;margin:auto;padding:22px}header,nav,label,.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:24px;margin:8px 0}h2{font-size:15px;margin:0 0 12px}p,small{font-size:12px;color:#4e665e;line-height:1.7}article{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;align-items:start}
+section,aside{background:white;padding:16px;border:1px solid #dce4df;border-radius:12px}canvas{display:block;width:100%;height:auto}button,input,select{border:1px solid #c8d4cf;background:white;border-radius:6px;padding:8px;color:inherit;font:inherit}
+a{color:#096a60}button{cursor:pointer}button:hover{border-color:#096a60}input[type=number]{width:92px}label{margin:8px 0}.primary{background:#096a60;color:white;border-color:#096a60}button:disabled{opacity:.4;cursor:default}hr{border:0;border-top:1px solid #e0e8e3;margin:14px 0}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.metric{background:#f4f7f5;padding:10px;border-radius:6px}.metric b{display:block;font-size:20px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+#message{min-height:28px;color:#885321}#view{border-radius:6px;margin-top:12px}#plot{margin-top:8px}.legend{display:flex;gap:9px;flex-wrap:wrap;margin:8px 0;font-size:12px;color:#51665f}
+@media(max-width:900px){article{grid-template-columns:1fr}main{padding:10px}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+<main><header><div><h1>衬砌裂缝实验室 V3.1</h1><small>事件驱动 · 局部有限元 · 250 × 250 mm</small></div><nav><a href="CrackLab_V1.html">V1 材料路径</a><a href="CrackLab_V2.html">V2 静态受力</a></nav></header>
+<article><section>
+<nav><select id="viewmode"><option value="material">材料与裂缝</option><option value="damage">局部刚度损伤</option><option value="stress">局部环向应力</option><option value="mask">透明贴图预览</option></select><small>横向：环向　纵向：轴向</small></nav>
+<div class="metrics"><div class="metric"><small>模拟时间</small><b id="clock">0 s</b></div><div class="metric"><small>总裂缝长度</small><b id="length">0 mm</b></div><div class="metric"><small>分支数</small><b id="branches">0</b></div></div>
+<canvas id="view" width="753" height="753"></canvas>
+<div class="legend"><span id="legend">■ 灰：骨料　■ 金：界面　━ 红：裂缝　● 绿：裂尖</span></div>
+<h2>长度随模拟时间变化</h2><canvas id="plot" width="720" height="160"></canvas><p id="message"></p><p id="reason"></p>
+</section>
+<aside><h2>模拟时间控制</h2>
+<nav><button id="play" class="primary">▶ 开始</button><button id="step">+1 s</button><button id="minute">+60 s</button><button id="hour">+1 h</button></nav>
+<label>播放倍率<select id="speed"><option value="1">1× 实时</option><option value="10" selected>10×</option><option value="60">60×</option></select></label>
+<nav><button id="demo">加载 → 卸载 → 再加载</button><button id="reset">重置实验</button></nav><hr>
+<h2>实时外部载荷</h2>
+<label>均值 MPa<input id="pressure" type="number" value="0.05" min="0" max=".2" step=".005"></label>
+<label>不均匀系数<input id="asym" type="number" value=".6" min="0" max=".8" step=".05"></label>
+<label>载荷方向 °<input id="angle" type="number" value="0" min="0" max="360" step="5"></label>
+<label>局部模型<select id="stressmode"><option value="2">V2 有限元预计算</option><option value="1">均布压力解析</option></select></label>
+<nav><button id="unload">立即卸载</button><button id="reload">恢复示例载荷</button></nav>
+<p id="stressinfo"></p><hr>
+<h2>材料及演化参数</h2>
+<label>随机种子<input id="seed" type="number" value="42" min="0" max="99999999"></label>
+<label>观察区中心角 °<input id="patch" type="number" value="0" min="0" max="360"></label>
+<label>骨料目标占比 %<input id="frac" type="number" value="34" min="0" max="50"></label>
+<label>砂浆断裂能 J/m²<input id="gm" type="number" value="180" min="1" max="9999"></label>
+<label>界面断裂能 J/m²<input id="gi" type="number" value="120" min="1" max="9999"></label>
+<label>损伤时间尺度 τ（s）<input id="tau" type="number" value="4" min=".1" max="86400" step=".1"></label>
+<label>独立起裂上限<input type="number" id="maxSeeds" value="3" min="1" max="12"></label>
+<label>允许竞争裂尖分支<input id="branch" type="checkbox" checked></label>
+<p>起裂上限、种子、观察位置及材料参数修改后重置实验生效；τ 是演示时间尺度，未经过实测校准。</p>
+<hr><h2>导出</h2>
+<label>贴图线宽 px<input id="pen" type="number" value="4" min="1" max="25"></label>
+<nav><button id="png" class="primary">透明 PNG</button><button id="json">完整演化 JSON</button><button id="csv">时间序列 CSV</button></nav>
+<p>场景渲染与模拟时钟独立，每秒记录一次，断裂时刻在秒内单独求解。局部应力更新使用损伤刚度有限元，无实际隧道标定。</p></aside></article></main>
+<script src="stress_basis.js"></script><script src="base.js"></script><script src="evolution.js"></script>
+<script>
+const $=id=>document.getElementById(id),C=$('view'),g=C.getContext('2d'),bg=document.createElement('canvas');bg.width=bg.height=753;let sim,rocks,playing=false,job=0,last=0,credit=0,timer=0,active=false;
+const ids=['maxSeeds','seed','patch','frac','gm','gi','tau','pressure','asym','angle','stressmode','pen'];
+function read(){if(ids.some(k=>!$(k).checkValidity()||$(k).value===''))throw Error('请输入范围内的参数');return {...Object.fromEntries(ids.map(k=>[k,+$(k).value])),branch:$('branch').checked}}
+function live(){let a=read();return {pressure:a.pressure,asym:a.asym,angle:a.angle,stressmode:a.stressmode,tau:a.tau,branch:a.branch}}
+function drawMaterial(mat){let c=bg.getContext('2d');c.fillStyle='#e5e4df';c.fillRect(0,0,753,753);for(let i=0;i<mat.length;i++)if(mat[i]){c.fillStyle=mat[i]===2?'#788789':'#d4a35b';c.fillRect((i%N)*3,Math.floor(i/N)*3,3,3)}}
+function segments(c,color,width){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();for(let e of sim.edges){c.moveTo(e.from[0]*3+1.5,e.from[1]*3+1.5);c.lineTo(e.to[0]*3+1.5,e.to[1]*3+1.5)}c.stroke()}
+function timeText(s){return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m '+s%60+'s':s>=60?Math.floor(s/60)+'m '+s%60+'s':s+' s'}
+function render(){
+ let mode=$('viewmode').value;
+ g.fillStyle='#e5e4df';g.fillRect(0,0,753,753);
+ if(mode==='material')g.drawImage(bg,0,0);
+ if(mode==='damage'||mode==='stress'){
+  let cell=sim.elastic.cells,d=sim.elastic.d,lim=1;for(let i=0;i<cell.length;i+=3)lim=Math.max(lim,Math.abs(cell[i]));
+  for(let i=0;i<625;i++){let v=mode==='damage'?d[i]:cell[i*3]/lim;
+   g.fillStyle=mode==='damage'?'rgba(168,44,38,'+v+')':v>=0?'rgba(190,49,35,'+Math.abs(v)+')':'rgba(24,100,154,'+Math.abs(v)+')';g.fillRect(i%25*30,Math.floor(i/25)*30,30,30)}
+  $('legend').textContent=mode==='damage'?'白：未损伤　红：刚度损伤（最大 '+Math.max(...d).toFixed(2)+'）':'蓝：压应力　红：拉应力（±'+lim.toFixed(2)+' MPa）'
+ }else $('legend').textContent=mode==='material'?'■ 灰：骨料　■ 金：界面　━ 红：裂缝　● 绿：裂尖':'黑色为导出裂缝轮廓';
+ segments(g,mode==='mask'?'#211f1c':'#ac251b',+ $('pen').value||4);
+ if(mode!=='mask')for(let t of sim.tip){let [x,y]=xy(t.u);g.fillStyle='#0b725c';g.beginPath();g.arc(x*3+1.5,y*3+1.5,4,0,2*Math.PI);g.fill()}
+ $('clock').textContent=timeText(sim.time);$('length').textContent=sim.length.toFixed(1)+' mm';$('branches').textContent=sim.branches;
+ let h=sim.history.at(-1),base=sim.elastic.base,maxHoop=-Infinity;for(let i=0;i<sim.elastic.cells.length;i+=3)maxHoop=Math.max(maxHoop,sim.elastic.cells[i]);
+ $('stressinfo').textContent='整体环向/轴向 '+base[0].toFixed(2)+' / '+base[1].toFixed(2)+' MPa；局部最大环向 '+maxHoop.toFixed(2)+' MPa；待开裂最大损伤 '+h.maxPendingDamage.toFixed(2);
+ $('message').textContent=sim.status+'　|　有限元残差 '+sim.elastic.residual.toExponential(1)+'　|　'+(playing?'连续推进中':active?'批量推进中':'已暂停');
+ let reasons={};for(let t of sim.tip)reasons[t.reason]=(reasons[t.reason]||0)+1;
+ $('reason').textContent='裂尖状态　'+(Object.entries(reasons).map(([r,n])=>r+' × '+n).join('　')||'暂无裂尖')+'　|　交汇 '+sim.joins+' 次';
+ $('png').disabled=!sim.edges.length;
+ const c=$('plot').getContext('2d'),w=720,ht=160;c.fillStyle='#f5f7f6';c.fillRect(0,0,w,ht);
+ c.strokeStyle='#b5c6bf';c.beginPath();c.moveTo(42,12);c.lineTo(42,135);c.lineTo(710,135);c.stroke();
+ let len=Math.max(1,sim.length),end=Math.max(1,sim.time);c.fillStyle='#51665f';c.font='12px sans-serif';c.fillText(len.toFixed(1),4,16);c.fillText('0',25,137);c.fillText('0 s',43,153);c.fillText(timeText(sim.time),620,153);c.strokeStyle='#a73224';c.lineWidth=2;c.beginPath();
+ let hist=sim.history,stride=Math.max(1,Math.floor(hist.length/1400));for(let i=0;i<hist.length;i+=stride){let q=hist[i];c[i?'lineTo':'moveTo'](42+668*q.timeSec/end,135-120*q.lengthMm/len)}c.lineTo(710,135-120*sim.length/len);c.stroke()
+}
+function stop(){credit=0;playing=false;active=false;job++;cancelAnimationFrame(timer);$('play').textContent='▶ 开始'}
+function reset(){stop();credit=0;try{let p=read(),m=material(p.seed,p.frac);rocks=m.circles;drawMaterial(m.m);sim=new Evolution(m.m,stressField,p);render()}catch(e){$('message').textContent=e.message}}
+function advance(n){let p=live();for(let i=0;i<n;i++)sim.step(p)}
+function fail(e){stop();$('message').textContent=e.message}
+function loop(now){
+ if(!playing)return;credit+=Math.max(0,(now-last)/1000)*+$('speed').value;last=now;
+ try{let n=Math.min(2,Math.floor(credit+1e-10));if(n){advance(n);credit-=n;render()}}catch(e){fail(e);return}
+ timer=requestAnimationFrame(loop)
+}
+$('play').onclick=()=>{if(playing||active){stop();render();return}playing=true;last=performance.now();$('play').textContent='Ⅱ 暂停';timer=requestAnimationFrame(loop)};
+function batch(n,done){let token=job;active=true;$('play').textContent='Ⅱ 暂停';function pump(){if(token!==job)return;try{let t=performance.now(),i=0;while(n>0&&i<60&&performance.now()-t<32){advance(1);n--;i++}render();if(n>0)timer=requestAnimationFrame(pump);else{active=false;$('play').textContent='▶ 开始';if(done)done();else render()}}catch(e){fail(e)}}pump()}
+$('step').onclick=()=>{stop();try{advance(1);render()}catch(e){fail(e)}};
+$('minute').onclick=()=>{stop();batch(60)};$('hour').onclick=()=>{stop();batch(3600)};
+$('demo').onclick=()=>{stop();$('pressure').value='.1';$('asym').value='.6';$('angle').value='0';$('stressmode').value='2';batch(60,()=>{$('pressure').value='0';batch(60,()=>{$('pressure').value='.1';batch(60)})})};
+$('unload').onclick=()=>{$('pressure').value='0';refresh()};$('reload').onclick=()=>{$('pressure').value='.05';$('asym').value='.6';$('angle').value='0';$('stressmode').value='2';refresh()};
+function refresh(){try{sim.update(live());render()}catch(e){fail(e)}}
+for(let k of ['pressure','asym','angle','stressmode','tau','branch'])$(k).onchange=refresh;
+$('reset').onclick=reset;$('viewmode').onchange=render;$('pen').onchange=render;
+function download(name,url){let a=document.createElement('a');a.download='CrackV31_'+sim.options.seed+'_'+sim.time+'s.'+name;a.href=url;a.click()}
+function data(ext,txt){let url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));download(ext,url);setTimeout(()=>URL.revokeObjectURL(url),2000)}
+$('png').onclick=()=>{let c=document.createElement('canvas');c.width=c.height=753;segments(c.getContext('2d'),'#211f1c',+$('pen').value||4);download('png',c.toDataURL())};
+$('json').onclick=()=>data('json',JSON.stringify({...sim.snapshot(),rocks,origin:'top left, x right, y down',pitchMm:1,coarseMeshMm:10},null,2));
+$('csv').onclick=()=>{let h=sim.history;data('csv',Object.keys(h[0]).join(',')+'\n'+h.map(o=>Object.values(o).join(',')).join('\n'))};
+reset();
+</script></html>

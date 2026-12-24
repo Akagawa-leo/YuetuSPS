@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CrackLab · 衬砌裂缝实验室</title>
+<style>
+:root{color-scheme:dark;font:15px/1.45 system-ui,sans-serif;background:#141b23;color:#e4ebf4}body{max-width:1160px;margin:auto;padding:24px}h1,h2{margin:.25em 0}header{margin-bottom:18px}p{margin:.5em 0}a{color:#a9dcff}fieldset{border:1px solid #465569;border-radius:6px;padding:12px;margin:0 0 12px}button,input,select{font:inherit;min-height:32px}input[type=number]{width:6.5em}button{cursor:pointer}button:disabled{cursor:wait}.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:7px 0}.columns{display:grid;grid-template-columns:minmax(320px,420px) minmax(320px,1fr);gap:20px}.plots canvas{display:block;width:100%;max-width:620px;border:1px solid #465569;background:#e7e9e9}.plots label{display:block;margin:6px 0}.note,output{display:block;overflow-wrap:anywhere}.note{color:#becad7}.warn{color:#ffda99}input[type=range]{width:min(80%,430px)}@media(max-width:780px){.columns{grid-template-columns:1fr}}
+</style></head>
+<body><header><h1>CrackLab · V4 研究原型</h1><p>同一块 250 × 250 mm 衬砌的损伤、裂缝与开口演化。未经工程标定。</p><a href="baseline/V31/CrackLab.html">打开原版 V3.1 对照</a></header>
+<div class="columns"><main>
+<fieldset><legend>工况</legend><div class="row"><label>种子 <input id="seed" type="number" value="42" step="1"></label><label>压力 MPa <input id="pressure" type="number" value="0.1" min="0" max="0.5" step="0.01"></label></div><div class="row"><label>损伤模式 <select id="mode"><option value="nonlocal">非局部</option><option value="local">局部</option></select></label><label><input type="checkbox" id="sources" checked>允许起裂</label></div><div class="row"><button id="reset">重置</button><button id="load">施加载荷</button><button id="demo">载荷 → 卸载 → 再加载</button></div><div class="row"><label>推进秒数 <input id="seconds" type="number" value="1" min="0.125" max="180" step="0.125"></label><button id="step">推进</button><button id="stop" disabled>停止继续推进</button></div><p class="note">改种子、损伤模式、起裂或长期开关后点重置；改压力点施加载荷。演示从种子 42 开始，三段各 60 s。</p></fieldset>
+<fieldset><legend>长期实验（未标定，默认关闭）</legend><div class="row"><label><input type="checkbox" id="fatigue">疲劳（载荷反向循环）</label><label><input type="checkbox" id="creep">徐变（拉伸持载）</label><label><input type="checkbox" id="degradation">材料退化（持载时间）</label></div><p class="note">开关仅用于原型对照，不是实测寿命模型。恒载不会产生疲劳循环数。</p></fieldset>
+<fieldset><legend>导出与恢复</legend><div class="row"><button id="json">状态 JSON</button><button id="csv">历史 CSV</button><button id="png">当前图层 PNG</button><button id="unity">Unity 透明裂缝 PNG</button></div><label>读入已保存的快照 <input id="restore" type="file" accept=".json,application/json"></label><p class="note">PNG 同向同尺度：左上为 (0,0)，+X 向右、+Y 向下。Unity PNG 是当前打开部分；闭合的历史裂段仅见骨架图。</p></fieldset>
+<output id="status" aria-live="polite"></output><p id="error" role="alert" class="warn"></p>
+</main><section class="plots" aria-label="仿真结果">
+<div class="row"><label>图层 <select id="layer"><option value="damage">损伤（无量纲）</option><option value="material">材料</option><option value="stress">最大主应力（MPa）</option><option value="direction">潜在开裂方向（切线）</option><option value="skeleton">历史裂缝骨架</option><option value="opening">当前开口（mm）</option><option value="mask">当前张开区域掩膜</option></select></label></div>
+<canvas id="plot" width="600" height="600"></canvas><p id="legend" class="note"></p>
+<label>完整场回放：<input id="replay" type="range" min="0" max="0" value="0"><span id="replayLabel"></span></label>
+<canvas id="curve" width="600" height="120" aria-label="裂段长度历史曲线"></canvas>
+</section></div>
+<script src="baseline/V31/stress_basis.js"></script><script src="baseline/V31/base.js"></script>
+<script>globalThis.CrackLabBase={material,stressField};</script>
+<script src="v4-core.js"></script><script src="v4-outputs.js"></script><script src="v4-ui.js"></script>
+</body></html>

@@ -1,0 +1,22 @@
+{
+  "mesh": [
+    384,
+    16
+  ],
+  "reference": [
+    768,
+    32
+  ],
+  "cases": 20,
+  "uniform_Lame_relative_error": 0.001817439613730979,
+  "mean_relative_error_analytic": 0.9346618227907888,
+  "mean_relative_error_fem": 0.0489249718109938,
+  "max_relative_error_fem": 0.05212915463463772,
+  "cache_vs_direct_max_abs_MPa": 3.1592506388733455e-12,
+  "median_ms_analytic": 0.026580000167086837,
+  "median_ms_fem_reusing_assembly": 50.45610799993483,
+  "median_ms_fem_reusing_factor": 6.278485499933595,
+  "median_ms_cached": 0.018577999753688346,
+  "precompute_s": 0.14973179199978404,
+  "fine_s": 0.6037262680001731
+}
