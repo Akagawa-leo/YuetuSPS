@@ -1,0 +1,10 @@
+{
+  "stale_s": 5.0,
+  "light": {
+    "reference_file": null
+  },
+  "water": {
+    "model_path": null
+  },
+  "audio": {}
+}
