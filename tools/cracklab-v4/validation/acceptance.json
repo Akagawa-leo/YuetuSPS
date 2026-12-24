@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-24T09:30:40.856Z",
+  "timestamp": "2026-12-24T12:35:04.153Z",
   "node": "v26.13.0",
   "records": [
     {
@@ -10,43 +10,43 @@
     {
       "name": "Snapshot contract, units and finite mesh fields",
       "status": "PASS",
-      "ms": 90,
+      "ms": 233,
       "detail": "251×251 fine field; 25×25 plane-stress; wc mortar/interface 0.09/0.08 mm"
     },
     {
       "name": "Full-region damage evolves with no crack sources; loading switch happens after shared initial state",
       "status": "PASS",
-      "ms": 763,
+      "ms": 1648,
       "detail": "sources=off: 0 edges, mean damage 0.447232; pre-crack on/off state identical"
     },
     {
       "name": "Zero load, unloading and pure compression do not add tensile damage",
       "status": "PASS",
-      "ms": 485,
+      "ms": 1371,
       "detail": "all three controls have zero added damage"
     },
     {
       "name": "Crack path: bounded non-aggregate unique edges, complete events and branch continuity",
       "status": "PASS",
-      "ms": 3454,
+      "ms": 24115,
       "detail": "50 edges, 3 roots, 4 branches, 54 events; length 53.728 mm"
     },
     {
       "name": "Damage degrades stiffness, changes stress and feeds cohesive opening/reverse loading",
       "status": "PASS",
-      "ms": 907,
+      "ms": 2722,
       "detail": "stress changed; unloading closes openings; max opening 0.010896 mm preserved; bulk/cohesive energy separated"
     },
     {
       "name": "Outer time-step convergence: 1, 0.5, 0.25 and 0.125 s",
       "status": "PASS",
-      "ms": 2900,
+      "ms": 9216,
       "detail": "identical results across four outer steps (53.728 mm, 50 edges)"
     },
     {
       "name": "Explicit default-off long-term prototypes affect mechanics and constant load adds no cycles",
       "status": "PASS",
-      "ms": 5331,
+      "ms": 14452,
       "detail": {
         "fatigue": {
           "meanDamageOff": 0.4761214444520778,
@@ -68,13 +68,13 @@
     {
       "name": "Mid-run save/restore retains events, openings, damage and continues deterministically through unload/reload",
       "status": "PASS",
-      "ms": 923,
+      "ms": 2947,
       "detail": "restored at 2s; 57 events and energy/openings match after unload/reload"
     },
     {
       "name": "Output CSV columns/values match physical snapshot; drawing is not part of solver",
       "status": "PASS",
-      "ms": 29,
+      "ms": 90,
       "detail": "CSV columns/values verified; all seven layers rendered separately in the browser check without changing time"
     },
     {

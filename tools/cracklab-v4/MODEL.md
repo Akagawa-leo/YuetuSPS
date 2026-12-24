@@ -32,7 +32,7 @@
   - **徐变**：持载拉伸比 `s1/ft > 0.2` 时累积 `dεc=creepRate*dt*(s1/ft−0.2)` 至最多 0.05（默认 `creepRate=8e-7` /s），进入下一轮等效应变；卸载时不消去已累积的 εc 状态，但不驱动新损伤。
   - **退化**：持载每秒 `degradation += degradationRate*dt` 至最多 0.5（默认 `1e-3` /s）；强度按 `1−0.5 deg`、E 按 `1−0.25 deg`、局部刚度再按 `1−0.25 deg` 降低。属于未标定灵敏度实验，**不是**寿命结论。
 - `snapshot()` 导出 `version:'4.0'`、时间、载荷、种子、网格、mm/MPa/s 单位说明、材料与 `options`、251² `damage`/`stress`（stress interleaved sx,sy,txy）、edges（from, to, time, opening, maxOpening, root, traction, ftCoh, wc, GfRem, energy）、events、tips、connections、energies、convergence、stats 和可继续计算的 `state`（κ、位移、粘聚状态、事件、长期状态等）。`CrackLabV4.restore(snapshot)` 恢复续算。只接受版本 4.0，不会恢复任意代码/图片。
-- CSV 列：time_s, pressure_MPa, edge_count, length_mm, roots, branches, joins, max_opening_mm, mean_damage, bulk_energy_Nmm, interface_energy_Nmm, solver_residual。`opening`/`mask` PNG 用 4 倍超采样真实开口比例栅格化，另外的 `skeleton` 固定像素线只用于观看。PNG 不替代数值 JSON。
+- CSV 列：time_s, pressure_MPa, edge_count, length_mm, roots, branches, joins, max_opening_mm, mean_damage, bulk_energy_Nmm, interface_energy_Nmm, solver_residual。`opening` 图层仅用于观察：按同一时刻的相对开口增减颜色深浅和显示线宽（1.6–7 像素），图例明确标注视觉放大，不是物理宽度。`mask` 及「Unity 透明裂缝 PNG」按真实面积覆盖：每条正开口裂段以 1 像素线绘制，透明度为 `min(1,w/单像素毫米数)`，不夸大极小开口；在整块 250 mm 图上小于一个像素时本来会极淡或几乎没有。`skeleton` 固定像素线只用于历史路径。这些显示方式都不回写求解器，也不替代数值 JSON。
 
 ## 明确未完成或仅部分满足
 

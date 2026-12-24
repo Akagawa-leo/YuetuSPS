@@ -61,10 +61,23 @@ def run(port=8137):
             assert state['grid']['n'] == 251
             (REPORTS / 'browser-state.json').write_text(json.dumps(state, ensure_ascii=False, indent=2))
             # Each result layer must render and layer switching must not advance simulation time.
-            for layer in ['material', 'stress', 'direction', 'skeleton', 'opening', 'mask', 'damage']:
+            for layer in ['material', 'stress', 'direction', 'skeleton', 'mask', 'damage']:
                 page.select_option('#layer', layer)
                 assert page.locator('#error').inner_text() == ''
                 assert len(page.locator('#legend').inner_text()) > 0
+            page.select_option('#layer', 'opening')
+            visible_opening = page.evaluate("""() => {
+                const c=document.getElementById('plot'), a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                let strong=0; for(let i=0;i<a.length;i+=4) if(a[i]<130 && a[i+1]<100) strong++; return strong;
+            }""")
+            assert visible_opening > 10 and '视觉放大' in page.locator('#legend').inner_text()
+            page.select_option('#layer', 'mask')
+            physical_alpha = page.evaluate("""() => {
+                const c=document.getElementById('plot'), a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                let covered=0; for(let i=3;i<a.length;i+=4) if(a[i]>0) covered++; return covered;
+            }""")
+            assert physical_alpha > 0 and '亚像素' in page.locator('#legend').inner_text()
+            page.select_option('#layer', 'opening')
             with page.expect_download() as dl:
                 page.click('#json')
             after = json.loads(Path(dl.value.path()).read_text())

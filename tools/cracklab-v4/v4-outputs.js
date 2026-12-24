@@ -12,17 +12,34 @@
     const ctx = canvas.getContext('2d');
     const size = canvas.width, factor = size/domain;
     ctx.clearRect(0,0,size,size);
-    if (layer === 'mask' || layer === 'opening') {
-      // Rasterize at extra resolution and scale down. No artificial minimum physical width.
-      const hi = document.createElement('canvas'); hi.width = hi.height = size*4;
-      const h = hi.getContext('2d'); h.scale(4*factor,4*factor); h.lineCap='round';
+    if (layer === 'opening') {
+      // Readable diagnostic display: relative colour and width are deliberately exaggerated.
+      // Quantitative opening remains opening(e) in mm; mask/Unity PNG below retain physical area coverage.
+      ctx.fillStyle='#e9ebeb'; ctx.fillRect(0,0,size,size);
+      const active=(s.edges || []).map(e=>opening(e)).filter(w=>w>0);
+      const peak=Math.max(0,...active);
+      ctx.lineCap='round';
       for (const e of s.edges || []) {
-        const w = opening(e); if (!(w>0)) continue;
-        h.strokeStyle = '#140d0b'; h.lineWidth = w;
-        h.beginPath(); h.moveTo(...e.from); h.lineTo(...e.to); h.stroke();
+        const w=opening(e); if (!(w>0)) continue;
+        const ratio=peak>0?w/peak:0, intensity=Math.min(1,Math.pow(ratio,.45));
+        ctx.strokeStyle=`rgba(${Math.round(128-78*intensity)},${Math.round(34-24*intensity)},${Math.round(23-13*intensity)},${.48+.48*intensity})`;
+        ctx.lineWidth=1.6+5.4*intensity;
+        ctx.beginPath(); ctx.moveTo(e.from[0]*factor,e.from[1]*factor); ctx.lineTo(e.to[0]*factor,e.to[1]*factor); ctx.stroke();
       }
-      ctx.drawImage(hi,0,0,size,size);
-      return `开口按物理比例绘制，PNG 透明度保留亚像素覆盖；宽度单位 mm。`;
+      return active.length ? `开口显示视觉放大：越深越粗表示开口越大，非物理线宽。当前最大 ${peak.toExponential(3)} mm。真实比例见「当前张开区域」。` : `当前没有正开口；历史断裂仍保留。`;
+    }
+    if (layer === 'mask') {
+      // Preserve physical area with one-pixel strokes whose opacity is coverage = w / onePixel(mm).
+      // A subpixel opening is intentionally faint here instead of being drawn at a false width.
+      const pixelMm=domain/size;
+      ctx.lineCap='round'; ctx.lineWidth=1.1;
+      for (const e of s.edges || []) {
+        const w=opening(e); if (!(w>0)) continue;
+        ctx.globalAlpha=Math.min(1,w/pixelMm); ctx.strokeStyle='#26110c';
+        ctx.beginPath(); ctx.moveTo(e.from[0]*factor,e.from[1]*factor); ctx.lineTo(e.to[0]*factor,e.to[1]*factor); ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+      return `当前张开区域按真实宽度比例作亚像素覆盖；开口小于一个像素时本来就会很淡。透明 PNG 保留这种覆盖，不把线宽夸大。`;
     }
     const n=dimensions(s), cells=n*n;
     ctx.fillStyle='#e9ebeb'; ctx.fillRect(0,0,size,size);
