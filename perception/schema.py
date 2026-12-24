@@ -2,7 +2,7 @@
 import math
 
 SCHEMA_VERSION = '1.0'
-TYPES = ('water', 'light', 'sound')
+TYPES = ('crack', 'water', 'light', 'sound')
 STATUSES = ('ready', 'not_ready', 'uncalibrated', 'no_input', 'invalid_input', 'error')
 CLOCKS = ('local_capture', 'simulation', 'file_relative')
 FIELDS = ('run_id', 'sample_id', 'timestamp_s', 'clock_type', 'position_m', 'camera_id', 'imaging_profile')
@@ -22,6 +22,15 @@ def _summary(kind, status, metrics):
             parts.append(f"area {metrics['mask_area_px']}/{metrics['valid_pixels']} px")
         if _number(metrics.get('confidence')):
             parts.append(f"confidence {metrics['confidence']:.3f}")
+    elif kind == 'crack':
+        if _number(metrics.get('num_detections')):
+            parts.append(f"detections {int(metrics['num_detections'])}")
+        detections = metrics.get('detections')
+        if isinstance(detections, list) and detections:
+            scores = [box.get('confidence') for box in detections
+                      if isinstance(box, dict) and _number(box.get('confidence'))]
+            if scores:
+                parts.append(f"max confidence {max(scores):.3f}")
     elif kind == 'light':
         if _number(metrics.get('mean_brightness_0_255')):
             parts.append(f"brightness {metrics['mean_brightness_0_255']:.1f}/255")
@@ -51,7 +60,8 @@ def result(kind, status, *, detected=None, reason=None, metrics=None, is_test_fi
         raise ValueError('unknown module or status')
     if detected is not None and (status != 'ready' or not isinstance(detected, bool)):
         raise ValueError('detected must be null or a boolean from a ready module')
-    defaults = {'water': {'confidence': None}, 'light': {}, 'sound': {'anomaly_score': None}}
+    defaults = {'crack': {'confidence': None}, 'water': {'confidence': None},
+                'light': {}, 'sound': {'anomaly_score': None}}
     data = dict(metrics or {})
     summary = _summary(kind, status, data)
     if summary:

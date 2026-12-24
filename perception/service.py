@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 from .audio import AudioDetector, AudioStream
+from .crack import CrackDetector
 from .light import LightDetector
 from .schema import SCHEMA_VERSION, capture_meta, envelope, result
 from .water import WaterDetector
@@ -32,11 +33,24 @@ def observe(kind, analyze):
         return result(kind, 'error', reason='module_failed')
 
 
+def compose_overlay(image, water, water_result, crack, crack_result):
+    """Return one original-coordinate overlay with water mask and crack boxes."""
+    base = None
+    if water_result.get('status') == 'ready':
+        base = getattr(water, 'last_overlay', None)
+    boxes = (crack_result.get('metrics') or {}).get('detections') or []
+    if crack_result.get('status') == 'ready' and boxes and crack is not None:
+        target = image if base is None else base
+        return crack.render_overlay(target, boxes)
+    return base
+
+
 class PerceptionState:
-    def __init__(self, water, light, audio, *, stale_s=5.0, now=monotonic):
+    def __init__(self, water, light, audio, *, crack=None, stale_s=5.0, now=monotonic):
         if not isinstance(stale_s, (float, int)) or not math.isfinite(stale_s) or stale_s <= 0:
             raise ValueError('stale_s must be finite and positive')
         self.water, self.light, self.audio = water, light, audio
+        self.crack = CrackDetector() if crack is None else crack
         self.stale_s, self.now = stale_s, now
         self.vision_lock, self.audio_lock, self.state_lock = Lock(), Lock(), Lock()
         self.frames = self.sounds = self.overlay = None
@@ -51,7 +65,7 @@ class PerceptionState:
                 previous_frame = self.frames
             received = self.now()
             if previous_frame:
-                previous_at, previous, _ = previous_frame
+                previous_at, previous, _, _ = previous_frame
                 if received - previous_at > self.stale_s:
                     observe('light', lambda: self.light.analyze(None, meta))
                 elif (all(meta[k] == previous[k] for k in ('run_id', 'clock_type', 'camera_id'))
@@ -60,21 +74,23 @@ class PerceptionState:
             overlay = None
             if image is None:
                 values = [result(kind, 'invalid_input', reason='image_decode_failed') for kind in ('water', 'light')]
+                crack_result = result('crack', 'invalid_input', reason='image_decode_failed')
                 # Let lighting reset its consecutive-frame rule on an invalid observation.
                 observe('light', lambda: self.light.analyze(None, meta))
             else:
                 water = observe('water', lambda: self.water.analyze(image))
                 values = [water, observe('light', lambda: self.light.analyze(image, meta))]
-                candidate = getattr(self.water, 'last_overlay', None)
-                if candidate is not None and water['status'] == 'ready':
-                    try:
+                crack_result = observe('crack', lambda: self.crack.analyze(image))
+                try:
+                    candidate = compose_overlay(image, self.water, water, self.crack, crack_result)
+                    if candidate is not None:
                         ok, encoded = cv2.imencode('.png', candidate)
                         if ok:
                             overlay = encoded.tobytes()
-                    except cv2.error:
-                        LOG.exception('could not encode water overlay')
+                except Exception:
+                    LOG.exception('could not encode visual overlay')
             with self.state_lock:
-                self.frames = (received, meta, values)
+                self.frames = (received, meta, values, crack_result)
                 self.overlay = overlay
         return True
 
@@ -116,17 +132,18 @@ class PerceptionState:
             sound = self.sounds
             if not frame or now - frame[0] > self.stale_s or (run_id and frame[1]['run_id'] != run_id):
                 meta, values = None, [result(k, 'no_input', reason='no_recent_frame') for k in ('water', 'light')]
+                crack_result = result('crack', 'no_input', reason='no_recent_frame')
             else:
-                _, meta, values = frame
+                _, meta, values, crack_result = frame
             requested_run = run_id or (meta and meta['run_id'])
             if (sound and now - sound[0] <= self.stale_s
                     and (requested_run is None or requested_run == sound[1])):
                 audio_result = sound[2]
             else:
                 audio_result = result('sound', 'no_input', reason='no_recent_audio_window', sample=None)
-            return envelope(meta, [*values, audio_result])
+            return envelope(meta, [*values, audio_result, crack_result])
 
-    def water_overlay(self, identity):
+    def visual_overlay(self, identity):
         with self.state_lock:
             if not self.frames or self.now() - self.frames[0] > self.stale_s:
                 return None
@@ -169,8 +186,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {'status': 'ok', 'schema_version': SCHEMA_VERSION})
         elif route.path == '/perception/latest':
             self.reply(200, self.server.state.latest(query.get('run_id')))
-        elif route.path == '/perception/water-overlay':
-            overlay = self.server.state.water_overlay(query)
+        elif route.path in ('/perception/overlay', '/perception/water-overlay'):
+            overlay = self.server.state.visual_overlay(query)
             if overlay is None:
                 self.reply(404, {'error': 'overlay_unavailable'})
             else:
@@ -242,7 +259,9 @@ def build_state(config):
     if reference:
         light.load_references(reference)
     return PerceptionState(WaterDetector(**config.get('water', {})), light,
-                           AudioDetector(**config.get('audio', {})), stale_s=config.get('stale_s', 5.0))
+                           AudioDetector(**config.get('audio', {})),
+                           crack=CrackDetector(**config.get('crack', {})),
+                           stale_s=config.get('stale_s', 5.0))
 
 
 def read_config(path):

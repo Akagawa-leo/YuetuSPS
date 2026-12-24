@@ -195,9 +195,9 @@ internal static class PerceptionPanel
         }
 
         if (b.overlayTexture != null)
-            Add(lines, "water overlay (panel only; never included in clean camera capture): " + (b.overlayStatus ?? ""), Good);
+            Add(lines, "visual overlay: water mask and/or crack boxes (panel only; never in clean capture): " + (b.overlayStatus ?? ""), Good);
         else if (!string.IsNullOrEmpty(b.overlayStatus))
-            Add(lines, "water overlay: " + b.overlayStatus, Dim);
+            Add(lines, "visual overlay: " + b.overlayStatus, Dim);
 
         return lines;
     }

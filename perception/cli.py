@@ -7,7 +7,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 import cv2
 from .schema import capture_meta, envelope
-from .service import build_state, read_config
+from .service import build_state, compose_overlay, read_config
 
 
 def publish_frame(frame, meta, port=8890):
@@ -73,13 +73,16 @@ def main():
             parser.error('test mask could not be read')
         mask = test_image[:, :, 0] > 0
     water = state.water.analyze(image, fixture_mask=mask, test_mode=bool(args.test_mask))
-    values = [water, state.light.analyze(image, meta)]
+    crack = state.crack.analyze(image)
+    values = [water, state.light.analyze(image, meta), crack]
     print(json.dumps(envelope(meta, values), ensure_ascii=False, allow_nan=False))
-    if args.overlay and getattr(state.water, 'last_overlay', None) is not None:
-        ok, encoded = cv2.imencode('.png', state.water.last_overlay)
-        if not ok:
-            raise ValueError('overlay encoding failed')
-        Path(args.overlay).write_bytes(encoded.tobytes())
+    if args.overlay:
+        candidate = compose_overlay(image, state.water, water, state.crack, crack)
+        if candidate is not None:
+            ok, encoded = cv2.imencode('.png', candidate)
+            if not ok:
+                raise ValueError('overlay encoding failed')
+            Path(args.overlay).write_bytes(encoded.tobytes())
 
 
 if __name__ == '__main__':

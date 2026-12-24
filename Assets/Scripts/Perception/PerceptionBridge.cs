@@ -13,7 +13,7 @@ using Debug = UnityEngine.Debug;
 /// Attach to CaremaController (or any scene object) and press Play:
 ///   - GET  /health and /perception/latest, displayed in an IMGUI status panel.
 ///   - POST /perception/frame with bounded JPEG RGB from the selected camera's
-///     clean output (never includes the panel or water overlay).
+///     clean output (never includes the panel or perception overlay).
 ///   - POST /perception/audio from mixed audio via OnAudioFilterRead on the
 ///     active AudioListener, without blocking the main or audio thread.
 /// Metadata (position, camera/view, imaging profile, clock) is sampled when the
@@ -71,6 +71,7 @@ public sealed class PerceptionBridge : MonoBehaviour
     public float healthPollSeconds = 2.0f;
     public bool showPanel = true;
     public KeyCode togglePanelKey = KeyCode.F8;
+    [Tooltip("Show water masks and/or crack boxes in the panel only; never sent to the service.")]
     public bool displayWaterOverlay = true;
 
     [Header("Metadata sources (optional overrides)")]
@@ -955,7 +956,7 @@ public sealed class PerceptionBridge : MonoBehaviour
     }
 
     // ---------------------------------------------------------------------
-    // Polling and optional water overlay (panel only)
+    // Polling and optional composite overlay (panel only)
     // ---------------------------------------------------------------------
 
     private IEnumerator HealthLoop()
@@ -1079,24 +1080,28 @@ public sealed class PerceptionBridge : MonoBehaviour
             return;
         }
 
-        string waterStatus = null;
+        bool hasWater = false;
+        bool hasCrackBoxes = false;
         List<object> results = PerceptionJson.GetList(envelope, "results");
         if (results != null)
         {
             for (int i = 0; i < results.Count; i++)
             {
                 Dictionary<string, object> r = PerceptionJson.AsObject(results[i]);
-                if (r != null && PerceptionJson.GetString(r, "type") == "water")
+                if (r == null || PerceptionJson.GetString(r, "status") != "ready") continue;
+                string type = PerceptionJson.GetString(r, "type");
+                if (type == "water") hasWater = true;
+                else if (type == "crack")
                 {
-                    waterStatus = PerceptionJson.GetString(r, "status");
-                    break;
+                    object detected = PerceptionJson.GetField(r, "detected");
+                    if (detected is bool && (bool)detected) hasCrackBoxes = true;
                 }
             }
         }
 
-        if (waterStatus != "ready")
+        if (!hasWater && !hasCrackBoxes)
         {
-            ClearOverlay("no ready water mask");
+            ClearOverlay("no ready water mask or crack boxes");
             return;
         }
         if (overlayInFlight || sampleId == lastOverlaySampleId) return;
@@ -1120,7 +1125,7 @@ public sealed class PerceptionBridge : MonoBehaviour
 
     private IEnumerator FetchOverlay(string sampleId, string run)
     {
-        string url = BuildUrl(serviceBaseUrl, "/perception/water-overlay", new List<KeyValuePair<string, string>>
+        string url = BuildUrl(serviceBaseUrl, "/perception/overlay", new List<KeyValuePair<string, string>>
         {
             new KeyValuePair<string, string>("run_id", run),
             new KeyValuePair<string, string>("sample_id", sampleId)

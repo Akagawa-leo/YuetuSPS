@@ -8,7 +8,7 @@ object at runtime/edit time.
 
 | File | Role |
 | --- | --- |
-| `PerceptionBridge.cs` | Attachable `MonoBehaviour`: polls `/health` + `/perception/latest`, posts bounded frames and mixed PCM, draws the status panel, optionally shows water overlay in the panel. |
+| `PerceptionBridge.cs` | Attachable `MonoBehaviour`: polls `/health` + `/perception/latest`, posts bounded frames and mixed PCM, draws the status panel, optionally shows the composite water-mask/crack-box overlay in the panel. |
 | `PerceptionAudioTap.cs` | `OnAudioFilterRead` ring buffer. Must live on the GameObject with the active `AudioListener`. `PerceptionBridge` auto-adds it when `autoAttachAudioTap` is true. |
 | `PerceptionJson.cs` | Dependency-free JSON reader/writer used by the panel. |
 | `PerceptionPanel.cs` | IMGUI panel renderer (screen-only; never part of camera capture). |
@@ -83,7 +83,7 @@ existing tap is never destroyed by the bridge when it disables.
 | `GET /perception/latest?run_id=<run>` | - | Panel renders top-level frame metadata, every `results[]` entry (`type`, `status`, `detected`, `confidence`/`anomaly_score`, `reason`, `metrics.summary` or compact metrics) and the sound result's own `sample` metadata. `null` values are shown as `null`. |
 | `POST /perception/frame` | `Content-Type: image/jpeg`, JPEG bytes | Query: `run_id`, `sample_id`, `timestamp_s`, `clock_type`, `position_m` (omitted when `sendPosition=false` or no source), `camera_id`, `imaging_profile`. `is_test_fixture` is never sent. Payload capped at `maxFrameBytes` (hard cap 4 MiB) and pixel output bounded by `maxCaptureWidth x maxCaptureHeight`. |
 | `POST /perception/audio` | `Content-Type: application/octet-stream`, little-endian float32 interleaved PCM in [-1, 1] | Query: `run_id`, `sample_id`, `timestamp_s` (first PCM sample of the chunk), `clock_type`, `position_m` (optional), `sample_rate`, `channels`. Chunk <= `audioChunkSeconds` (clamped to 0.05..1 s by the bridge and further capped by the 1 s / 512 KiB service limits). |
-| `GET /perception/water-overlay?run_id=&sample_id=` | optional PNG | Only requested when the latest `water` result is `ready` and `displayWaterOverlay` is on. Shown only in the IMGUI panel; never drawn into the camera RenderTexture or uploaded as part of a frame. |
+| `GET /perception/overlay?run_id=&sample_id=` | optional PNG | Requested when the latest `water` is `ready` or `crack` is `ready` with `detected=true`, and `displayWaterOverlay` is on. The server composes the water mask and/or crack boxes. Shown only in the IMGUI panel; never drawn into the camera RenderTexture or uploaded as part of a frame. `/perception/water-overlay` remains a server-side compatibility alias. |
 
 ### Bounded clean camera capture
 
@@ -93,7 +93,7 @@ existing tap is never destroyed by the bridge when it disables.
 - Clean output = the camera's `targetTexture` (in this scene all three cameras
   render to their own `RenderTexture` assets). It is blitted into a bounded temporary
   target (default max 640x360, no upscaling), read back as RGBA and JPEG-encoded.
-  The IMGUI panel and water overlay are never in this path.
+  The IMGUI panel and composite overlay are never in this path.
 - If a camera has no `targetTexture`, one frame is rendered into the bounded
   temporary target with `cam.Render()` and `cam.targetTexture` is restored in
   `finally` (one extra render at `frameIntervalSeconds`, only for such cameras).
@@ -156,7 +156,8 @@ their own `sample` window metadata from the service.
 - Windows Unity 2021.3.21f1c1 batchmode cold import and script compilation
   succeeded (exit 0, zero `error CS`; all four scripts included in
   `Assembly-CSharp.rsp` and their types present in `Assembly-CSharp.dll`).
-  Log: `D:\UnityTestCache\logs\perception-baseline-2026-12-24.log`.
+  Logs: `D:\UnityTestCache\logs\perception-baseline-2026-12-24.log`
+  (initial) and `perception-crack-2026-12-24.log` (composite overlay update).
   The bridge was not run in Play mode, so real Play-mode validation is still
   required for:
   - whether `OnAudioFilterRead` attached to the active `AudioListener` (especially

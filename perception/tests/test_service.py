@@ -50,7 +50,9 @@ class ServiceTests(unittest.TestCase):
         out = self.call('/perception/latest', {'run_id': 'r'})
         self.assertEqual(out['sample_id'], 'v1')
         self.assertEqual(out['position_m'], 4)
-        self.assertEqual([r['status'] for r in out['results']], ['not_ready', 'uncalibrated', 'no_input'])
+        self.assertEqual([r['type'] for r in out['results']], ['water', 'light', 'sound', 'crack'])
+        self.assertEqual([r['status'] for r in out['results']],
+                         ['not_ready', 'uncalibrated', 'no_input', 'not_ready'])
         self.assertTrue(all(x['detected'] is None for x in out['results']))
         self.call('/perception/frame', self.meta, self.png, 'image/png', expected=409)
         self.call('/perception/water-overlay', {'run_id': 'r', 'sample_id': 'v1'}, expected=404)

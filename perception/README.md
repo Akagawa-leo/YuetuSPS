@@ -1,6 +1,6 @@
 # 隧道环境基础识别 V1.0
 
-在 `Akagawa-leo/YuetuSPS` 的 `main@6eef017` 上新增可选感知框架：渗水后处理、相对光照判断、声音特征。**无训练、无新权重、无识别准确率声明**。既有 Unity 模拟与 `HttpPinger` 不变。程序不会读取场景里的裂缝、水浸、灯光或声音故障标签作为识别结果。实测命令、已通过项和待实机联调清单见 [VALIDATION.md](VALIDATION.md)。
+在 `Akagawa-leo/YuetuSPS` 的 `main@6eef017` 上新增可选感知框架：**原有裂缝 ONNX 检测**、渗水后处理、相对光照判断、声音特征。裂缝部分复用原源码包 `FlawRecognition/Recognition.py` 使用的 `best.onnx`（原样放入 `models/crack/`），保留原来的 640 拉伸缩放、归一化、置信度过滤和 NMS 数值流程；只把原采集卡循环改成由服务接收同一帧输入。**未训练新模型、未改权重、无识别准确率声明**。既有 Unity 模拟与 `HttpPinger` 不变；程序不会读取场景里的裂缝、水浸、灯光或声音故障标签作为识别结果。实测命令、已通过项和待实机联调清单见 [VALIDATION.md](VALIDATION.md)。
 
 ## 启动
 
@@ -11,12 +11,13 @@ python -m pip install -r perception/requirements.txt
 python -m perception.service --config perception/config.example.json
 ```
 
-打开 `http://127.0.0.1:8890/health` 和 `http://127.0.0.1:8890/perception/latest`。刚启动时三个模块均为 `no_input`。收到图像但未配置模型/基准时，渗水为 `not_ready`、光照为 `uncalibrated`；收到完整声音窗口但未加载模型时，声音为 `not_ready`，仍可读到特征。未知结论为 JSON `null`，不是“正常”。
+打开 `http://127.0.0.1:8890/health` 和 `http://127.0.0.1:8890/perception/latest`。刚启动时四个模块均为 `no_input`。示例配置会加载自带裂缝 `best.onnx`，收到图像后裂缝返回 `ready`、真实框列表（是否 `detected` 取决于模型）；未配置渗水模型时为 `not_ready`、无光照基准时为 `uncalibrated`；收到完整声音窗口但未加载声音模型时为 `not_ready`，仍可读到特征。未知结论为 JSON `null`，不是“正常”。裂缝推理不依赖场景模拟裂缝标签。
 
 ## 离线验证
 
 ```powershell
 python -m unittest discover -s perception/tests -v
+python -m perception.cli --config perception/config.example.json image 'Assets/Data/Flaw/Crack/裂缝12.png'
 python -m perception.cli image 'Assets/Data/Flaw/Water/水渍1.png'
 python -m perception.cli wav Assets/Data/Sound/fan.wav
 ```
@@ -54,6 +55,6 @@ python -m perception.cli record-reference normal.png --confirm-normal --referenc
 | `GET /perception/latest?run_id=…` | 最新测量；图像元数据在顶层，声音窗口元数据在 `results[type=sound].sample` |
 | `POST /perception/frame` | 原始 JPEG/PNG，查询参数见下 |
 | `POST /perception/audio` | `application/octet-stream`，归一化 little-endian float32 交错 PCM，查询参数另含 `sample_rate`、`channels`；每次最多 1 秒 |
-| `GET /perception/water-overlay?run_id=…&sample_id=…` | 当前对应原图坐标的可选 PNG；没有可显示掩膜时 404，JSON 不带大图 |
+| `GET /perception/overlay?run_id=…&sample_id=…` | 当前原图坐标的叠加 PNG：渗水掩膜与裂缝检测框合并；没有可显示内容时 404，JSON 不带大图。旧路径 `/perception/water-overlay` 保留为别名 |
 
 两个 POST 均需 `run_id`、`sample_id`、`timestamp_s`、`clock_type`，可选 `position_m`；视觉另带 `camera_id`、`imaging_profile`。声音时间戳是该 PCM 块首样本时间，音窗不能借用视觉帧的时间/位置；音窗的位姿取窗口起点所在 PCM 块的采样元数据，缺失为 `null`。`clock_type` 为 `local_capture`（标明是本地采样时间）、`simulation` 或 `file_relative`。服务仅绑定回环，默认支持一组活动采样端；不要对公网暴露。图像失联或没有完成音频窗口，超过 `stale_s` 会返回 `no_input`。
