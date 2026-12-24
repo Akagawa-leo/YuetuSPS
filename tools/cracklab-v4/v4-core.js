@@ -429,12 +429,13 @@
       const E = 30000, nu = 0.2; // reference affine far-field mapping as V3.1
       const sx = this.centerField[0], sy = this.centerField[1];
       const ex = (sx - nu * sy) / E, ey = (sy - nu * sx) / E;
+      const shear = (this.centerField[2] || 0) * (1 + nu) / E;
       for (let j = 0; j < Q; j++) {
         for (let i = 0; i < Q; i++) {
           const node = j * Q + i;
           if (!this.boundary[2 * node] && !this.boundary[2 * node + 1]) continue;
-          ub[2 * node] = ex * (COARSE * i - 125);
-          ub[2 * node + 1] = ey * (COARSE * j - 125);
+          ub[2 * node] = ex * (COARSE * i - 125) + shear * (COARSE * j - 125);
+          ub[2 * node + 1] = ey * (COARSE * j - 125) + shear * (COARSE * i - 125);
         }
       }
       return ub;
@@ -464,10 +465,11 @@
       if (!this._hasSolved) {
         const E = 30000, nu = 0.2, sx = this.centerField[0], sy = this.centerField[1];
         const ex = (sx - nu * sy) / E, ey = (sy - nu * sx) / E;
+        const shear = (this.centerField[2] || 0) * (1 + nu) / E;
         for (let j = 1; j < M; j++) for (let i = 1; i < M; i++) {
           const node = j * Q + i;
-          u[2 * node] = ex * (COARSE * i - 125);
-          u[2 * node + 1] = ey * (COARSE * j - 125);
+          u[2 * node] = ex * (COARSE * i - 125) + shear * (COARSE * j - 125);
+          u[2 * node + 1] = ey * (COARSE * j - 125) + shear * (COARSE * i - 125);
         }
         this._hasSolved = true;
       }
