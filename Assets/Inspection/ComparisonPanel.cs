@@ -8,9 +8,14 @@ namespace Yuetu.Inspection
     public sealed class ComparisonPanel : MonoBehaviour
     {
         public string experiment = "demo", archive = "A-day2", earlier = "2026-01-02", later = "2026-01-03";
+        public string basePath;
+        public Font labelFont;
+        public Action onClose;
         public Source source;
         public bool visible = true;
         public string[] completedDays = new string[0];
+        public string LastMessage => message;
+        public bool HasImage(int index) => index >= 0 && index < 2 && images[index] != null;
         readonly Texture2D[] images = new Texture2D[2];
         readonly Observation[] rows = new Observation[2];
         readonly string[] captions = new string[2];
@@ -45,7 +50,7 @@ namespace Yuetu.Inspection
                 Archive.CheckDay(later);
                 if (string.CompareOrdinal(earlier, later) >= 0 || string.IsNullOrWhiteSpace(archive))
                     throw new ArgumentException("请填写档案号，右侧日期须晚于左侧");
-                var store = Open(experiment);
+                var store = string.IsNullOrWhiteSpace(basePath) ? Open(experiment) : new Archive(basePath, experiment);
                 var history = store.All().Where(r => r.archive == archive && r.source == source).ToList();
                 for (int i = 0; i < 2; ++i)
                 {
@@ -86,9 +91,14 @@ namespace Yuetu.Inspection
         void OnGUI()
         {
             if (!visible) return;
+            var oldFont = GUI.skin.font;
+            if (labelFont) GUI.skin.font = labelFont;
             GUILayout.BeginArea(new Rect(8, 84, Mathf.Min(840, Screen.width - 16), Screen.height - 92), GUI.skin.box);
             scroll = GUILayout.BeginScrollView(scroll);
+            GUILayout.BeginHorizontal();
             GUILayout.Label("双日期对比    实验 / 档案 / 起始日 / 截止日    " + source);
+            if (onClose != null && GUILayout.Button("返回巡检", GUILayout.Width(96))) onClose();
+            GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             experiment = GUILayout.TextField(experiment);
             archive = GUILayout.TextField(archive);
@@ -111,6 +121,7 @@ namespace Yuetu.Inspection
             GUILayout.Label(message);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+            GUI.skin.font = oldFont;
         }
     }
 }

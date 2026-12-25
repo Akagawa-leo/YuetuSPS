@@ -38,6 +38,7 @@ public sealed partial class PatrolDetection
                 string path=Path.Combine(dir,taskRecord.taskId+".json");
                 File.WriteAllText(path+".tmp",JsonUtility.ToJson(taskRecord,true));
                 File.Move(path+".tmp",path);
+                if(replay.Bridge) replay.Bridge.RecordTaskCompleted(taskRecord);
                 Announcements.Send(taskRecord.Event("completed","patrol_completed",
                     $"本次巡检完成，共确认并记录 {taskRecord.confirmed} 处病害。"));
                 CancelPatrolTask();

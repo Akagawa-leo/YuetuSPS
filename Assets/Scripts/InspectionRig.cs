@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Yuetu.Inspection;
 
 public sealed class InspectionRig : MonoBehaviour
 {
@@ -9,7 +10,8 @@ public sealed class InspectionRig : MonoBehaviour
     public const float RailY = .52624f;
     public bool Active { get; private set; }
     public View Current { get; private set; } = View.Follow;
-    public Transform Cart { get; private set; }
+    public InspectionVehicle Vehicle { get; private set; }
+    public Transform Cart => Vehicle ? Vehicle.transform : null;
     public float Metres { get; private set; }
     public float Elapsed { get; private set; }
     public bool Scheduled { get; private set; }
@@ -40,11 +42,19 @@ public sealed class InspectionRig : MonoBehaviour
         replay = GetComponent<ThreeDayReplay>();
         Detector=gameObject.AddComponent<PatrolDetection>();
         observer = replay.lens;
-        Cart = Instantiate(Resources.Load<GameObject>("InspectionCart/VirtualCart")).transform;
-        foreach (Transform part in Cart) if(part.name=="Wheel") wheels.Add(part);
+        var host = new GameObject("UnifiedInspectionVehicle");
+        Vehicle = host.AddComponent<InspectionVehicle>();
+        var visual = Instantiate(Resources.Load<GameObject>("InspectionCart/VirtualCart"), host.transform, false);
+        visual.name = "VisualRoot";
+        visual.transform.localPosition = Vector3.zero;
+        visual.transform.localRotation = Quaternion.identity;
+        foreach (Transform part in visual.transform) if(part.name=="Wheel") wheels.Add(part);
         for(int i=0;i<3;i++)
         {
-            var tr = Cart.Find(mounts[i]+"/OpticalCentre");
+            var tr = visual.transform.Find(mounts[i]+"/OpticalCentre");
+            if (i == 0) Vehicle.front = tr;
+            else if (i == 1) Vehicle.left = tr;
+            else Vehicle.right = tr;
             var cam = cams[i] = tr.gameObject.AddComponent<Camera>();
             cam.name=mounts[i]+"Camera";
             cam.fieldOfView = i==0?65:58;
@@ -55,6 +65,8 @@ public sealed class InspectionRig : MonoBehaviour
             cam.depth=-10+i;
             cam.targetTexture=Buffer(mounts[i]);
         }
+        Vehicle.Begin(new Vector3(0, RailY, 0), new Vector3(0, RailY, Length), Speed);
+        Vehicle.Stop();
     }
     static RenderTexture Buffer(string name)
     {
@@ -65,9 +77,21 @@ public sealed class InspectionRig : MonoBehaviour
     public void SetTime(double second,bool scheduled)
     {
         Scheduled=scheduled;
-        Elapsed=scheduled?Mathf.Min(Duration,(float)(second%ReplayGrowth.Day)):0;
-        Metres=Mathf.Min(Elapsed,Duration-Elapsed)*Speed;
-        Cart.position=new Vector3(0,RailY,Metres);
+        double targetElapsed = scheduled ? Math.Min(Duration, second % ReplayGrowth.Day) : 0.0;
+        var startPos = new Vector3(0, RailY, 0);
+        var endPos = new Vector3(0, RailY, Length);
+        if (Vehicle.State == null || !scheduled || targetElapsed * Speed < Vehicle.State.Travelled - 1e-4)
+            Vehicle.Begin(startPos, endPos, Speed);
+        if (scheduled && targetElapsed > 0)
+        {
+            double delta = Math.Max(0.0, targetElapsed - Vehicle.State.Travelled / Speed);
+            Vehicle.Resume();
+            Vehicle.Advance(delta);
+        }
+        if (!scheduled || !replay.Playing || Detector.Saving || Vehicle.State.Finished)
+            Vehicle.Stop();
+        Elapsed = scheduled ? (float)(Vehicle.State.Travelled / Speed) : 0f;
+        Metres = scheduled ? (float)Vehicle.State.Position : 0f;
         foreach(var wheel in wheels) wheel.localRotation=Quaternion.Euler(Metres/.215f*Mathf.Rad2Deg,0,0);
         if(Active) Aim();
     }
@@ -88,6 +112,7 @@ public sealed class InspectionRig : MonoBehaviour
         if(!Active) return;
         replay.Pause();
         Active=comparing=false;
+        if (replay.Bridge) replay.Bridge.CloseArchiveComparison();
         Detector.CloseHistory();
         Detector.End();
         observer.orthographic=false;
@@ -158,6 +183,7 @@ public sealed class InspectionRig : MonoBehaviour
     }
     public void Panel()
     {
+        if(replay.Bridge && replay.Bridge.ViewingArchiveComparison) return;
         if(Detector.ViewingArchive){Detector.HistoryPanel();return;}
         if(comparing)
         {
@@ -184,10 +210,11 @@ public sealed class InspectionRig : MonoBehaviour
             GUI.color=old;
             Detector.Draw(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),(int)Current);
         }
+        if(replay.Bridge) replay.Bridge.DrawOperatorOverlay(observer);
         float scale=Mathf.Clamp(Mathf.Min(Screen.width/980f,Screen.height/510f),.62f,1f);
         var originalMatrix=GUI.matrix;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-        GUILayout.BeginArea(new Rect(10,10,326,compact && !Detector.Saving?65:400),GUI.skin.box);
+        GUILayout.BeginArea(new Rect(10,10,336,compact && !Detector.Saving?65:465),GUI.skin.box);
         bool previousEnabled=GUI.enabled;
         if(Detector.Held && GUILayout.Button("保持停车 · 处理故障后点击重试")) Detector.RetryHeld();
         GUI.enabled=!Detector.Saving;
@@ -219,9 +246,21 @@ public sealed class InspectionRig : MonoBehaviour
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
         compareChannel=GUILayout.Toolbar(compareChannel,new[]{"前","左","右"});
-        if(GUILayout.Button("双日对比")) Compare(compareChannel);
+        if(GUILayout.Button("仿真对比")) Compare(compareChannel);
         if(GUILayout.Button("历史档案")) Detector.OpenHistory();
         GUILayout.EndHorizontal();
+        if(replay.Bridge)
+        {
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("档案双日对比(B)")) replay.Bridge.OpenArchiveComparison();
+            if(GUILayout.Button("导出核验CSV(B)")) replay.Bridge.ExportInspectionReports();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            replay.Bridge.ShowAnnotations=GUILayout.Toggle(replay.Bridge.ShowAnnotations,"辅助标注(A · 人眼专用)");
+            GUILayout.EndHorizontal();
+            if(!string.IsNullOrEmpty(replay.Bridge.LastReportStatus))
+                GUILayout.Label(replay.Bridge.LastReportStatus);
+        }
         Detector.Controls();
         }
         GUI.enabled=previousEnabled;

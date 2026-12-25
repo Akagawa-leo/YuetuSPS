@@ -23,6 +23,7 @@ public class ThreeDayReplay : MonoBehaviour
     public Camera lens;
     public Renderer crack, water;
     public Font labelFont;
+    public UnifiedPatrolBridge Bridge { get; private set; }
     Scenario data;
     int day = 1, view;
     readonly SimulationScheduler timeline = new SimulationScheduler(shortStep:3600, longStep:3600);
@@ -41,11 +42,16 @@ public class ThreeDayReplay : MonoBehaviour
     WallPlacement placement;
     public InspectionRig Rig { get; private set; }
     public int Departure => Array.FindIndex(data.days,s=>s.scheduled)*ReplayGrowth.Day;
-    public void Pause() => timeline.Clock.Pause();
+    public void Pause()
+    {
+        timeline.Clock.Pause();
+        if (Rig && Rig.Vehicle && Rig.Vehicle.State != null) Rig.Vehicle.Stop();
+    }
     public void ResumePatrol()
     {
         if(Rig && Rig.Detector.Saving) return;
         if(Rig && Rig.Active) Rig.Detector.StartPatrolTask();
+        if(Rig && Rig.Vehicle && Rig.Vehicle.State != null) Rig.Vehicle.Resume();
         timeline.Clock.Resume();
     }
     public int Day => day;
@@ -53,6 +59,7 @@ public class ThreeDayReplay : MonoBehaviour
     {
         placement = gameObject.AddComponent<WallPlacement>();
         Rig = gameObject.AddComponent<InspectionRig>();
+        Bridge = gameObject.AddComponent<UnifiedPatrolBridge>();
         Show(1, 0);
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cartPreview")>=0) Rig.Enter();
     }
@@ -99,6 +106,7 @@ public class ThreeDayReplay : MonoBehaviour
         water.transform.position = Position(data.water);
         water.enabled = state.seepage;
         if (placement) placement.DisplayTime(t);
+        if (Bridge) Bridge.SyncTime(t);
         if (Rig) Rig.SetTime(t,state.scheduled);
     }
     public void PlayAt(int index, bool slowAtEvents)
@@ -141,7 +149,8 @@ public class ThreeDayReplay : MonoBehaviour
             return;
         }
         placement.Markers();
-        GUILayout.BeginArea(new Rect(12,12,310,Mathf.Min(Screen.height-24,390+placement.Count*26)), GUI.skin.box);
+        if (Bridge) Bridge.DrawOperatorOverlay(lens);
+        GUILayout.BeginArea(new Rect(12,12,324,Mathf.Min(Screen.height-24,455+placement.Count*26)), GUI.skin.box);
         scroll=GUILayout.BeginScrollView(scroll);
         if (GUILayout.Button("虚拟小车巡检 · 三路镜头 / 跟随 / 俯视")) Rig.Enter();
         if (GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
@@ -170,6 +179,16 @@ public class ThreeDayReplay : MonoBehaviour
         GUILayout.EndHorizontal();
         var s = data.days[day-1];
         GUILayout.Label("C001 显示 " + Mathf.RoundToInt(fraction * 100) + "%    W001 " + (s.seepage ? "已出现" : "未出现"));
+        if (Bridge && Bridge.CrackLabView)
+        {
+            GUILayout.BeginHorizontal();
+            bool clOn = GUILayout.Toggle(Bridge.CrackLabEnabled, $"CrackLab(A) · {Bridge.CrackLabView.DisplayedEdges}段");
+            if (clOn != Bridge.CrackLabEnabled) Bridge.SetCrackLabEnabled(clOn);
+            Bridge.ShowAnnotations = GUILayout.Toggle(Bridge.ShowAnnotations, "辅助标注(A)");
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button(Bridge.FullTunnelActive ? "关闭全隧道求解(A)" : "开启全隧道求解(A · Node)"))
+                Bridge.ToggleFullTunnel();
+        }
         placement.ListAt(Seconds);
         if (placement.Count>0 && GUILayout.Button("离线导出手动病害演化 · 每小时"))
         {
@@ -203,6 +222,7 @@ public class ThreeDayReplay : MonoBehaviour
         try
         {
             if (Rig) Rig.Cart.gameObject.SetActive(false);
+            if (Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(false);
             lens.targetTexture = rt;
             for (int d = 1; d <= 3; d++)
             for (int v = 0; v < 3; v++)
@@ -227,6 +247,7 @@ public class ThreeDayReplay : MonoBehaviour
         finally
         {
             if (Rig) Rig.Cart.gameObject.SetActive(true);
+            if (Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(Bridge.CrackLabEnabled);
             lens.targetTexture = oldTarget;
             RenderTexture.active = oldActive;
             RenderTexture.ReleaseTemporary(rt);

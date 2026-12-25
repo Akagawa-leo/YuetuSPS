@@ -96,6 +96,13 @@ public static class ReplaySetup
             try
             {
                 var replay = Object.FindFirstObjectByType<ThreeDayReplay>();
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkUnified") >= 0)
+                {
+                    if (!UnifiedIntegrationCheck.Tick(replay)) return;
+                    SessionState.SetBool(CheckKey, false);
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-lengthTests") >= 0)
                 {
                     if(step++==0) LengthCheck.Run(replay);
@@ -157,6 +164,7 @@ public static class ReplaySetup
         };
     }
 
+    [MenuItem("Demo/Play Unified Patrol (A+B+C)")]
     [MenuItem("Demo/Play Three Day Replay")]
     public static void Play()
     {

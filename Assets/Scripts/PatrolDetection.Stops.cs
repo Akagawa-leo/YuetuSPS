@@ -48,6 +48,7 @@ public sealed partial class PatrolDetection
         Archive=new PatrolArchive(key);
         StopCount=DuplicateCount=0;
         Recent=null;Status="";
+        if(replay.Bridge) replay.Bridge.ResetSession(key);
         // A locked configuration can be reopened in another Play session.
         if(!GetComponent<WallPlacement>().Locked || !Directory.Exists(Root)) return;
         Archive.Restore(Root,entry=>{ledger.Commit(entry.observations);StopCount++;});
@@ -125,6 +126,7 @@ public sealed partial class PatrolDetection
         PatrolArchive.Stage(batch,staging);
         record.savedAt=Now;
         File.WriteAllText(Path.Combine(staging,"stop.json"),JsonUtility.ToJson(record,true));
+        if(replay.Bridge) replay.Bridge.SyncStop(record,batch,staging,taskRecord?.taskId);
         Directory.Move(staging,destination);
         Archive.Publish(batch,destination);
         LastFolder=destination;

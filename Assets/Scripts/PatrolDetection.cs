@@ -60,7 +60,8 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public string LastFolder {get;private set;}
     public bool Saving => stopping;
     public string Root => Path.GetFullPath(Path.Combine(Application.dataPath,Application.isBatchMode?
-        (Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC08")>=0?
+        (Array.IndexOf(Environment.GetCommandLineArgs(),"-checkUnified")>=0?"../LocalData/验证记录/Unified":
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC08")>=0?
             (Array.IndexOf(Environment.GetCommandLineArgs(),"-faultTest")>=0?"../LocalData/验证记录/C08重试":"../LocalData/验证记录/C08"):
         Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC07")>=0?"../LocalData/验证记录/C07":
         Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC06")>=0?"../LocalData/验证记录/C06":
