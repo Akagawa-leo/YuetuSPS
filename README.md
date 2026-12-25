@@ -1,5 +1,7 @@
 # YuetuSPS · 从唯一入口开始
 
+> 本分支 `feature/full-tunnel-preferred-core`：全隧道粗概率联动，局部裂缝核心严格保持喜欢版 `1ea8f3e`；见 `tools/cracklab-v4/multiscale/FULL_TUNNEL_PREFERRED.md`。
+
 **成果演示：双击本目录的 [`index.html`](index.html)。** 页面离线可用，无需安装软件或登录；它回放真实求解器生成的背后水压、结构位移/内应力及局部墙块损伤数据。
 
 本目录整合了已完成的阶段，不再需要分别进入旧分支：
