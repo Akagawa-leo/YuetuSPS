@@ -1,0 +1,15 @@
+{
+  "stale_s": 5.0,
+  "light": {
+    "reference_file": null
+  },
+  "water": {
+    "model_path": null
+  },
+  "crack": {
+    "model_path": "perception/models/crack/best.onnx",
+    "conf_threshold": 0.25,
+    "iou_threshold": 0.45
+  },
+  "audio": {}
+}
