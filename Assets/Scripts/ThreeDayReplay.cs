@@ -37,7 +37,12 @@ public class ThreeDayReplay : MonoBehaviour
     MaterialPropertyBlock mask;
     float fraction;
     string status = "";
+    Vector3 lastMouse;
+    bool rotating;
+    float roamYaw, roamPitch;
+    public Rect ActivePanelRect { get; set; }
     public string Output => Path.GetFullPath(Path.Combine(Application.dataPath, "../LocalData/采图结果"));
+    public void ShowOverview() => Look(2);
 
     WallPlacement placement;
     public InspectionRig Rig { get; private set; }
@@ -135,7 +140,67 @@ public class ThreeDayReplay : MonoBehaviour
         RenderTime();
         if (Seconds>=ReplayGrowth.End) timeline.Clock.Pause();
     }
-    void Update() => Advance(Time.unscaledDeltaTime);
+    void Update()
+    {
+        Advance(Time.unscaledDeltaTime);
+        FreeRoam();
+    }
+
+    void FreeRoam()
+    {
+        if (Application.isBatchMode || !lens || (Rig && Rig.Active)) { rotating = false; return; }
+        var guiMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+        bool overPanel = ActivePanelRect.Contains(guiMouse);
+
+        if (Input.GetMouseButtonDown(1) && !overPanel)
+        {
+            rotating = true;
+            lastMouse = Input.mousePosition;
+            var f = lens.transform.forward;
+            roamYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            roamPitch = -Mathf.Asin(Mathf.Clamp(f.y, -1f, 1f)) * Mathf.Rad2Deg;
+            GUIUtility.keyboardControl = 0;
+        }
+        if (Input.GetMouseButtonUp(1) || !Input.GetMouseButton(1))
+            rotating = false;
+
+        if (rotating)
+        {
+            var delta = Input.mousePosition - lastMouse;
+            lastMouse = Input.mousePosition;
+            roamYaw += delta.x * 0.25f;
+            roamPitch = Mathf.Clamp(roamPitch - delta.y * 0.25f, -80f, 80f);
+            lens.transform.rotation = Quaternion.Euler(roamPitch, roamYaw, 0f);
+        }
+
+        bool canMoveKeys = rotating || GUIUtility.keyboardControl == 0;
+        Vector3 move = Vector3.zero;
+        if (canMoveKeys)
+        {
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move += lens.transform.forward;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move -= lens.transform.forward;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move += lens.transform.right;
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move -= lens.transform.right;
+            if (Input.GetKey(KeyCode.E)) move += Vector3.up;
+            if (Input.GetKey(KeyCode.Q)) move -= Vector3.up;
+        }
+        float speedScale = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? 14f : 6f;
+        if (move.sqrMagnitude > 0.0001f)
+            lens.transform.position += move.normalized * (speedScale * Time.unscaledDeltaTime);
+
+        float wheel = Input.mouseScrollDelta.y;
+        if (!overPanel && Mathf.Abs(wheel) > 0.01f)
+            lens.transform.position += lens.transform.forward * (wheel * 1.4f);
+
+        if (move.sqrMagnitude > 0.0001f || (!overPanel && Mathf.Abs(wheel) > 0.01f))
+        {
+            var p = lens.transform.position;
+            lens.transform.position = new Vector3(
+                Mathf.Clamp(p.x, -5.8f, 5.8f),
+                Mathf.Clamp(p.y, 0.8f, 9.4f),
+                Mathf.Clamp(p.z, -4f, 62f));
+        }
+    }
 
     void OnGUI()
     {
@@ -150,7 +215,9 @@ public class ThreeDayReplay : MonoBehaviour
         }
         placement.Markers();
         if (Bridge) Bridge.DrawOperatorOverlay(lens);
-        GUILayout.BeginArea(new Rect(12,12,324,Mathf.Min(Screen.height-24,455+placement.Count*26)), GUI.skin.box);
+        var panelRect = new Rect(12,12,324,Mathf.Min(Screen.height-24,480+placement.Count*26));
+        ActivePanelRect = panelRect;
+        GUILayout.BeginArea(panelRect, GUI.skin.box);
         scroll=GUILayout.BeginScrollView(scroll);
         if (GUILayout.Button("虚拟小车巡检 · 三路镜头 / 跟随 / 俯视")) Rig.Enter();
         if (GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
@@ -177,6 +244,7 @@ public class ThreeDayReplay : MonoBehaviour
         if (GUILayout.Button(data.water.id + " 渗水点")) Look(1);
         if (GUILayout.Button("隧道概览")) Look(2);
         GUILayout.EndHorizontal();
+        GUILayout.Label("右键拖拽转视角 · WASD/QE 移动 · 滚轮前后");
         var s = data.days[day-1];
         GUILayout.Label("C001 显示 " + Mathf.RoundToInt(fraction * 100) + "%    W001 " + (s.seepage ? "已出现" : "未出现"));
         if (Bridge && Bridge.CrackLabView)

@@ -240,7 +240,8 @@ public sealed partial class WallPlacement : MonoBehaviour
     void OnGUI()
     {
         if (!Open) return;
-        var panel = new Rect(10, 10, Mathf.Min(315, Screen.width - 20), Mathf.Min(514, Screen.height - 20));
+        var panel = new Rect(10, 10, Mathf.Min(324, Screen.width - 20), Mathf.Min(545, Screen.height - 20));
+        replay.ActivePanelRect = panel;
         var e = Event.current;
         if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
         { picking = confirming = false; e.Use(); }
@@ -255,8 +256,10 @@ public sealed partial class WallPlacement : MonoBehaviour
         GUILayout.BeginArea(panel, GUI.skin.box);
         GUILayout.BeginHorizontal();
         GUILayout.Label(Locked ? "病害配置 · 已锁定" : "病害配置 · 草稿");
-        if (GUILayout.Button("返回回放", GUILayout.Width(95))) { Open = picking = confirming = false; }
+        if (GUILayout.Button("隧道概览", GUILayout.Width(72))) replay.ShowOverview();
+        if (GUILayout.Button("返回回放", GUILayout.Width(76))) { Open = picking = confirming = false; }
         GUILayout.EndHorizontal();
+        GUILayout.Label("右键拖拽转视角 · WASD/QE 移动 · 滚轮前后");
         scroll = GUILayout.BeginScrollView(scroll);
         if (!Locked && !confirming)
         {
