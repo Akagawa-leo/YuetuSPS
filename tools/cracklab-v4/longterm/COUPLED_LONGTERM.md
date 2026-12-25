@@ -4,7 +4,10 @@
 
 ```sh
 node tools/cracklab-v4/longterm/coupled.cjs
+node tools/cracklab-v4/longterm/coupled-demo.cjs
 ```
+
+`coupled-evolution.html` 是四个墙块 0→24 h 的自动播放裂缝动画（无参数表单），直接读取实际逐小时求解帧。
 
 脚本复用 `tunnel42` 的地下水/环境事件/简化径向环网结构与内表面三向应力映射、`v4-core.js` 的 `pathPolicy:'energy'`、剪应力边界和长期开关。结果写入 `coupled-results.json`。没有改 V4.2 平衡方程，也没有新增随机应力方向。
 

@@ -47,7 +47,8 @@ function run(){
   const sol=local(wallStressAt(tunnels[0],w));const timeline=[];
   for(let h=1;h<=HOURS;h++){
    const next=wallStressAt(tunnels[h],w);sol.step(HOUR);sol.setLoad({farField:next});
-   if([1,3,6,12,24].includes(h)){const x=sol.snapshot();timeline.push({hour:h,edges:x.edges.length,lengthMm:x.stats.lengthMm,stress:next,meanDamage:x.stats.meanDamage});}
+   const frame=sol.snapshot();
+   timeline.push({hour:h,edges:frame.edges.map(e=>[e.from,e.to]),edgeCount:frame.edges.length,lengthMm:frame.stats.lengthMm,stress:next,meanDamage:frame.stats.meanDamage});
   }
   return {id:w.id,peakSig:peakStress[i],finalSig:wallStressAt(tunnels[HOURS],w),timeline,...summarize(sol,peakStress[i])};
  });
