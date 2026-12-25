@@ -7,6 +7,7 @@
 | 阶段 | 位置 | 能看什么 |
 |---|---|---|
 | 多圆环结构、衬砌背后地下水与联合示例 | `tools/cracklab-v4/tunnel42/` | 正常/堵塞/疏通水压对照、差异沉降、水→结构→墙块单向联合算例。看 [说明](tools/cracklab-v4/tunnel42/README.md) 和 [验收](tools/cracklab-v4/tunnel42/VALIDATION.md)。 |
+| 全域损伤与自主起裂 | `tools/cracklab-v4/multiscale/` | 各单元独立损伤、裂缝身份跨时刻保留、观测与物理解耦。看 [算法与验收](tools/cracklab-v4/multiscale/README.md)。 |
 | V4.0 局部裂缝物理原型 | `tools/cracklab-v4/CrackLab.html` | 浏览器里改压力、推进模拟、切换损伤/应力/开口图层。说明见 `tools/cracklab-v4/README.md`。 |
 | V4.3 离线显示与数据制备 | `tools/cracklab-v4/v43/` | 物理快照到墙面显示预览、数据管线与模型实验；未训练，见其 README。 |
 | 讲解稿 | `docs/演示讲解.md` | 3 分钟讲解顺序、可以如实说的话和不能夸大的限制。 |
@@ -20,6 +21,7 @@ node tools/cracklab-v4/tunnel42/test.cjs
 node tools/cracklab-v4/tunnel42/structure-test.cjs
 node tools/cracklab-v4/tunnel42/refinement.cjs
 node tools/cracklab-v4/tunnel42/make-demo.cjs
+node tools/cracklab-v4/multiscale/check.cjs --demo
 python tools/cracklab-v4/tunnel42/demo-test.py
 node tools/cracklab-v4/test.cjs --no-browser
 node tools/cracklab-v4/serve.cjs 8080   # 若要交互使用 V4.0 页面，开 http://127.0.0.1:8080/CrackLab.html
