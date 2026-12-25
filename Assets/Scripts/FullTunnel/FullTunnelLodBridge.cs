@@ -294,9 +294,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private void OnGUI()
     {
         float width = Mathf.Min(365, Screen.width - 16);
-        var timeUI = Yuetu.SimulationTime.SimulationTimeUI.Active;
-        float top = timeUI != null && timeUI.ControlsExpanded ? Mathf.Min(190, Screen.height - 16) + 13 : 44;
-        GUILayout.BeginArea(new Rect(8, top, width, expanded ? 172 : 31), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(8, 44, expanded ? width : 205, expanded ? 172 : 27), GUI.skin.box);
         bool showControls = expanded;
         string time = current == null ? "" : " · " + (current.time / 3600f).ToString("0.00") + " h";
         if (GUILayout.Button((showControls ? "▾" : "▸") + " 全隧道时间" + time)) expanded = !expanded;
