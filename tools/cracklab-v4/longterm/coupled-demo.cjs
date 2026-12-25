@@ -12,14 +12,14 @@ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 <section class="grid" id="walls"></section>
 <section class="card"><h2>为什么方向会不同</h2><p id="summary"></p><p class="meta">每个墙块的“理论裂面切向”等于该处峰值应力最大主拉法向 +90°。裂缝都按局部张量的环向、纵向和剪应力分量在能量束自由扩展，没有按墙块编号手工设置方向。</p><div class="note">这是 6 m、24 h 的未标定简化模型演示；W2/W3 应力较低，受材料和历史影响，不一定严格贴合理论方向。属于单向水—结构→局部裂缝耦合，非完整壳元、非现场寿命预测。</div></section>
 <footer>数据：longterm/coupled-results.json · 生成脚本 coupled-demo.cjs；0 h 无裂段，逐小时为真实求解快照</footer>
-<script>const DATA=${JSON.stringify(data)};const $=id=>document.getElementById(id);let hour=0,playing=true,last=0,acc=0;
+<script>const DATA=${JSON.stringify(data)};const $=id=>document.getElementById(id);let hour=DATA.hours,playing=false,last=0,acc=0;
 const host=$('walls');for(const w of DATA.walls){const div=document.createElement('div');div.className='wall';div.innerHTML='<div class="wallhead"><h3>'+w.id+' · 里程 '+w.z.toFixed(1)+' m／θ '+w.theta.toFixed(1)+' rad</h3><span class="tag">理论切向 '+w.expectedDeg.toFixed(1)+'°</span></div><canvas id="c-'+w.id+'" width="420" height="420"></canvas><div class="wallstats"><span>裂段 <b id="n-'+w.id+'">0</b></span><span>长度 <b id="l-'+w.id+'">0 mm</b></span><span>方向误差 <b>'+w.error.toFixed(1)+'°</b></span></div>';host.appendChild(div);}
 function draw(w){const c=document.getElementById('c-'+w.id),x=c.getContext('2d'),pad=22,S=c.width-2*pad;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#d5e3e9';x.lineWidth=1;x.strokeRect(pad,pad,S,S);const f=w.frames[Math.min(hour,w.frames.length-1)];x.strokeStyle='#321a15';x.lineWidth=2.7;x.lineCap='round';x.beginPath();for(const e of f.edges){x.moveTo(pad+e[0][0]*S/250,pad+e[0][1]*S/250);x.lineTo(pad+e[1][0]*S/250,pad+e[1][1]*S/250);}x.stroke();$('n-'+w.id).textContent=f.edgeCount;$('l-'+w.id).textContent=f.lengthMm.toFixed(1)+' mm';}
-function render(){hour=((hour%DATA.hours)+DATA.hours)%DATA.hours;if(hour===0&&last===0&&!playing)return;$('time').textContent=hour+' h';$('progress').style.width=(hour/DATA.hours*100)+'%';for(const w of DATA.walls)draw(w);}
-function tick(t){if(!last)last=t;const dt=t-last;last=t;if(playing){acc+=dt;if(acc>=420){acc=0;hour=(hour+1)%(DATA.hours+1);last=0;render();}}requestAnimationFrame(tick);}
-$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'暂停':'继续';};$('reset').onclick=()=>{hour=0;acc=0;last=0;playing=true;$('play').textContent='暂停';render();};
+function render(){hour=Math.max(0,Math.min(DATA.hours,hour));$('time').textContent=hour+' h';$('progress').style.width=(hour/DATA.hours*100)+'%';for(const w of DATA.walls)draw(w);}
+function tick(t){if(!playing){last=0;return;}if(!last)last=t;const dt=t-last;last=t;acc+=dt;if(acc>=420){acc=0;if(hour>=DATA.hours){playing=false;last=0;$('play').textContent='播放';}else{hour++;render();}}if(playing)requestAnimationFrame(tick);}
+$('play').onclick=()=>{if(playing){playing=false;$('play').textContent='播放';return;}if(hour>=DATA.hours)hour=0;playing=true;acc=0;last=0;$('play').textContent='暂停';render();requestAnimationFrame(tick);};$('reset').onclick=()=>{playing=false;hour=0;acc=0;last=0;$('play').textContent='播放';render();};
 $('summary').textContent='四个墙块受到的主应力法向角分别为 '+DATA.walls.map(w=>w.peakNormalDeg.toFixed(1)+'°').join('、')+'，对应的理论裂面切向分别为 '+DATA.walls.map(w=>w.expectedDeg.toFixed(1)+'°').join('、')+'。';
-render();requestAnimationFrame(tick);
+$('play').textContent='播放';render();
 </script></body></html>`;
 fs.writeFileSync(path.join(d,'coupled-evolution.html'),html);
 console.log(JSON.stringify({file:path.join(d,'coupled-evolution.html'),bytes:Buffer.byteLength(html)}));

@@ -13,7 +13,7 @@ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 <footer>数据：longterm/day-cracks.json（小时快照） · 由 evolution.cjs 生成</footer>
 <script>const DATA=${JSON.stringify(data)};
 const $=id=>document.getElementById(id),canvas=$('crack'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,PAD=58,S=W-2*PAD;
-let frame=0,playing=true,lastTick=0,acc=0;
+let frame=DATA.timeline.length-1,playing=false,lastTick=0,acc=0;
 const pad=n=>String(n).padStart(2,'0');
 function drawCrack(f){
  ctx.fillStyle='#fafcfc';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.fillRect(PAD,PAD,S,S);
@@ -42,13 +42,14 @@ function render(){
  chart('fxChart',[{color:'#259cb5',values:DATA.history.map(q=>q.creep)},{color:'#d57c43',values:DATA.history.map(q=>q.degradation)}],0.20,frame);
 }
 function tick(t){
+ if(!playing){lastTick=0;return;}
  if(lastTick===0)lastTick=t;const dt=t-lastTick;lastTick=t;
- if(playing){acc+=dt;if(acc>=420){acc=0;frame=(frame+1)%DATA.timeline.length;render();}}
- requestAnimationFrame(tick);
+ acc+=dt;if(acc>=420){acc=0;if(frame>=DATA.timeline.length-1){playing=false;lastTick=0;$('toggle').textContent='播放';acc=0;}else{frame++;render();}}
+ if(playing)requestAnimationFrame(tick);
 }
-$('toggle').onclick=()=>{playing=!playing;$('toggle').textContent=playing?'暂停':'继续';};
-$('restart').onclick=()=>{frame=0;acc=0;lastTick=0;playing=true;$('toggle').textContent='暂停';render();};
-render();requestAnimationFrame(tick);
+$('toggle').onclick=()=>{if(playing){playing=false;$('toggle').textContent='播放';return;}if(frame>=DATA.timeline.length-1)frame=0;playing=true;acc=0;lastTick=0;$('toggle').textContent='暂停';render();requestAnimationFrame(tick);};
+$('restart').onclick=()=>{playing=false;frame=0;acc=0;lastTick=0;$('toggle').textContent='播放';render();};
+$('toggle').textContent='播放';render();
 </script></body></html>`;
 fs.writeFileSync(path.join(d,'evolution.html'),html);
 console.log(JSON.stringify({file:path.join(d,'evolution.html'),bytes:Buffer.byteLength(html)}));
