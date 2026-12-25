@@ -5,9 +5,10 @@ const {createFullTunnel}=require('./full-tunnel.cjs');
 const {CrackLabV4}=require('../v4-core.js');
 const config={grid:{length:20,ringSpacing:1,sectors:24,grade:.008},
  environment:{seed:17,heterogeneity:.9,rockPressurePa:70000,rockAnisotropy:.5,rockAngleRad:.5,supportPaPerM:2e8,externalHeadM:4,sourcePerArea:1e-5,layerConductivity:1e-4},
- events:[{id:'settle',type:'settlement',unit:'m',start:0,end:21600,rise:1800,fall:1800,z:10,theta:3.5,axialScale:6,arcScale:8,amplitude:.07}],
+ // Uncalibrated demo: three localized ground-settlement loads, not preset crack positions.
+ events:[[3,2.6],[10,3.5],[17,3]].map(([z,theta],i)=>({id:`settlement-${i}`,type:'settlement',unit:'m',start:0,end:21600,rise:1800,fall:1800,z,theta,axialScale:1.35,arcScale:2.3,amplitude:.045})),
  water:{initial:{kind:'head',headM:4}},structure:{precompressionM:.01},stepSeconds:900,
- globalDamage:{seed:42,damageSeconds:1,hazardRatePerSecond:4,strengthMPa:4,damageThreshold:.55}};
+ globalDamage:{seed:42,damageSeconds:300,hazardRatePerSecond:.005,strengthMPa:12,damageThreshold:.55}};
 let lod=null,time=0;
 const active=new Map();
 const STEP_SECONDS=630, END_SECONDS=86400;
@@ -24,8 +25,9 @@ function payloadFor(snap){
   const y=4.25-Math.max(-1,Math.min(2,theta*4))*.85;
   let best=null,distance=Infinity;
   for(const slot of slots){
-   if(used.has(slot.cell))continue;
-   const d=Math.hypot(slot.z-origin.z,slot.y-y);
+   // Search lighter heights at the true source mileage, never move along the tunnel.
+   if(slot.z!==origin.z||used.has(slot.cell))continue;
+   const d=Math.abs(slot.y-y);
    if(d<distance){best=slot;distance=d;}
   }
   if(!best)continue; // Keep the coarse crack but do not display it in a dark slot.
@@ -51,10 +53,13 @@ function edgeList(solver){
  let len=0;const edges=solver.edges.map(e=>{const l=e.length||Math.hypot(e.to[0]-e.from[0],e.to[1]-e.from[1]);len+=l;return {from:e.from.slice(),to:e.to.slice(),lengthMm:l};});
  return {edges,lengthMm:len};
 }
+// Shell order [hoop, axial, shear] -> fine grid [x=axial, y=hoop, xy].
+// Unity already flips grid y to wall up; no additional shear sign flip here.
+function toFineStress([hoop,axial,shear]){return [axial,hoop,shear];}
 // Each local solver advances on the tunnel clock, starting at coarse birth (not at discovery by a camera).
 function advanceFine(field){
  for(const crack of field.cracks){
-  const stress=lod.currentStress(crack);
+  const stress=toFineStress(lod.currentStress(crack));
   let ent=active.get(crack.id);
   if(!ent){
    const seed=makeSeed(crack.id);
@@ -104,9 +109,12 @@ async function handle(msg){
  if(msg.cmd==='stats')return {ok:true,time,cacheSize:active.size};
  throw Error('unknown cmd '+msg.cmd);
 }
-let queue=Promise.resolve();
-const rl=readline.createInterface({input:process.stdin,terminal:false});
-rl.on('line',line=>{queue=queue.then(async()=>{
- try{const msg=JSON.parse(line);const out=await handle(msg);if(msg.req)out.req=msg.req;reply(out);}
- catch(e){const out={ok:false,error:String(e.message||e)};try{const m=JSON.parse(line);if(m.req)out.req=m.req;}catch{}reply(out);}
-});});
+if(require.main===module){
+ let queue=Promise.resolve();
+ const rl=readline.createInterface({input:process.stdin,terminal:false});
+ rl.on('line',line=>{queue=queue.then(async()=>{
+  try{const msg=JSON.parse(line);const out=await handle(msg);if(msg.req)out.req=msg.req;reply(out);}
+  catch(e){const out={ok:false,error:String(e.message||e)};try{const m=JSON.parse(line);if(m.req)out.req=m.req;}catch{}reply(out);}
+ });});
+}
+module.exports={toFineStress};
