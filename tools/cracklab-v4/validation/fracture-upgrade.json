@@ -13,17 +13,17 @@
     {
       "degrees": 30,
       "legacyErrorDeg": 14.999999999999996,
-      "energyErrorDeg": 9.705292849271425
+      "energyErrorDeg": 4.819718587155797
     },
     {
       "degrees": 45,
       "legacyErrorDeg": 4.4150594849596425,
-      "energyErrorDeg": 10.201116537229533
+      "energyErrorDeg": 8.558977796205596
     },
     {
       "degrees": 60,
       "legacyErrorDeg": 17.253316572335017,
-      "energyErrorDeg": 10.137916564109675
+      "energyErrorDeg": 5.160703312213027
     },
     {
       "degrees": 75,
@@ -68,9 +68,9 @@
   ],
   "direction": {
     "legacyMeanErrorDeg": 9.856927888637017,
-    "energyMeanErrorDeg": 5.096015248415819,
+    "energyMeanErrorDeg": 4.211020921105342,
     "legacyMaxErrorDeg": 17.253316572335017,
-    "energyMaxErrorDeg": 10.201116537229533
+    "energyMaxErrorDeg": 8.558977796205596
   },
   "mixedShear": {
     "positiveTangentDeg": 129.80679529555252,
@@ -78,7 +78,7 @@
   },
   "morphology": {
     "legacy": {
-      "ms": 459.68012799999997,
+      "ms": 475.04479699999956,
       "edges": 53,
       "lengthMm": 56.31370849898477,
       "uniqueDirections": 3,
@@ -86,20 +86,20 @@
       "damageMean": 0.46761171819974473
     },
     "energy": {
-      "ms": 658.1975910000001,
-      "edges": 41,
-      "lengthMm": 153.09678920295443,
-      "uniqueDirections": 18,
-      "aggregateEnds": 9,
-      "damageMean": 0.4676888790590945
+      "ms": 560.8912990000008,
+      "edges": 18,
+      "lengthMm": 68.22751645233294,
+      "uniqueDirections": 10,
+      "aggregateEnds": 5,
+      "damageMean": 0.46750866859024026
     },
-    "maxStressDifferenceMPa": 13.551628780166972
+    "maxStressDifferenceMPa": 12.974895172869894
   },
   "reproducibleAndRestored": true,
   "performance": {
-    "legacyMs": 459.68012799999997,
-    "energyMs": 658.1975910000001,
-    "relativeTime": 1.4318600063564204,
+    "legacyMs": 475.04479699999956,
+    "energyMs": 560.8912990000008,
+    "relativeTime": 1.1807124350001066,
     "config": {
       "beamDepth": 3,
       "beamWidth": 6,

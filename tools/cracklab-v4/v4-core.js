@@ -74,6 +74,9 @@
       pathPolicy: 'legacy',
       mixedModeWeight: 0.25,
       selfAvoidRadiusMm: 1.8,
+      maxCumulativeTurnDeg: 105,
+      tipHistoryEdges: 6,
+      branchMinDriveRatio: 0.8,
       beamDepth: 3,
       beamWidth: 6,
       turnPenalty: 0.16,
@@ -1063,7 +1066,23 @@
     }
 
     _addTip(u, i, j, root) {
-      this.tips.push({ u, i, j, root });
+      const len = Math.hypot(i, j) || 1;
+      this.tips.push({ u, i, j, root, histDirs: [[i / len, j / len]] });
+    }
+
+    _tipHistory(tip, i, j) {
+      const len = Math.hypot(i, j) || 1, nd = [i / len, j / len];
+      const old = tip.histDirs && tip.histDirs.length ? tip.histDirs : [[tip.i / (Math.hypot(tip.i,tip.j)||1), tip.j / (Math.hypot(tip.i,tip.j)||1)]];
+      const limit = Math.max(1, Math.floor(this.options.maxCumulativeTurnDeg ?? 105));
+      const maxHistory = Math.max(1, Math.floor(this.options.tipHistoryEdges ?? 6));
+      let total = 0, prev = nd;
+      for (let k = old.length - 1; k >= 0; k--) {
+        const c = Math.min(1, Math.max(-1, prev[0] * old[k][0] + prev[1] * old[k][1]));
+        total += Math.acos(c) * 180 / Math.PI;
+        if (total > limit + 1e-9) return null;
+        prev = old[k];
+      }
+      return old.concat([nd]).slice(-maxHistory);
     }
 
     _fireCrack(info, root, parentTip) {
@@ -1093,7 +1112,7 @@
       const width = Math.min(12, Math.max(1, Math.floor(this.options.beamWidth || 1)));
       const turnLimit = Math.min(0.3, Math.max(0, this.options.turnPenalty || 0));
       const dotLimit = Math.cos(80 * Math.PI / 180); // one increment cannot make a near-U-turn hook
-      let states = [{ u: tip.u, prev: [tip.i, tip.j], path: [tip.u], len: 0, val: 0, first: null }];
+      let states = [{ u: tip.u, prev: [tip.i, tip.j], histDirs: tip.histDirs, path: [tip.u], len: 0, val: 0, first: null }];
       let best = null, bestVal = -Infinity;
       for (let level = 0; level < depth && states.length; level++) {
         const next = [];
@@ -1103,6 +1122,9 @@
             const l = Math.hypot(i, j), pl = Math.hypot(state.prev[0], state.prev[1]);
             const cos = (state.prev[0] * i + state.prev[1] * j) / Math.max(1e-12, pl * l);
             if (cos < dotLimit) continue;
+            const histState = { i: state.prev[0], j: state.prev[1], histDirs: state.histDirs };
+            const nextHist = this.options.pathPolicy === 'energy' ? this._tipHistory(histState, i, j) : null;
+            if (this.options.pathPolicy === 'energy' && !nextHist) continue;
             const v = state.u + i + j * N;
             if (state.path.includes(v) || !this._clearEdge(state.u, i, j)) continue;
             // Reject geometrical crossings with temporary path segments (not yet committed edges).
@@ -1119,7 +1141,7 @@
             const contribution = info.rate * (1 - turnLimit * angle / Math.PI);
             const len = state.len + info.l;
             const val = (state.val * state.len + contribution * info.l) / len;
-            const item = { u: v, prev: [i, j], path: state.path.concat(v), len, val, first: state.first || info };
+            const item = { u: v, prev: [i, j], histDirs: nextHist || state.histDirs, path: state.path.concat(v), len, val, first: state.first || info };
             next.push(item);
             if (level === depth - 1 || !next.length) { /* evaluated after loop below */ }
           }
@@ -1179,25 +1201,33 @@
           if (!this._clearEdge(tip.u, i, j)) continue;
           const v = tip.u + i + j * N;
           const info = this._candidateReady(tip.u, v);
-          if (info) choices.push(info);
+          if (info && (this.options.pathPolicy !== 'energy' || this._tipHistory(tip, i, j))) choices.push(info);
         }
         if (!choices.length) { nextTips.push(tip); continue; }
         choices.sort((a, b) => b.rate - a.rate || a.id - b.id);
         const best = this.options.pathPolicy === 'energy' ? (this._beamPick(tip, directions) || choices[0]) : choices[0];
         if (!best) { nextTips.push(tip); continue; }
-        this._createEdge(best, tip.root, null, 'crack');
         const dx = best.v % N - best.u % N, dy = Math.floor(best.v / N) - Math.floor(best.u / N);
-        nextTips.push({ u: best.v, i: dx, j: dy, root: tip.root });
+        const mainHist = this.options.pathPolicy === 'energy' ? this._tipHistory(tip, dx, dy) : null;
+        this._createEdge(best, tip.root, null, 'crack');
+        nextTips.push({ u: best.v, i: dx, j: dy, root: tip.root, histDirs: mainHist || [[dx/Math.hypot(dx,dy),dy/Math.hypot(dx,dy)]] });
         added++;
         // branch if secondary direction sufficiently oblique and branch enabled
         if (this.options.branch && this.branches < this.options.maxBranches && choices.length > 1) {
           const cosMin = Math.SQRT1_2;
-          const q = choices.find(c => c.id !== best.id && (dx * (c.v % N - c.u % N) + dy * (Math.floor(c.v / N) - Math.floor(c.u / N))) /
-            (best.l * c.l) <= cosMin);
+          const eligible = choices.filter(c => {
+            if (c.id === best.id) return false;
+            if (this.options.pathPolicy !== 'energy') return true;
+            const cdx = c.v % N - c.u % N, cdy = Math.floor(c.v / N) - Math.floor(c.u / N);
+            const cos = (dx * cdx + dy * cdy) / (best.l * c.l);
+            return cos <= cosMin && cos >= 0.12 && c.rate >= best.rate * (this.options.branchMinDriveRatio ?? 0.8);
+          });
+          const q = eligible[0];
           if (q && ((this.options.pathStencil !== 'wide' && this.options.pathPolicy !== 'energy') || this._candidateReady(q.u,q.v))) {
             const bc = this._createEdge(q, tip.root, null, 'crack');
             const qx = q.v % N - q.u % N, qy = Math.floor(q.v / N) - Math.floor(q.u / N);
-            nextTips.push({ u: q.v, i: qx, j: qy, root: tip.root });
+            const ql = Math.hypot(qx,qy) || 1;
+            nextTips.push({ u: q.v, i: qx, j: qy, root: tip.root, histDirs: [[qx/ql,qy/ql]] });
             this.branches++;
             this.events.push({ type: 'branch', time: this.time, root: tip.root, at: xyOf(q.u) });
             added++;
