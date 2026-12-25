@@ -93,8 +93,8 @@ namespace Yuetu.SimulationTime
         {
             if (Scheduler == null) return;
             // Small bottom-left panel: the collapsed pill does not cover the main top-left controls.
-            float width = expanded ? Mathf.Min(280, Screen.width - 16) : 96;
-            float height = expanded ? Mathf.Min(170, Screen.height - 16) : 27;
+            float width = expanded ? Mathf.Min(420, Screen.width - 16) : 96;
+            float height = expanded ? Mathf.Min(300, Screen.height - 16) : 27;
             GUILayout.BeginArea(new Rect(8, Screen.height - height - 8, width, height), GUI.skin.box);
             bool showControls = expanded;
             if (GUILayout.Button(showControls ? "Time ▾" : "Time ▸")) expanded = !expanded;

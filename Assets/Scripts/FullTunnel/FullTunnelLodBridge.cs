@@ -36,7 +36,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private bool paused, playing, expanded;
     private float requestedLength;
     private string status = "正在启动原版裂缝核心...";
-    private string visibleStatus = "视野内精细裂缝：0";
+    private string visibleStatus = "等待裂缝计算";
     private bool annotationsOn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -169,12 +169,9 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         UpdateUsable();
         BuildProbabilityTexture(current);
         ShowCracks(current.refined);
-        int crackCount = 0;
-        if (current.fineStates != null)
-            foreach (Refined x in current.fineStates) if (x.edgeCount > 0) crackCount++;
-        visibleStatus = "已布置 " + usable.Count + " 处 | 已有细裂段 " + crackCount + " 条";
-        status = "时间 " + (current.time / 3600f).ToString("0.00") + " h | 粗裂缝 " + current.coarseCracks +
-            " | 潜在 " + current.potentialCells;
+        visibleStatus = "隧道裂缝 " + usable.Count + " 条";
+        status = "时间 " + (current.time / 3600f).ToString("0.00") + " h | 裂缝 " + current.coarseCracks +
+            " | 高风险单元 " + current.potentialCells;
     }
 
     private void ShowCracks(Refined[] refined)
@@ -205,7 +202,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             Shader shader = Resources.Load<Shader>("CrackLab/CrackHistoryLine");
             if (shader == null) shader = Shader.Find("Sprites/Default");
             renderer.sharedMaterial = new Material(shader) { color = new Color(0.24f, 0.035f, 0.015f, 1f) };
-            string label = (isFine ? "细算裂缝" : "粗算裂缝") + " · " + id + " · " + anchor.z.ToString("0.0") + " m";
+            string label = "裂缝 · " + id + " · " + anchor.z.ToString("0.0") + " m";
             OperatorAnnotations.TrackMesh(obj, label, new Color(1f, 0.81f, 0.30f));
             detailObjects[id] = obj;
             detailCounts[id] = meshKey;
@@ -293,8 +290,8 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
 
     private void OnGUI()
     {
-        float width = Mathf.Min(365, Screen.width - 16);
-        GUILayout.BeginArea(new Rect(8, 44, expanded ? width : 205, expanded ? 172 : 27), GUI.skin.box);
+        float width = Mathf.Min(430, Screen.width - 16);
+        GUILayout.BeginArea(new Rect(8, 44, expanded ? width : 205, expanded ? 215 : 27), GUI.skin.box);
         bool showControls = expanded;
         string time = current == null ? "" : " · " + (current.time / 3600f).ToString("0.00") + " h";
         if (GUILayout.Button((showControls ? "▾" : "▸") + " 全隧道时间" + time)) expanded = !expanded;
@@ -309,14 +306,17 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             Candidate c = usable.Count > 0 ? usable[chosen % usable.Count] : null;
             if (c != null)
             {
-                bool fine = detailCounts.TryGetValue(c.crackId, out int count) && count > 0;
-                GUILayout.Label((fine ? "细算 " : "粗算 ") + c.crackId + " · " + c.z.ToString("0.0") + " m" +
+                GUILayout.Label(c.crackId + " · " + c.z.ToString("0.0") + " m" +
                     " (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")", GUILayout.Width(250));
             }
             GUILayout.Label(visibleStatus + (current.finished ? " | 已完成" : paused ? (pending == null ? " | 已暂停" : " | 本步后暂停") : ""), GUILayout.Width(250));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("对准")) LookAtChosen();
-            if (GUILayout.Button("下一个") && usable.Count > 0) chosen = (chosen + 1) % usable.Count;
+            if (GUILayout.Button("下一个") && usable.Count > 0)
+            {
+                chosen = (chosen + 1) % usable.Count;
+                LookAtChosen();
+            }
             if (GUILayout.Button("最远处") && usable.Count > 0)
             {
                 chosen = 0;
