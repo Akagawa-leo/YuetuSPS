@@ -13,17 +13,17 @@
     {
       "degrees": 30,
       "legacyErrorDeg": 14.999999999999996,
-      "energyErrorDeg": 9.136289328040592
+      "energyErrorDeg": 9.705292849271425
     },
     {
       "degrees": 45,
       "legacyErrorDeg": 4.4150594849596425,
-      "energyErrorDeg": 6.629449087142753
+      "energyErrorDeg": 10.201116537229533
     },
     {
       "degrees": 60,
       "legacyErrorDeg": 17.253316572335017,
-      "energyErrorDeg": 9.562397840755185
+      "energyErrorDeg": 10.137916564109675
     },
     {
       "degrees": 75,
@@ -68,9 +68,9 @@
   ],
   "direction": {
     "legacyMeanErrorDeg": 9.856927888637017,
-    "energyMeanErrorDeg": 4.733231425748735,
+    "energyMeanErrorDeg": 5.096015248415819,
     "legacyMaxErrorDeg": 17.253316572335017,
-    "energyMaxErrorDeg": 9.562397840755185
+    "energyMaxErrorDeg": 10.201116537229533
   },
   "mixedShear": {
     "positiveTangentDeg": 129.80679529555252,
@@ -78,7 +78,7 @@
   },
   "morphology": {
     "legacy": {
-      "ms": 494.3169680000001,
+      "ms": 486.0507430000007,
       "edges": 53,
       "lengthMm": 56.31370849898477,
       "uniqueDirections": 3,
@@ -86,20 +86,20 @@
       "damageMean": 0.46761171819974473
     },
     "energy": {
-      "ms": 646.5371130000003,
-      "edges": 45,
-      "lengthMm": 121.2875722934131,
-      "uniqueDirections": 15,
+      "ms": 547.9428939999998,
+      "edges": 28,
+      "lengthMm": 86.99658234363568,
+      "uniqueDirections": 13,
       "aggregateEnds": 7,
-      "damageMean": 0.4676111547101617
+      "damageMean": 0.4675629947711959
     },
-    "maxStressDifferenceMPa": 13.626394023399019
+    "maxStressDifferenceMPa": 13.10699410206369
   },
   "reproducibleAndRestored": true,
   "performance": {
-    "legacyMs": 494.3169680000001,
-    "energyMs": 646.5371130000003,
-    "relativeTime": 1.3079403598381034,
+    "legacyMs": 486.0507430000007,
+    "energyMs": 547.9428939999998,
+    "relativeTime": 1.127336809770084,
     "config": {
       "beamDepth": 3,
       "beamWidth": 6,

@@ -942,18 +942,34 @@
           (x1 === 0 || y1 === 0 || x1 === N-1 || y1 === N-1 || x2 === 0 || y2 === 0 || x2 === N-1 || y2 === N-1)) return null;
       const a = [x1, y1], b = [x2, y2];
       // geometric crossing with existing edges (no crossing through existing segments)
+      const wideGeometry = this.options.pathStencil === 'wide' || this.options.pathPolicy === 'energy';
+      if (this.options.pathPolicy === 'energy') {
+        const rootAtStart = this.owner.get(u), rootAtEnd = this.owner.get(v);
+        if (rootAtStart !== undefined && rootAtEnd === rootAtStart) return null; // closing own crack loop
+      }
       for (const h of this.edges) {
-        if (this.options.pathStencil === 'wide') {
+        if (wideGeometry) {
           if ([0,1].some(k=>Math.max(a[k],b[k])<Math.min(h.from[k],h.to[k])||Math.min(a[k],b[k])>Math.max(h.from[k],h.to[k]))) continue;
         } else if ((Math.abs(h.from[0] - x1) > 3 && Math.abs(h.from[0] - x2) > 3) ||
                    (Math.abs(h.from[1] - y1) > 3 && Math.abs(h.from[1] - y2) > 3)) continue;
         const c1 = cross2(a, b, h.from), c2 = cross2(a, b, h.to);
         const c3 = cross2(h.from, h.to, a), c4 = cross2(h.from, h.to, b);
         if (c1 * c2 < 0 && c3 * c4 < 0) return null;
-        if (this.options.pathStencil === 'wide') {
+        if (wideGeometry) {
           const interior=(p,q,r)=>(r[0]-p[0])*(r[0]-q[0])+(r[1]-p[1])*(r[1]-q[1])<0;
           if ((!c1 && interior(a,b,h.from)) || (!c2 && interior(a,b,h.to)) ||
               (!c3 && interior(h.from,h.to,a)) || (!c4 && interior(h.from,h.to,b))) return null;
+          // Reject positive-length collinear overlap with an existing segment.
+          if (!c1 && !c2 && !c3 && !c4 && wideGeometry) {
+            const dot=(p,q)=>p[0]*q[0]+p[1]*q[1];
+            const vx=b[0]-a[0],vy=b[1]-a[1],wx=h.to[0]-h.from[0],wy=h.to[1]-h.from[1];
+            const den=vx*vx+vy*vy;
+            if (den>0) {
+              const t0=dot([h.from[0]-a[0],h.from[1]-a[1]],[vx,vy])/den;
+              const t1=dot([h.to[0]-a[0],h.to[1]-a[1]],[vx,vy])/den;
+              if (Math.max(0,Math.min(t0,t1)) < Math.min(1,Math.max(t0,t1))-1e-12) return null;
+            }
+          }
         }
       }
       const info = this._edgeInfo(u, v);
@@ -1057,7 +1073,7 @@
       const depth = Math.min(4, Math.max(1, Math.floor(this.options.beamDepth || 1)));
       const width = Math.min(12, Math.max(1, Math.floor(this.options.beamWidth || 1)));
       const turnLimit = Math.min(0.3, Math.max(0, this.options.turnPenalty || 0));
-      const dotLimit = -0.35; // reject only sharp reversals; normal turning is not blocked
+      const dotLimit = Math.cos(80 * Math.PI / 180); // one increment cannot make a near-U-turn hook
       let states = [{ u: tip.u, prev: [tip.i, tip.j], path: [tip.u], len: 0, val: 0, first: null }];
       let best = null, bestVal = -Infinity;
       for (let level = 0; level < depth && states.length; level++) {
