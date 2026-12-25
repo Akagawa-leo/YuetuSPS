@@ -27,3 +27,7 @@
 - 测试约 28 s；13 次实例化（包括不同粗状态/重访重算）中 3 次原版核未生成裂段，明确记录为无局部裂缝。粗细形态不一致是当前近似边界。
 
 **限制**：不是 100 m 全时段精确跨尺度求解；粗层裂缝不代表精细模型必然在同一点起裂；局部源点/长度无强约束；概率代理未标定；未接 Unity 真实 Camera。不要用于工程安全或寿命预测。
+
+## 人工核验流程
+
+在 `tools/cracklab-v4` 下运行 `node multiscale/full-tunnel-inspect.cjs`：输出核心哈希、480 粗单元/8 条粗裂缝（含固定 demo-anchor）、前 5 个候选位置、跳转到 `crack-81` 后的原版精细结果（8 段/23.1 mm/中心距 22.8 mm）、离开缓存 0 和重访坐标一致。再运行 `full-tunnel-test.cjs` 做完整断言（约 1–2 分钟），或用 Edge 打开 `full-tunnel-demo.html` 看实际图（由 `full-tunnel-preview.cjs` 生成）。
