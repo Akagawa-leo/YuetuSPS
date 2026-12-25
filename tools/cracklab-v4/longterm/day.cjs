@@ -4,16 +4,17 @@ const {CrackLabV4}=require('../v4-core.js');
 const rate={creepRate:2e-8,degradationRate:2e-6};
 const solver=new CrackLabV4({seed:42,pressure:.12,maxSeeds:3,nonlocal:true,maxSubstep:3600,pathPolicy:'energy',
  longTerm:{creep:true,degradation:true,...rate}});
-const history=[];
+const history=[],timeline=[];
 for(let hour=0;hour<=24;hour++){
  if(hour)solver.step(3600);
  const s=solver.snapshot();
+ timeline.push({hour,edges:s.edges.map(e=>({from:e.from.slice(),to:e.to.slice(),root:e.root}))});
  history.push({hour,edges:s.edges.length,roots:s.stats.roots,branches:s.stats.branches,
   meanDamage:s.stats.meanDamage,degradation:s.stats.degradation,creep:s.stats.creepMaxStrain,
   maxOpeningMm:s.energies.peakOpeningMm});
 }
 const final=solver.snapshot();
-const data={seed:42,pressureMPa:.12,hours:24,history,stats:final.stats,energies:final.energies,
+const data={seed:42,pressureMPa:.12,hours:24,history,timeline,stats:final.stats,energies:final.energies,
  edges:final.edges.map(e=>({from:e.from,to:e.to,time:e.time,opening:e.opening,maxOpening:e.maxOpening,root:e.root}))};
 const dir=__dirname;
 fs.writeFileSync(path.join(dir,'day-cracks.json'),JSON.stringify(data,null,2));
