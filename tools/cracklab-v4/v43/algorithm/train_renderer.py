@@ -10,7 +10,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from taxonomy import class_key
-from renderer_data import TTDPatchDataset, Dacl10kPatchDataset, count_by_split
+from renderer_data import TTDPatchDataset, Dacl10kPatchDataset, DatasetNinjaPatchDataset, PackedPatchDataset, count_by_split
 from renderer_model import make_model, model_input, _torch, save_checkpoint
 from stage2_render import dilate, composite_patch
 
@@ -113,7 +113,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--dataset', default='tack_tunnel_data', choices=['tack_tunnel_data', 'dacl10k'])
     p.add_argument('--class-id', type=int, default=40)
-    p.add_argument('--root', required=True, help='TTD root containing 2_model_input/3_img/3_mask')
+    p.add_argument('--root', help='TTD root containing 2_model_input/3_img/3_mask')
+    p.add_argument('--pack', help='compact per-class patch .npz from prepare_ninja_packs.py')
     p.add_argument('--output', required=True)
     p.add_argument('--epochs', type=int, default=20)
     p.add_argument('--patch-size', type=int, default=128)
@@ -123,18 +124,31 @@ def main():
     p.add_argument('--lr', type=float, default=2e-4)
     p.add_argument('--seed', type=int, default=43)
     p.add_argument('--device', default='cuda')
+    p.add_argument('--dacl-source', default='labelme', choices=['ninja', 'labelme'])
     p.add_argument('--base-channels', type=int, default=24)
     p.add_argument('--approve-on-pass', action='store_true')
     args = p.parse_args()
-    ck = class_key(args.dataset, args.class_id)
     _seed(args.seed)
     torch = _torch()
-    if args.dataset == 'tack_tunnel_data':
-        dataset = TTDPatchDataset(args.root, class_id=args.class_id, patch_size=args.patch_size,
-                                  crops_per_image=args.crops_per_image, seed=args.seed)
+    if args.pack:
+        dataset = PackedPatchDataset(args.pack)
+        ck = class_key(dataset.metadata['dataset'], dataset.metadata['class_id'])
+        if dataset.metadata.get('class_key') != ck.key:
+            raise ValueError('pack class key mismatch')
     else:
-        dataset = Dacl10kPatchDataset(args.root, class_id=args.class_id, patch_size=args.patch_size,
+        if not args.root:
+            raise ValueError('provide --root or --pack')
+        ck = class_key(args.dataset, args.class_id)
+        if args.dataset == 'tack_tunnel_data':
+            dataset = TTDPatchDataset(args.root, class_id=args.class_id, patch_size=args.patch_size,
                                       crops_per_image=args.crops_per_image, seed=args.seed)
+        elif args.dacl_source == 'ninja':
+            dataset = DatasetNinjaPatchDataset(args.root, class_id=args.class_id, patch_size=args.patch_size,
+                                               crops_per_image=args.crops_per_image, seed=args.seed)
+        else:
+            dataset = Dacl10kPatchDataset(args.root, class_id=args.class_id, patch_size=args.patch_size,
+                                          crops_per_image=args.crops_per_image, seed=args.seed)
+    provenance = (dataset.metadata if args.pack else {'dataset': ck.dataset})
     train = dataset.subset('train'); val = dataset.subset('val'); test = dataset.subset('test')
     if len(train) == 0 or len(val) == 0:
         raise ValueError('official train and val patches required')
@@ -148,9 +162,7 @@ def main():
     for epoch in range(1, args.epochs + 1):
         tr = _run_epoch(model, train, args, device, optimizer)
         va = _run_epoch(model, val, args, device)
-        score = va['bce'] + 0.5 * va['dice'] + 4.0 * va['rgb_l1'] if 'bce' in va else float('inf')
-        # Above validation dict is generated without parts in no-grad? add explicit score from fields
-        score = float(va.get('bce', 0) + 0.5 * va.get('dice', 0) + 4.0 * va.get('rgb_l1', 0))
+        score = float(va['bce'] + 0.5 * va['dice'] + 4.0 * va['rgb_l1'])
         history.append({'epoch': epoch, 'train': tr, 'val': va, 'score': score})
         print(json.dumps({'epoch': epoch, 'val': va, 'score': score}), flush=True)
         if score < best:
@@ -159,7 +171,7 @@ def main():
                             model_version=f'local-pattern-unet-{ck.dataset}-{ck.raw_id}-seed{args.seed}',
                             approved=False, base=args.base_channels,
                             metadata={'epoch': epoch, 'dataset': ck.dataset, 'class_id': ck.raw_id,
-                                      'class_name': ck.name, 'split': 'official'})
+                                      'class_name': ck.name, 'data_provenance': provenance})
     # load best? save_checkpoint overwrites only when improved; model in memory may be last epoch.
     from renderer_model import load_checkpoint
     renderer, config = load_checkpoint(out / 'renderer', device=args.device)
@@ -177,14 +189,14 @@ def main():
         Path(out / 'renderer.json').write_text(json.dumps(config, indent=2), encoding='utf-8')
     report = {
         'class_key': ck.key, 'dataset_name': ck.dataset, 'class_id': ck.raw_id, 'class_name': ck.name,
-        'data_counts': count_by_split(dataset), 'seed': args.seed,
+        'data_counts': count_by_split(dataset), 'data_provenance': provenance, 'seed': args.seed,
         'device': args.device, 'gpu': torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
         'seconds_total': time.perf_counter() - start, 'epochs': history,
         'validation': val_metrics, 'test': test_metrics, 'best_score': best,
         'approved_for_display': approved, 'threshold_ok': threshold_ok,
         'approval_rule': 'val/test composite_patch acceptance >=0.95/0.90, val mask IoU >=0.5, val/test RGB L1 <=0.12; mask overlap + colour L1 are only baseline guards, visual realism still needs review',
         'model_version': config['model_version'],
-        'unresolved': 'Only official TTD class selected; deterministic mask overlaps are control support; real photo appearance not a mAP/realism guarantee.'
+        'unresolved': 'The same class mask is both control and mask target. Validation selects the checkpoint; these metrics do not establish realism or generalization to solver-derived controls.'
     }
     (out / 'train_report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps({'done': True, 'validation': val_metrics, 'test': test_metrics,
