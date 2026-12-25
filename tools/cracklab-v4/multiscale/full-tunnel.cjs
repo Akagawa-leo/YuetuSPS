@@ -132,6 +132,7 @@ function createFullTunnel(config,opts={}) {
   out.sort((a,b)=>b.probability-a.probability||a.cell-b.cell);return out;
  }
  function jumpTo(z,theta,rangeM=2.5,halfAngleRad=.8,lookaheadM=0){return observe({z,theta,rangeM,halfAngleRad,lookaheadM});}
- return {grid:tunnel.grid,advanceTo,coarseState,observe,observeSync,capture,restore,detectCandidates,jumpTo,get registry(){return Array.from(registry.values());},get cacheSize(){return cache.size;},get stats(){return {...stats};}};
+ function currentStress(crack){const seg=crack.segments[0],cell=tunnel.grid.cells[seg.cell];return wallStress(tunnel.grid,latest.structure,cell.z,cell.theta);}
+ return {grid:tunnel.grid,advanceTo,coarseState,observe,observeSync,capture,restore,detectCandidates,jumpTo,currentStress,get registry(){return Array.from(registry.values());},get cacheSize(){return cache.size;},get stats(){return {...stats};}};
 }
 module.exports={createFullTunnel,refinePreferred,cameraView};

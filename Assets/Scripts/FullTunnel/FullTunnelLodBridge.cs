@@ -6,32 +6,35 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Unity front-end for the full-tunnel experiment. The fracture core stays in the exact
-// preferred v4-core.js and is invoked by a local Node process; this script only shows its
-// committed results on a tunnel wall and handles camera-window cache release.
+// Synchronized full-tunnel front-end. The preferred fracture core (v4-core.js) stays unchanged
+// in a local Node process; Unity advances the shared clock, picks the camera window and renders
+// the evolving fine cracks that are currently visible on the wall.
 public sealed class FullTunnelLodBridge : MonoBehaviour
 {
     [Serializable] public class GridInfo { public float length; public int spans, sectors; public float outerRadius; }
     [Serializable] public class Candidate { public int cell; public float z, theta, probability; public string crackId; }
-    [Serializable] public class Coarse { public int cells, cracks, potentialCells; public float meanModelProbability, maxModelProbability; }
-    [Serializable] public class Endpoint { public float[] from, to; }
+    [Serializable] public class Endpoint { public float[] from, to; public float lengthMm; }
     [Serializable] public class Refined { public string id, localStatus; public int localSeed, edgeCount; public float lengthMm, centerDistMm; public Endpoint[] edges; }
     [Serializable] public class Reply
     {
-        public bool ok; public string error; public int time, cacheSize, released, coarseCells, coarseCracks, potentialCells; public float meanModelProbability;
-        public GridInfo grid; public Candidate[] candidates; public float[] probability;
-        public Refined[] refined; public string[] visibleIds;
+        public bool ok; public string error; public int time, cacheSize, released, coarseCells, coarseCracks, potentialCells, visibleCount;
+        public float meanModelProbability; public string coreHash;
+        public GridInfo grid; public Candidate[] candidates; public float[] probability; public Refined[] refined;
     }
 
     private Process process;
     private Reply current;
-    private Reply lastFine;
     private Texture2D probabilityTexture;
     private GameObject detailObject;
     private readonly List<Candidate> usable = new List<Candidate>();
     private int chosen;
+    private float tickAccumulator;
+    private float simulationRate = 300f; // simulated seconds per real second for this demo
+    private float tickInterval = 0.5f;
+    private bool paused, playing, lastHadEdges;
     private string status = "正在启动原版裂缝核心...";
-    private bool expectedExit;
+    private string visibleStatus = "视野内精细裂缝：0";
+    private int lastEdgeCount;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
@@ -57,22 +60,39 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                 RedirectStandardError = true, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8
             };
             process = new Process { StartInfo = info };
-            process.ErrorDataReceived += (s, e) => { };
             process.Start();
-            process.BeginErrorReadLine();
-            current = Send("{\"cmd\":\"init\"}");
+            BeginAsyncReader();
+            current = Send("{\"cmd\":\"init\",\"startSeconds\":0}");
             if (current == null || !current.ok) throw new Exception(current != null ? current.error : "no response from Node bridge");
-            foreach (Candidate c in current.candidates ?? new Candidate[0])
-                if (!string.IsNullOrEmpty(c.crackId) && c.crackId != "demo-anchor") usable.Add(c);
-            if (usable.Count > 0) chosen = 0;
+            UpdateUsable();
             BuildProbabilityTexture(current);
-            status = usable.Count > 0 ? "粗场已算完，选择高风险点查看精细裂缝" : "未发现可用局部高风险点";
+            playing = true;
+            if (usable.Count > 0) MoveToChosen();
+            if (usable.Count > 0) SendTick(0f);
+            status = "同步仿真运行中 · 原版 v4-core.js 未修改";
         }
         catch (Exception ex)
         {
             status = "启动失败: " + ex.Message;
             UnityEngine.Debug.LogError("[FullTunnelLod] " + ex);
         }
+    }
+
+    private void BeginAsyncReader()
+    {
+        // stderr must be drained so a Node diagnostic can never block the pipe.
+        process.ErrorDataReceived += (s, e) => { };
+        process.BeginErrorReadLine();
+    }
+
+    private void UpdateUsable()
+    {
+        usable.Clear();
+        if (current == null) return;
+        foreach (Candidate c in current.candidates ?? new Candidate[0])
+            if (!string.IsNullOrEmpty(c.crackId)) usable.Add(c);
+        if (usable.Count == 0) chosen = 0;
+        else chosen = Mathf.Clamp(chosen, 0, usable.Count - 1);
     }
 
     private Reply Send(string line)
@@ -102,36 +122,65 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         probabilityTexture.Apply();
     }
 
-    private void ViewChosen()
+    private void MoveToChosen()
     {
-        if (current == null || usable.Count == 0) { status = "没有可查看的高风险点"; return; }
+        if (usable.Count == 0) return;
         Candidate c = usable[chosen % usable.Count];
         try
         {
             CameraSwitch cameras = FindObjectOfType<CameraSwitch>();
-            if (cameras == null) throw new Exception("场景缺少 CameraSwitch");
+            if (cameras == null) return;
             cameras.SelectCamera(3);
             Camera cam = cameras.ActiveCamera;
-            if (cam == null) throw new Exception("缺少 Camera3");
+            if (cam == null) return;
             cameras.transform.position += Vector3.forward * (c.z - cam.transform.position.z);
-            string msg = "{\"cmd\":\"observe\",\"camera\":{\"z\":" + c.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
-                ",\"theta\":" + c.theta.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
-                ",\"rangeM\":0.35,\"halfAngleRad\":0.13,\"lookaheadM\":0}}";
-            lastFine = Send(msg);
-            if (lastFine == null || !lastFine.ok) throw new Exception(lastFine != null ? lastFine.error : "observe failed");
-            ShowFine(lastFine, c);
         }
-        catch (Exception ex) { status = "观察失败: " + ex.Message; UnityEngine.Debug.LogError(ex); }
+        catch (Exception ex) { status = "定位失败: " + ex.Message; }
     }
 
-    private void ShowFine(Reply reply, Candidate c)
+    private string CameraJson()
     {
+        Candidate c = usable[chosen % Mathf.Max(1, usable.Count)];
+        return "{\"z\":" + c.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"theta\":" + c.theta.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"rangeM\":1.2,\"halfAngleRad\":0.34,\"lookaheadM\":0.45}";
+    }
+
+    private void SendTick(float dtSim)
+    {
+        if (process == null || process.HasExited) { status = "Node 计算进程已退出"; return; }
+        string msg = "{\"cmd\":\"tick\",\"seconds\":" + dtSim.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"camera\":" + CameraJson() + "}";
+        Reply r = Send(msg);
+        if (r == null || !r.ok) { if (r != null) status = "计算错误: " + r.error; return; }
+        current = r;
+        UpdateUsable();
+        if (current.time == 0 || Mathf.Abs(dtSim) < 1e-6f) BuildProbabilityTexture(current);
+        else if (Time.frameCount % 20 == 0) BuildProbabilityTexture(current);
+        Candidate sel = usable.Count > 0 ? usable[chosen % usable.Count] : null;
+        Refined fine = null;
+        if (sel != null && current.refined != null)
+            foreach (Refined x in current.refined)
+                if (x.id == sel.crackId && x.edges != null && x.edges.Length > 0) { fine = x; break; }
+        ShowFine(fine, sel);
+        visibleStatus = "视野内精细裂缝：" + (fine == null ? 0 : fine.edgeCount) +
+            " 段 | 视野粗裂缝 " + current.visibleCount + " | 缓存 " + current.cacheSize;
+        status = "时间 " + (current.time / 3600f).ToString("0.00") + " h | 粗裂缝 " + current.coarseCracks +
+            " | 潜在 " + current.potentialCells + " | " + (paused ? "已暂停" : "运行中");
+    }
+
+    private void ShowFine(Refined fine, Candidate selected)
+    {
+        if (fine == null || fine.edgeCount == 0 || fine.edges == null || fine.edges.Length == 0)
+        {
+            if (detailObject != null) { Destroy(detailObject); detailObject = null; }
+            lastHadEdges = false; lastEdgeCount = 0;
+            return;
+        }
+        if (lastHadEdges && lastEdgeCount == fine.edgeCount && detailObject != null) return;
         if (detailObject != null) Destroy(detailObject);
-        if (reply.refined == null || reply.refined.Length == 0 || reply.refined[0].edges == null) { status = c.crackId + " 原版核心未生成局部裂段"; return; }
-        Refined fine = reply.refined[0];
-        if (fine.edgeCount == 0 || fine.edges.Length == 0) { status = fine.id + " 原版核心未生成局部裂段"; return; }
         detailObject = new GameObject("Fine crack " + fine.id);
-        detailObject.transform.position = new Vector3(6.68f, 4.0f, c.z);
+        detailObject.transform.position = new Vector3(6.68f, 4.0f, selected != null ? selected.z : 3f);
         Mesh mesh = BuildCrackMesh(fine.edges, 2.0f);
         detailObject.AddComponent<MeshFilter>().sharedMesh = mesh;
         MeshRenderer mr = detailObject.AddComponent<MeshRenderer>();
@@ -140,7 +189,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         Material mat = new Material(shader);
         mat.color = new Color(0.12f, 0.06f, 0.04f, 1f);
         mr.sharedMaterial = mat;
-        status = fine.id + " | " + fine.edgeCount + " 段 / " + fine.lengthMm.ToString("0.0") + " mm | cache=" + reply.cacheSize;
+        lastHadEdges = true; lastEdgeCount = fine.edgeCount;
     }
 
     private static Mesh BuildCrackMesh(Endpoint[] edges, float patchSizeMeters)
@@ -160,41 +209,57 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             vertices.Add(new Vector3(0, b.y - n.y, b.x - n.x));
             triangles.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
         }
-        Mesh mesh = new Mesh { name = "Preferred-core crack geometry" };
-        mesh.SetVertices(vertices);
-        mesh.SetTriangles(triangles, 0);
-        mesh.RecalculateBounds();
+        Mesh mesh = new Mesh { name = "Preferred-core evolving crack geometry" };
+        mesh.SetVertices(vertices); mesh.SetTriangles(triangles, 0); mesh.RecalculateBounds();
         return mesh;
     }
 
     private void ReleaseFine()
     {
+        paused = true;
         if (detailObject != null) { Destroy(detailObject); detailObject = null; }
-        Reply r = Send("{\"cmd\":\"observe\",\"camera\":null}");
-        status = r != null && r.ok ? "已离开观察窗口，局部网格释放；cache=" + r.cacheSize : "释放请求失败";
+        lastHadEdges = false; lastEdgeCount = 0;
+        Reply r = Send("{\"cmd\":\"release\"}");
+        status = "已释放局部网格，保留粗场与节点暂存状态；点击继续恢复同步演化。";
+        visibleStatus = "视野内精细裂缝：0 | 粗概率仍持续保存";
+    }
+
+    private void Update()
+    {
+        if (!playing || current == null) return;
+        if (!paused)
+        {
+            tickAccumulator += Time.unscaledDeltaTime;
+            if (tickAccumulator >= tickInterval)
+            {
+                float dtSim = tickAccumulator * simulationRate;
+                tickAccumulator = 0f;
+                SendTick(dtSim);
+            }
+        }
     }
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(8, 44, 345, 176), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(8, 44, 365, 190), GUI.skin.box);
         GUILayout.Label("Full Tunnel LOD · preferred v4-core.js (unchanged)");
         if (current != null && current.ok)
         {
             GUILayout.BeginHorizontal();
-            if (probabilityTexture != null) GUILayout.Label(probabilityTexture, GUILayout.Width(86), GUILayout.Height(100));
+            if (probabilityTexture != null) GUILayout.Label(probabilityTexture, GUILayout.Width(82), GUILayout.Height(98));
             GUILayout.BeginVertical();
-            GUILayout.Label("20 m / " + current.coarseCells + " cells / coarse cracks: " + current.coarseCracks);
-            GUILayout.Label(status, GUILayout.Width(238));
-            if (usable.Count > 0)
-            {
-                Candidate c = usable[chosen % usable.Count];
-                GUILayout.Label(c.crackId + "  z=" + c.z.ToString("0.0") + "m  p=" + c.probability.ToString("0.00") + "  (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")");
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("查看精细裂缝")) ViewChosen();
-                if (GUILayout.Button("下一个")) chosen++;
-                if (GUILayout.Button("释放")) ReleaseFine();
-                GUILayout.EndHorizontal();
-            }
+            GUILayout.Label(status, GUILayout.Width(250));
+            GUILayout.Label("粗单元 " + current.coarseCells + " · 粗裂缝 " + current.coarseCracks + " · 均值概率 " + current.meanModelProbability.ToString("0.000"), GUILayout.Width(250));
+            Candidate c = usable.Count > 0 ? usable[chosen % usable.Count] : null;
+            if (c != null)
+                GUILayout.Label("当前窗口 " + c.crackId + " z=" + c.z.ToString("0.0") + "m p=" + c.probability.ToString("0.00") +
+                    " (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")", GUILayout.Width(250));
+            GUILayout.Label(visibleStatus, GUILayout.Width(250));
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("下一个位置")) { chosen++; MoveToChosen(); SendTick(0f); }
+            if (GUILayout.Button(paused ? "继续演化" : "暂停")) { paused = !paused; tickAccumulator = 0f; if (!paused) SendTick(0f); }
+            if (GUILayout.Button("释放")) ReleaseFine();
+            GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }
@@ -204,9 +269,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
 
     private void OnDestroy()
     {
-        expectedExit = true;
-        try { if (process != null && !process.HasExited) { process.StandardInput.Close(); process.Kill(); } }
-        catch { }
+        try { if (process != null && !process.HasExited) { process.StandardInput.Close(); process.Kill(); } } catch { }
         process = null;
         if (probabilityTexture != null) Destroy(probabilityTexture);
         if (detailObject != null) Destroy(detailObject);
