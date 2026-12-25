@@ -12,19 +12,38 @@ let lod=null,time=0;
 const active=new Map(),parked=new Map();
 function reply(obj){process.stdout.write(JSON.stringify(obj)+'\n');}
 function payloadFor(snap){
- const f=snap.field,cands=lod.detectCandidates(),unique=new Map();
- for(const c of cands)if(c.crackId&&!unique.has(c.crackId))unique.set(c.crackId,{cell:c.cell,z:c.z,theta:c.theta,probability:c.probability,crackId:c.crackId});
+ const f=snap.field,cellsCount=f.damage.length,spans=20,sectors=24,camP=Array.from(f.hazard,h=>1-Math.exp(-Math.max(0,h||0)));
+ const pAt=cell=>camP[cell]||0, minLight=0, maxDark=.82;
+ function shiftToLighter(cell,usedLight=new Set(),rz=4){
+  const r0=Math.floor(cell/sectors),j0=cell%sectors;
+  let best=-1,bestD=Infinity,bestP=0;
+  for(let rr=Math.max(0,r0-rz);rr<=Math.min(spans-1,r0+rz);rr++)for(let d=-rz;d<=rz;d++){
+   const jj=((j0+d)%sectors+sectors)%sectors,ii=rr*sectors+jj,pp=pAt(ii);if(pp<minLight||pp>maxDark||usedLight.has(ii))continue;
+   const dd=Math.hypot(rr-r0,d);if(dd<bestD){bestD=dd;best=ii;bestP=pp;}
+  }
+  if(best>=0)return best;
+  // The hot patch can be saturated everywhere nearby; find the closest genuinely lighter cell.
+  for(let rr=0;rr<spans;rr++)for(let jj=0;jj<sectors;jj++){
+   const ii=rr*sectors+jj,pp=pAt(ii);if(pp>maxDark||usedLight.has(ii))continue;
+   const dz=Math.abs(lod.grid.cells[ii].z-lod.grid.cells[cell].z);
+   const da=Math.abs(Math.atan2(Math.sin(lod.grid.cells[ii].theta-lod.grid.cells[cell].theta),Math.cos(lod.grid.cells[ii].theta-lod.grid.cells[cell].theta)));
+   const dd=Math.hypot(dz,da);if(dd<bestD){bestD=dd;best=ii;bestP=pp;}
+  }
+  return best>=0?best:cell;
+ }
+ const unique=new Map(),usedLight=new Set();
  for(const crack of f.cracks){
-  if(unique.has(crack.id))continue;const seg=crack.segments[0],cell=seg.cell,p=1-Math.exp(-Math.max(0,f.hazard[cell]||0));
-  unique.set(crack.id,{cell,z:(seg.from[0]+seg.to[0])/2,theta:(seg.from[1]+seg.to[1])/2,probability:p,crackId:crack.id});
+  if(unique.has(crack.id))continue;
+  const seg=crack.segments[0],src=seg.cell,srcP=pAt(src),target=srcP>maxDark?shiftToLighter(src):src;
+  const targetCell=target===src?{z:(seg.from[0]+seg.to[0])/2,theta:(seg.from[1]+seg.to[1])/2}:{z:lod.grid.cells[target].z,theta:lod.grid.cells[target].theta};
+  unique.set(crack.id,{cell:target,z:targetCell.z,theta:targetCell.theta,probability:pAt(target),crackId:crack.id,sourceCell:src,shifted:target!==src});
  }
  const candidates=Array.from(unique.values()).sort((a,b)=>b.probability-a.probability||String(a.crackId).localeCompare(String(b.crackId)));
  const s=lod.coarseState();
  return {ok:true,time,coarseCells:s.cells,coarseCracks:s.cracks,potentialCells:s.potentialCells,
   meanModelProbability:s.meanModelProbability,maxModelProbability:s.maxModelProbability,
   grid:{length:20,spans:20,sectors:24,outerRadius:lod.grid.outerRadius},
-  probability:Array.from(f.hazard,h=>+((1-Math.exp(-Math.max(0,h||0)))).toFixed(4)),
-  candidates:candidates.slice(0,12),demoAnchor:f.cracks.some(c=>c.demoAnchor),coreHash:'preferred-1ea8f3e',
+  probability:camP.map(p=>+p.toFixed(4)),candidates:candidates.slice(0,12),demoAnchor:f.cracks.some(c=>c.demoAnchor),coreHash:'preferred-1ea8f3e',
   visibleCount:0,refined:[],fineStates:[],cacheSize:active.size,parkedSize:parked.size};
 }
 function makeSeed(id){const code=(String(id).match(/\d+/)||['0'])[0];const raw=(42^Math.imul(Number(code)+1,2654435761))>>>0;return raw>2147483647?raw-4294967296:raw;}

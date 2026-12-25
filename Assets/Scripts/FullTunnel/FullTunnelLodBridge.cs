@@ -135,12 +135,9 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         GameObject controllerView = GameObject.Find("ControllerView");
         if (carView != null && controllerView != null && !carView.activeSelf && controllerView.activeSelf)
         { carView.SetActive(true); controllerView.SetActive(false); }
-        Vector3 radial = new Vector3(Mathf.Sin(c.theta), Mathf.Cos(c.theta), 0f).normalized;
-        Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
-        if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
-        tangent.Normalize();
-        cam.transform.position = new Vector3(0f, 4.2f, c.z) - radial * 0.15f;
-        cam.transform.rotation = Quaternion.LookRotation(radial, tangent);
+        // Side-wall inspection: look at the right lining wall where this demo renders fine cracks.
+        cam.transform.position = new Vector3(0f, 4.2f, c.z);
+        cam.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
     }
 
     private string CameraJson()
@@ -148,7 +145,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         Candidate c = usable[chosen % Mathf.Max(1, usable.Count)];
         return "{\"z\":" + c.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
             ",\"theta\":" + c.theta.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
-            ",\"rangeM\":1.2,\"halfAngleRad\":0.34,\"lookaheadM\":0.45}";
+            ",\"focusId\":\"" + c.crackId + "\",\"rangeM\":0.7,\"halfAngleRad\":0.20,\"lookaheadM\":0.15}";
     }
 
     private void SendTick(float dtSim)
@@ -185,15 +182,11 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                 if (anchor == null) continue;
                 if (detailObjects.TryGetValue(fine.id, out GameObject existing) && existing != null && detailCounts.TryGetValue(fine.id, out int count) && count == fine.edgeCount) continue;
                 DestroyDetail(fine.id);
-                float theta = anchor.theta, zPos = anchor.z;
-                Vector3 radial = new Vector3(Mathf.Sin(theta), Mathf.Cos(theta), 0f).normalized;
-                Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
-                if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
-                tangent.Normalize();
+                float zPos = anchor.z;
                 GameObject obj = new GameObject("Fine crack " + fine.id);
                 OperatorAnnotations.TrackMesh(obj, "裂缝 · " + fine.id + " · " + zPos.ToString("0.0") + " m", new Color(1f, 0.81f, 0.30f));
-                obj.transform.position = new Vector3(0f, 4.0f, zPos) + radial * 6.68f;
-                Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, tangent);
+                obj.transform.position = new Vector3(6.68f, 4.0f, zPos);
+                Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, Vector3.up);
                 obj.AddComponent<MeshFilter>().sharedMesh = mesh;
                 MeshRenderer mr = obj.AddComponent<MeshRenderer>();
                 Shader shader = Shader.Find("Unlit/Color");

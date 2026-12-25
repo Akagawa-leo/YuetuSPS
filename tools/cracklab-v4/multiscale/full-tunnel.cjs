@@ -16,6 +16,7 @@ function cameraView(camera, field) {
  for(const crack of field.cracks)for(const seg of crack.segments)for(const [sz,st] of [seg.from,seg.to]){
   const dz=Math.abs(sz-z),da=Math.abs(arc(st,theta));if(dz<=range&&da<=half)visible.add(crack.id);if(dz<=mx&&da<=mh)prefetch.add(crack.id);
  }
+ if(camera.focusId&&field.cracks.some(c=>c.id===camera.focusId)){visible.add(camera.focusId);prefetch.add(camera.focusId);}
  return {visible,prefetch};
 }
 
