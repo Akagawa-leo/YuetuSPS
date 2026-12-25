@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -17,7 +18,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     [Serializable] public class Refined { public string id, localStatus; public Candidate anchor; public int localSeed, edgeCount; public float lengthMm, centerDistMm; public Endpoint[] edges; }
     [Serializable] public class Reply
     {
-        public bool ok; public string error; public int time, cacheSize, released, coarseCells, coarseCracks, potentialCells, visibleCount;
+        public bool ok, finished; public string error; public int time, coarseCells, coarseCracks, potentialCells;
         public float meanModelProbability; public string coreHash;
         public GridInfo grid; public Candidate[] candidates; public float[] probability; public Refined[] refined, fineStates;
     }
@@ -29,9 +30,9 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private readonly Dictionary<string, int> detailCounts = new Dictionary<string, int>();
     private readonly List<Candidate> usable = new List<Candidate>();
     private int chosen;
-    private float tickAccumulator;
-    private float simulationRate = 1800f; // accelerated demo clock; coarse and fine share this dt
-    private float tickInterval = 0.35f;
+    private Task<string> pending;
+    private float nextTickAt;
+    private const float TickInterval = 0.35f;
     private bool paused, playing;
     private string status = "正在启动原版裂缝核心...";
     private string visibleStatus = "视野内精细裂缝：0";
@@ -63,14 +64,8 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             process = new Process { StartInfo = info };
             process.Start();
             BeginAsyncReader();
-            current = Send("{\"cmd\":\"init\",\"startSeconds\":0}");
-            if (current == null || !current.ok) throw new Exception(current != null ? current.error : "no response from Node bridge");
-            UpdateUsable();
-            ShowCracks(null);
-            BuildProbabilityTexture(current);
             playing = true;
-            if (usable.Count > 0) SendTick(0f);
-            status = "同步仿真运行中 · 原版 v4-core.js 未修改";
+            Request("{\"cmd\":\"init\"}");
         }
         catch (Exception ex)
         {
@@ -101,14 +96,17 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         }
     }
 
-    private Reply Send(string line)
+    private void Request(string line)
     {
-        if (process == null || process.HasExited) return null;
-        process.StandardInput.WriteLine(line);
-        process.StandardInput.Flush();
-        string response = process.StandardOutput.ReadLine();
-        if (string.IsNullOrEmpty(response)) return null;
-        return JsonUtility.FromJson<Reply>(response);
+        // One in-flight request: if the solver is busy, the simulation clock slows down, not the UI.
+        Process node = process;
+        pending = Task.Run(() =>
+        {
+            node.StandardInput.WriteLine(line);
+            node.StandardInput.Flush();
+            return node.StandardOutput.ReadLine() ?? throw new EndOfStreamException("Node 计算进程已退出");
+        });
+        nextTickAt = Time.unscaledTime + TickInterval;
     }
 
     private void BuildProbabilityTexture(Reply reply)
@@ -151,32 +149,19 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private static Vector3 WallPosition(Candidate c) =>
         SimulationRuntime.ComputeDecalWorldPosition(c.z, c.y) - Vector3.right * 0.015f;
 
-    private string CameraJson()
+    private void ApplyReply(Reply reply)
     {
-        if (usable.Count == 0) return "null";
-        Candidate c = usable[chosen % usable.Count];
-        return "{\"z\":" + c.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
-            ",\"theta\":" + c.theta.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
-            ",\"focusId\":\"" + c.crackId + "\",\"rangeM\":0.7,\"halfAngleRad\":0.20,\"lookaheadM\":0.15}";
-    }
-
-    private void SendTick(float dtSim)
-    {
-        if (process == null || process.HasExited) { status = "Node 计算进程已退出"; return; }
-        string msg = "{\"cmd\":\"tick\",\"seconds\":" + dtSim.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
-            ",\"camera\":" + CameraJson() + "}";
-        Reply r = Send(msg);
-        if (r == null || !r.ok) { if (r != null) status = "计算错误: " + r.error; return; }
-        current = r;
+        if (reply == null || !reply.ok) throw new InvalidDataException(reply?.error ?? "Node 未返回结果");
+        current = reply;
         UpdateUsable();
-        if (current.time == 0 || Mathf.Abs(dtSim) < 1e-6f) BuildProbabilityTexture(current);
-        else if (Time.frameCount % 20 == 0) BuildProbabilityTexture(current);
+        BuildProbabilityTexture(current);
         ShowCracks(current.refined);
-        int totalEdges = 0, crackCount = 0;
-        if (current.refined != null) foreach (Refined x in current.refined) if (x.edgeCount > 0) { totalEdges += x.edgeCount; crackCount++; }
-        visibleStatus = "已布置 " + usable.Count + " 处 | 窗口细算 " + crackCount + " 条 / " + totalEdges + " 段";
+        int crackCount = 0;
+        if (current.fineStates != null)
+            foreach (Refined x in current.fineStates) if (x.edgeCount > 0) crackCount++;
+        visibleStatus = "已布置 " + usable.Count + " 处 | 已有细裂段 " + crackCount + " 条";
         status = "时间 " + (current.time / 3600f).ToString("0.00") + " h | 粗裂缝 " + current.coarseCracks +
-            " | 潜在 " + current.potentialCells + " | " + (paused ? "已暂停" : "运行中");
+            " | 潜在 " + current.potentialCells;
     }
 
     private void ShowCracks(Refined[] refined)
@@ -260,14 +245,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         foreach (string id in new List<string>(detailObjects.Keys)) DestroyDetail(id);
     }
 
-    private void ReleaseFine()
-    {
-        paused = true;
-        ShowCracks(null);
-        Send("{\"cmd\":\"release\"}");
-        status = "已释放精细网格，保留粗算裂缝和标注";
-        visibleStatus = "窗口细算裂缝：0";
-    }
+
 
     private void Update()
     {
@@ -276,23 +254,29 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             OperatorAnnotations annotation = FindObjectOfType<OperatorAnnotations>();
             if (annotation != null) { annotation.SetVisible(true); annotationsOn = true; }
         }
-        if (!playing || current == null) return;
-        if (!paused)
+        if (!playing) return;
+        if (pending != null)
         {
-            tickAccumulator += Time.unscaledDeltaTime;
-            if (tickAccumulator >= tickInterval)
+            if (!pending.IsCompleted) return;
+            Task<string> completed = pending;
+            pending = null;
+            try { ApplyReply(JsonUtility.FromJson<Reply>(completed.GetAwaiter().GetResult())); }
+            catch (Exception ex)
             {
-                float dtSim = tickAccumulator * simulationRate;
-                tickAccumulator = 0f;
-                SendTick(dtSim);
+                playing = false;
+                status = "计算错误: " + ex.Message;
+                UnityEngine.Debug.LogError("[FullTunnelLod] " + ex);
+                return;
             }
         }
+        if (!paused && current != null && !current.finished && Time.unscaledTime >= nextTickAt)
+            Request("{\"cmd\":\"tick\"}");
     }
 
     private void OnGUI()
     {
         GUILayout.BeginArea(new Rect(8, 44, 365, 190), GUI.skin.box);
-        GUILayout.Label("Full Tunnel LOD · preferred v4-core.js (unchanged)");
+        GUILayout.Label("全隧道统一模拟 · 原版 CrackLab V4");
         if (current != null && current.ok)
         {
             GUILayout.BeginHorizontal();
@@ -307,12 +291,11 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                 GUILayout.Label((fine ? "细算 " : "粗算 ") + c.crackId + " · " + c.z.ToString("0.0") + " m" +
                     " (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")", GUILayout.Width(250));
             }
-            GUILayout.Label(visibleStatus + " | 细状态 " + (current.fineStates == null ? 0 : current.fineStates.Length), GUILayout.Width(250));
+            GUILayout.Label(visibleStatus + (current.finished ? " | 已完成" : paused ? (pending == null ? " | 已暂停" : " | 本步后暂停") : ""), GUILayout.Width(250));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("对准")) LookAtChosen();
-            if (GUILayout.Button("下一个")) { chosen++; SendTick(0f); }
-            if (GUILayout.Button(paused ? "继续" : "暂停")) { paused = !paused; tickAccumulator = 0f; if (!paused) SendTick(0f); }
-            if (GUILayout.Button("释放")) ReleaseFine();
+            if (GUILayout.Button("下一个") && usable.Count > 0) chosen = (chosen + 1) % usable.Count;
+            if (playing && !current.finished && GUILayout.Button(paused ? "继续" : "暂停")) paused = !paused;
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
@@ -323,8 +306,12 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
 
     private void OnDestroy()
     {
-        try { if (process != null && !process.HasExited) { process.StandardInput.Close(); process.Kill(); } } catch { }
+        Process node = process;
         process = null;
+        try { if (node != null && !node.HasExited) node.Kill(); } catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+        if (pending == null) node?.Dispose();
+        else _ = pending.ContinueWith(t => { _ = t.Exception; node?.Dispose(); }, TaskScheduler.Default);
         if (probabilityTexture != null) Destroy(probabilityTexture);
         DestroyAllDetails();
     }

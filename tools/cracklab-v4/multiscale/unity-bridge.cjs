@@ -9,7 +9,8 @@ const config={grid:{length:20,ringSpacing:1,sectors:24,grade:.008},
  water:{initial:{kind:'head',headM:4}},structure:{precompressionM:.01},stepSeconds:900,
  globalDamage:{seed:42,damageSeconds:1,hazardRatePerSecond:4,strengthMPa:4,damageThreshold:.55}};
 let lod=null,time=0;
-const active=new Map(),parked=new Map();
+const active=new Map();
+const STEP_SECONDS=630, END_SECONDS=86400;
 function reply(obj){process.stdout.write(JSON.stringify(obj)+'\n');}
 function payloadFor(snap){
  const f=snap.field,spans=20,sectors=24,camP=Array.from(f.hazard,h=>1-Math.exp(-Math.max(0,h||0)));
@@ -40,72 +41,67 @@ function payloadFor(snap){
   meanModelProbability:s.meanModelProbability,maxModelProbability:s.maxModelProbability,
   grid:{length:20,spans:20,sectors:24,outerRadius:lod.grid.outerRadius},
   probability:camP.map(p=>+p.toFixed(4)),candidates,demoAnchor:f.cracks.some(c=>c.demoAnchor),coreHash:'preferred-1ea8f3e',
-  visibleCount:0,refined:[],fineStates:[],cacheSize:active.size,parkedSize:parked.size};
+  finished:time>=END_SECONDS};
 }
 function makeSeed(id){const code=(String(id).match(/\d+/)||['0'])[0];const raw=(42^Math.imul(Number(code)+1,2654435761))>>>0;return raw>2147483647?raw-4294967296:raw;}
-function makeSolver(crack,stress,seed){
+function makeSolver(stress,seed){
  return new CrackLabV4({seed,frac:34,pressure:0,farField:stress,pathPolicy:'energy',maxSeeds:3,branch:true,nonlocal:true,maxSubstep:450,longTerm:{creep:true,degradation:true,creepRate:2e-8,degradationRate:2e-6}});
 }
 function edgeList(solver){
  let len=0;const edges=solver.edges.map(e=>{const l=e.length||Math.hypot(e.to[0]-e.from[0],e.to[1]-e.from[1]);len+=l;return {from:e.from.slice(),to:e.to.slice(),lengthMm:l};});
  return {edges,lengthMm:len};
 }
-function parkActive(id){const ent=active.get(id);if(!ent)return;parked.set(id,{seed:ent.seed,snapshot:JSON.stringify(ent.solver.snapshot())});active.delete(id);}
-function updateFine(camera,dt,field,candidates=[]){
- if(!camera){for(const id of Array.from(active.keys()))parkActive(id);return {visibleIds:[],prefetchIds:[],refined:[],fineStates:[],cacheSize:0};}
- const anchors=new Map(candidates.map(c=>[c.crackId,c]));
- const focus=anchors.get(camera.focusId),z=focus?focus.z:camera.z;
- const visible=new Set(),prefetch=new Set();
- for(const c of candidates){
-  const distance=Math.abs(c.z-z);
-  if(distance<=camera.rangeM)visible.add(c.crackId);
-  if(distance<=camera.rangeM+camera.lookaheadM)prefetch.add(c.crackId);
- }
- for(const id of Array.from(active.keys()))if(!prefetch.has(id))parkActive(id);
+// Each local solver advances on the tunnel clock, starting at coarse birth (not at discovery by a camera).
+function advanceFine(field){
  for(const crack of field.cracks){
-  if(!prefetch.has(crack.id))continue;
+  const stress=lod.currentStress(crack);
   let ent=active.get(crack.id);
   if(!ent){
-   const stress=lod.currentStress(crack);
-   if(parked.has(crack.id)){const p=parked.get(crack.id);parked.delete(crack.id);ent={seed:p.seed,solver:CrackLabV4.restore(JSON.parse(p.snapshot))};}
-   else ent={seed:makeSeed(crack.id),solver:makeSolver(crack,stress,makeSeed(crack.id))};
+   const seed=makeSeed(crack.id);
+   ent={seed,solver:makeSolver(stress,seed),through:crack.bornS};
    active.set(crack.id,ent);
   }
-  const stress=lod.currentStress(crack);
-  ent.solver.setLoad({farField:stress});
-  if(dt>0)ent.solver.step(dt);
+  const dt=time-ent.through;
+  if(dt>0){ent.solver.setLoad({farField:stress});ent.solver.step(dt);ent.through=time;}
  }
- const fineStates=[];
+}
+function advanceTo(target){
+ while(time<target){
+  const next=Math.min(target,time+STEP_SECONDS);
+  const snap=lod.advanceTo(next);
+  time=next;
+  advanceFine(snap.field);
+ }
+}
+function snapshot(){
+ const out=payloadFor(lod.capture());
+ const fineStates=[],refined=[];
+ const displayIds=new Set(out.candidates.map(c=>c.crackId));
  for(const [id,ent] of active){
-  const {edges,lengthMm}=edgeList(ent.solver);
-  fineStates.push({id,anchor:anchors.get(id),localSeed:ent.seed,edgeCount:edges.length,lengthMm,centerDistMm:0,
-   localStatus:edges.length?'preferred-energy-evolving':'preferred-waiting-damage',visible:visible.has(id),edges});
+  const state={id,localSeed:ent.seed,edgeCount:ent.solver.edges.length,through:ent.through};
+  fineStates.push(state);
+  if(displayIds.has(id)&&state.edgeCount>0)refined.push({...state,...edgeList(ent.solver)});
  }
- const refined=fineStates.filter(x=>x.visible);
- return {visibleIds:Array.from(visible),prefetchIds:Array.from(prefetch),refined,fineStates,cacheSize:active.size};
+ return {...out,refined,fineStates,cacheSize:active.size};
 }
 async function handle(msg){
  if(!msg||typeof msg.cmd!=='string')throw Error('missing cmd');
  if(msg.cmd==='init'){
-  lod=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4,demoAnchor:true});time=0;active.clear();parked.clear();
-  const start=Number(msg.startSeconds||0);if(start>0){lod.advanceTo(start);time=start;}
-  return payloadFor(lod.capture());
+  lod=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4,demoAnchor:true});time=0;active.clear();
+  const start=Number(msg.startSeconds??0);
+  if(!Number.isFinite(start)||start<0)throw Error('invalid start');
+  advanceFine(lod.capture().field);
+  advanceTo(Math.min(END_SECONDS,start));
+  return snapshot();
  }
  if(!lod)throw Error('not initialized');
  if(msg.cmd==='tick'){
-  const dt=Number(msg.seconds||0);if(!Number.isFinite(dt)||dt<0)throw Error('invalid tick');
-  if(dt>0){const target=Math.min(86400,time+dt);if(target>time){lod.advanceTo(target);time=target;}}
-  const snap=lod.capture(),out=payloadFor(snap),update=updateFine(msg.camera||null,dt,snap.field,out.candidates);
-  out.visibleIds=update.visibleIds;out.prefetchIds=update.prefetchIds;out.refined=update.refined;out.fineStates=update.fineStates;
-  out.cacheSize=update.cacheSize;out.parkedSize=parked.size;out.visibleCount=update.visibleIds.length;
-  return out;
+  const dt=Number(msg.seconds??STEP_SECONDS);if(!Number.isFinite(dt)||dt<0)throw Error('invalid tick');
+  advanceTo(Math.min(END_SECONDS,time+dt));
+  return snapshot();
  }
- if(msg.cmd==='observe'){ // compatibility: tick=0 window update only
-  const snap=lod.capture(),out=payloadFor(snap),update=updateFine(msg.camera||null,0,snap.field,out.candidates);
-  out.visibleIds=update.visibleIds;out.prefetchIds=update.prefetchIds;out.refined=update.refined;out.fineStates=update.fineStates;out.cacheSize=update.cacheSize;return out;
- }
- if(msg.cmd==='release'){updateFine(null,0);return {ok:true,time,cacheSize:0,parkedSize:parked.size};}
- if(msg.cmd==='stats')return {ok:true,time,cacheSize:active.size,parkedSize:parked.size};
+ if(msg.cmd==='observe')return snapshot();
+ if(msg.cmd==='stats')return {ok:true,time,cacheSize:active.size};
  throw Error('unknown cmd '+msg.cmd);
 }
 let queue=Promise.resolve();
