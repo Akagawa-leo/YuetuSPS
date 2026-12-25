@@ -41,6 +41,8 @@
   };
 
   const DIRS8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+  const WIDE_DIRS = DIRS8.concat([[2,1],[3,1],[3,2]].flatMap(([x,y]) =>
+    [[x,y],[y,x],[-x,y],[-y,x],[x,-y],[y,-x],[-x,-y],[-y,-x]]));
   const keyOf = (u, v) => Math.min(u, v) * S + Math.max(u, v);
   const xyOf = u => [u % N, Math.floor(u / N)];
   const cross2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -859,6 +861,20 @@
       const a = x + i, b = y + j;
       if (a < 0 || b < 0 || a >= N || b >= N) return false;
       if (this.mat[u] === 2 || this.mat[b * N + a] === 2) return false;
+      if (this.options.pathStencil === 'wide') {
+        // Conservative supercover: the segment may not intersect an aggregate pixel square.
+        for (let yy = Math.min(y,b); yy <= Math.max(y,b); yy++) for (let xx = Math.min(x,a); xx <= Math.max(x,a); xx++) {
+          if (this.mat[yy*N+xx] !== 2) continue;
+          let lo=0,hi=1;
+          for (const [center,origin,dir] of [[xx,x,i],[yy,y,j]]) {
+            if (!dir) { if (Math.abs(center-origin)>.5) hi=-1; continue; }
+            const a0=(center-.5-origin)/dir,a1=(center+.5-origin)/dir;
+            lo=Math.max(lo,Math.min(a0,a1));hi=Math.min(hi,Math.max(a0,a1));
+          }
+          if (lo<=hi) return false;
+        }
+        return true;
+      }
       if (!i || !j) return true;
       if (Math.abs(i * j) === 1) {
         return this.mat[u + i] !== 2 && this.mat[u + j * N] !== 2;
@@ -887,11 +903,18 @@
       const a = [x1, y1], b = [x2, y2];
       // geometric crossing with existing edges (no crossing through existing segments)
       for (const h of this.edges) {
-        if ((Math.abs(h.from[0] - x1) > 3 && Math.abs(h.from[0] - x2) > 3) ||
-            (Math.abs(h.from[1] - y1) > 3 && Math.abs(h.from[1] - y2) > 3)) continue;
+        if (this.options.pathStencil === 'wide') {
+          if ([0,1].some(k=>Math.max(a[k],b[k])<Math.min(h.from[k],h.to[k])||Math.min(a[k],b[k])>Math.max(h.from[k],h.to[k]))) continue;
+        } else if ((Math.abs(h.from[0] - x1) > 3 && Math.abs(h.from[0] - x2) > 3) ||
+                   (Math.abs(h.from[1] - y1) > 3 && Math.abs(h.from[1] - y2) > 3)) continue;
         const c1 = cross2(a, b, h.from), c2 = cross2(a, b, h.to);
         const c3 = cross2(h.from, h.to, a), c4 = cross2(h.from, h.to, b);
         if (c1 * c2 < 0 && c3 * c4 < 0) return null;
+        if (this.options.pathStencil === 'wide') {
+          const interior=(p,q,r)=>(r[0]-p[0])*(r[0]-q[0])+(r[1]-p[1])*(r[1]-q[1])<0;
+          if ((!c1 && interior(a,b,h.from)) || (!c2 && interior(a,b,h.to)) ||
+              (!c3 && interior(h.from,h.to,a)) || (!c4 && interior(h.from,h.to,b))) return null;
+        }
       }
       const info = this._edgeInfo(u, v);
       const dCrit = this.options.crackDamage;
@@ -978,10 +1001,11 @@
       const maxSeeds = Math.max(0, Math.floor(this.options.maxSeeds));
       let added = 0;
       const readySources = [];
+      const directions = this.options.pathStencil === 'wide' ? WIDE_DIRS : DIRS8;
       if (this.roots < maxSeeds) {
         for (const site of this.sites) {
           if (site === undefined || this.blockedSites.has(site)) continue;
-          for (const [i, j] of DIRS8) {
+          for (const [i, j] of directions) {
             if (!this._clearEdge(site, i, j)) continue;
             const v = site + i + j * N;
             const info = this._candidateReady(site, v);
@@ -995,6 +1019,7 @@
       for (const info of readySources) {
         if (this.roots >= maxSeeds) break;
         if (this.blockedSites.has(info.u) || this.edgeMap.has(info.id)) continue;
+        if (this.options.pathStencil === 'wide' && !this._candidateReady(info.u,info.v)) continue;
         this.roots++;
         this._fireCrack(info, this.roots, null);
         added++;
@@ -1006,7 +1031,7 @@
       for (const tip of this.tips) {
         if (this.tips.indexOf(tip) === -1) { /* stale, skip */ }
         const choices = [];
-        for (const [i, j] of DIRS8) {
+        for (const [i, j] of directions) {
           if (i * tip.i + j * tip.j < 0) continue; // no reversal into previous segment
           // avoid immediate backtracking exactly opposite direction
           if (i === -tip.i && j === -tip.j) continue;
@@ -1027,7 +1052,7 @@
           const cosMin = Math.SQRT1_2;
           const q = choices.find(c => c !== best && (dx * (c.v % N - c.u % N) + dy * (Math.floor(c.v / N) - Math.floor(c.u / N))) /
             (best.l * c.l) <= cosMin);
-          if (q) {
+          if (q && (this.options.pathStencil !== 'wide' || this._candidateReady(q.u,q.v))) {
             const bc = this._createEdge(q, tip.root, null, 'crack');
             const qx = q.v % N - q.u % N, qy = Math.floor(q.v / N) - Math.floor(q.u / N);
             nextTips.push({ u: q.v, i: qx, j: qy, root: tip.root });
