@@ -27,7 +27,7 @@ function summarize(solver,sig){
  const expected=((principal(sig).normalDeg+90)%180+180)%180;let err=0;for(let i=0;i<dirs.length;i++){let delta=Math.abs(dirs[i]-expected);delta=Math.min(delta,180-delta);err+=delta*lens[i];}
  const unique=new Set(dirs.map(x=>Math.round(x/5)*5));
  return {edges:s.edges.length,roots:s.stats.roots,branches:s.stats.branches,lengthMm:length,meanDamage:s.stats.meanDamage,degradation:s.stats.degradation,creepMaxStrain:s.stats.creepMaxStrain,
-  meanTangentDeg:dirs.length?meanTurn(dirs,lens):null,expectedTangentDeg:expected,lengthWeightedErrorDeg:length?err/length:null,uniqueDirections5Deg:unique.size,converged:s.convergence.converged,relativeResidual:s.convergence.relativeResidual,state:s};
+  meanTangentDeg:dirs.length?meanTurn(dirs,lens):null,expectedTangentDeg:expected,lengthWeightedErrorDeg:length?err/length:null,uniqueDirections5Deg:unique.size,converged:s.convergence.converged,relativeResidual:s.convergence.relativeResidual};
 }
 function local(initialSig,pathPolicy='energy'){
  return new CrackLabV4({seed:42,farField:initialSig,pathPolicy,maxSeeds:3,branch:true,nonlocal:true,maxSubstep:HOUR,longTerm:{creep:true,degradation:true,...rates}});
