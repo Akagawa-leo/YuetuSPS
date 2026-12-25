@@ -101,13 +101,6 @@ namespace Yuetu.SimulationTime
             if (showControls)
             {
                 controlsScroll = GUILayout.BeginScrollView(controlsScroll);
-                GUILayout.BeginHorizontal();
-                for (int i = 0; i < CrackHistoryView.SamplePressures.Length; ++i)
-                {
-                    double choice = CrackHistoryView.SamplePressures[i];
-                    if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => PlaySample(choice));
-                }
-                GUILayout.EndHorizontal();
                 var clock = Scheduler.Clock;
                 string running = target.HasValue ? "Advancing to target" : clock.Paused ? "Paused" : "Running";
                 GUILayout.Label($"t = {clock.ElapsedSeconds:0.000} s | {running} | {clock.Rate:0.###}x");
@@ -135,7 +128,6 @@ namespace Yuetu.SimulationTime
                 if (GUILayout.Button("Load snapshot")) Try(() => { RestoreStateJson(File.ReadAllText(SavePath)); status = "Snapshot loaded"; });
                 GUILayout.EndHorizontal();
                 GUILayout.Label(status);
-                crackHistory.DrawControls(clock.ElapsedSeconds);
                 GUILayout.EndScrollView();
             }
             GUILayout.EndArea();

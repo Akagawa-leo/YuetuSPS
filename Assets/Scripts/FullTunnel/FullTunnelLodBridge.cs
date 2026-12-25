@@ -144,9 +144,8 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         if (usable.Count == 0) return;
         Candidate c = usable[chosen % usable.Count];
         CameraSwitch cameras = FindObjectOfType<CameraSwitch>();
-        if (cameras == null) return;
-        cameras.SelectCamera(3);
-        Camera cam = cameras.ActiveCamera;
+        if (cameras == null || !cameras.SelectCamera(3)) return;
+        Camera cam = cameras.GetCamera(3);
         if (cam == null) return;
         foreach (ChangeView view in FindObjectsOfType<ChangeView>(true))
         {
@@ -154,9 +153,13 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             if (!view.objectA.activeSelf) view.Toggle();
             break;
         }
+        // One camera coordinate convention: move the rig root along the tunnel and keep Camera3
+        // in its original local side-view transform relative to the wall's height.
         Vector3 wall = WallPosition(c);
-        cam.transform.position = wall - Vector3.right * 3f;
-        cam.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+        const float cameraLocalZ = -4.44f;
+        cameras.transform.position = new Vector3(0f, 0f, wall.z - cameraLocalZ);
+        cam.transform.localPosition = new Vector3(0f, wall.y, cameraLocalZ);
+        cam.transform.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
     }
 
     private static Vector3 WallPosition(Candidate c) =>
