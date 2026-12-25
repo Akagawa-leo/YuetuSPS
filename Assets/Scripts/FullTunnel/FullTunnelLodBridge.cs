@@ -67,7 +67,6 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             UpdateUsable();
             BuildProbabilityTexture(current);
             playing = true;
-            if (usable.Count > 0) MoveToChosen();
             if (usable.Count > 0) SendTick(0f);
             status = "同步仿真运行中 · 原版 v4-core.js 未修改";
         }
@@ -120,27 +119,6 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                 probabilityTexture.SetPixel(j, h - 1 - r, c);
             }
         probabilityTexture.Apply();
-    }
-
-    private void MoveToChosen()
-    {
-        if (usable.Count == 0) return;
-        Candidate c = usable[chosen % usable.Count];
-        try
-        {
-            CameraSwitch cameras = FindObjectOfType<CameraSwitch>();
-            if (cameras == null) return;
-            cameras.SelectCamera(3);
-            Camera cam = cameras.ActiveCamera;
-            if (cam == null) return;
-            Vector3 radial = new Vector3(Mathf.Sin(c.theta), Mathf.Cos(c.theta), 0f).normalized;
-            Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
-            if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
-            tangent.Normalize();
-            cam.transform.position = new Vector3(0f, 4.2f, c.z) - radial * 0.15f;
-            cam.transform.rotation = Quaternion.LookRotation(radial, tangent);
-        }
-        catch (Exception ex) { status = "定位失败: " + ex.Message; }
     }
 
     private string CameraJson()
@@ -268,7 +246,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                     " (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")", GUILayout.Width(250));
             GUILayout.Label(visibleStatus, GUILayout.Width(250));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("下一个位置")) { chosen++; MoveToChosen(); SendTick(0f); }
+            if (GUILayout.Button("下一个位置")) { chosen++; SendTick(0f); }
             if (GUILayout.Button(paused ? "继续演化" : "暂停")) { paused = !paused; tickAccumulator = 0f; if (!paused) SendTick(0f); }
             if (GUILayout.Button("释放")) ReleaseFine();
             GUILayout.EndHorizontal();
