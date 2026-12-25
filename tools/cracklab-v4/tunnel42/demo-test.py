@@ -50,6 +50,13 @@ def main():
         page.locator('#global-time').fill('0')
         assert '0 条裂缝 · 0 条裂段' in page.locator('#global-state').inner_text()
         page.locator('#global-time').fill('20')
+        assert '平均损伤 0.6238' in page.locator('#long-state').inner_text()
+        assert '0.4454' in page.locator('#long-cycle').inner_text()
+        page.locator('#long-time').fill('0')
+        page.locator('#long-time').dispatch_event('input')
+        assert page.locator('#long-t').inner_text() == '0 小时'
+        page.locator('#long-time').fill('24')
+        page.locator('#long-time').dispatch_event('input')
         page.screenshot(path=str(OUT / 'demo.png'), full_page=True)
         assert not errors, errors
         browser.close()
