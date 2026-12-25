@@ -29,7 +29,7 @@ function payloadFor(snap){
 }
 function makeSeed(id){const code=(String(id).match(/\d+/)||['0'])[0];const raw=(42^Math.imul(Number(code)+1,2654435761))>>>0;return raw>2147483647?raw-4294967296:raw;}
 function makeSolver(crack,stress,seed){
- return new CrackLabV4({seed,frac:34,pressure:0,farField:stress,pathPolicy:'energy',maxSeeds:1,branch:true,nonlocal:true,maxSubstep:450});
+ return new CrackLabV4({seed,frac:34,pressure:0,farField:stress,pathPolicy:'energy',maxSeeds:3,branch:true,nonlocal:true,maxSubstep:450,longTerm:{creep:true,degradation:true,creepRate:2e-8,degradationRate:2e-6}});
 }
 function edgeList(solver){
  let len=0;const edges=solver.edges.map(e=>{const l=e.length||Math.hypot(e.to[0]-e.from[0],e.to[1]-e.from[1]);len+=l;return {from:e.from.slice(),to:e.to.slice(),lengthMm:l};});

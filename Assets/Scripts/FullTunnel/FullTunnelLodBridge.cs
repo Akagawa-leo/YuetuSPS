@@ -29,7 +29,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private readonly List<Candidate> usable = new List<Candidate>();
     private int chosen;
     private float tickAccumulator;
-    private float simulationRate = 1200f; // accelerated demo clock; coarse and fine share this dt
+    private float simulationRate = 1800f; // accelerated demo clock; coarse and fine share this dt
     private float tickInterval = 0.35f;
     private bool paused, playing, lastHadEdges;
     private string status = "正在启动原版裂缝核心...";
@@ -133,7 +133,12 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             cameras.SelectCamera(3);
             Camera cam = cameras.ActiveCamera;
             if (cam == null) return;
-            cameras.transform.position += Vector3.forward * (c.z - cam.transform.position.z);
+            Vector3 radial = new Vector3(Mathf.Sin(c.theta), Mathf.Cos(c.theta), 0f).normalized;
+            Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
+            if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
+            tangent.Normalize();
+            cam.transform.position = new Vector3(0f, 4.2f, c.z) - radial * 0.15f;
+            cam.transform.rotation = Quaternion.LookRotation(radial, tangent);
         }
         catch (Exception ex) { status = "定位失败: " + ex.Message; }
     }
@@ -179,9 +184,15 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         }
         if (lastHadEdges && lastEdgeCount == fine.edgeCount && detailObject != null) return;
         if (detailObject != null) Destroy(detailObject);
+        float theta = selected != null ? selected.theta : Mathf.PI / 2f;
+        float zPos = selected != null ? selected.z : 3f;
+        Vector3 radial = new Vector3(Mathf.Sin(theta), Mathf.Cos(theta), 0f).normalized;
+        Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
+        if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
+        tangent.Normalize();
         detailObject = new GameObject("Fine crack " + fine.id);
-        detailObject.transform.position = new Vector3(6.68f, 4.0f, selected != null ? selected.z : 3f);
-        Mesh mesh = BuildCrackMesh(fine.edges, 2.0f);
+        detailObject.transform.position = new Vector3(0f, 4.0f, zPos) + radial * 6.68f;
+        Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, tangent);
         detailObject.AddComponent<MeshFilter>().sharedMesh = mesh;
         MeshRenderer mr = detailObject.AddComponent<MeshRenderer>();
         Shader shader = Shader.Find("Sprites/Default");
@@ -192,7 +203,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         lastHadEdges = true; lastEdgeCount = fine.edgeCount;
     }
 
-    private static Mesh BuildCrackMesh(Endpoint[] edges, float patchSizeMeters)
+    private static Mesh BuildCrackMesh(Endpoint[] edges, float patchSizeMeters, Vector3 tangent)
     {
         float s = patchSizeMeters / 250f, half = 0.008f;
         var vertices = new List<Vector3>();
@@ -203,10 +214,11 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             Vector2 b = new Vector2((e.to[0] - 125f) * s, (125f - e.to[1]) * s);
             Vector2 d = (b - a).normalized, n = new Vector2(-d.y, d.x) * half;
             int k = vertices.Count;
-            vertices.Add(new Vector3(0, a.y - n.y, a.x - n.x));
-            vertices.Add(new Vector3(0, a.y + n.y, a.x + n.x));
-            vertices.Add(new Vector3(0, b.y + n.y, b.x + n.x));
-            vertices.Add(new Vector3(0, b.y - n.y, b.x - n.x));
+            float ay0 = a.y - n.y, ay1 = a.y + n.y, by0 = b.y - n.y, by1 = b.y + n.y;
+            vertices.Add(new Vector3(tangent.x * ay0, tangent.y * ay0, a.x - n.x));
+            vertices.Add(new Vector3(tangent.x * ay1, tangent.y * ay1, a.x + n.x));
+            vertices.Add(new Vector3(tangent.x * by1, tangent.y * by1, b.x + n.x));
+            vertices.Add(new Vector3(tangent.x * by0, tangent.y * by0, b.x - n.x));
             triangles.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
         }
         Mesh mesh = new Mesh { name = "Preferred-core evolving crack geometry" };
