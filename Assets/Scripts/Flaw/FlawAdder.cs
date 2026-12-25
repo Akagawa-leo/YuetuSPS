@@ -68,6 +68,7 @@ public class FlawAdder : MonoBehaviour
             if (f.name == flawName)
             {
                 previewImage.sprite = f.sprite;
+                previewImage.color = map[itemName] == "Water" ? new Color(0.10f, 0.24f, 0.30f, 1f) : Color.white;
             }
         });
     }
@@ -123,6 +124,7 @@ public class FlawAdder : MonoBehaviour
         secondDropdown.value = 0;
 
         previewImage.sprite = null;
+        previewImage.color = Color.white;
         nameInput.text = "";
         xInput.text = "";
         yInput.text = "";

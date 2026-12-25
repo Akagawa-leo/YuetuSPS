@@ -453,6 +453,14 @@ public static class SimulationRuntime
         if (pending.replaceDecals)
         {
             ReplaceTracked(spawnedDecals, pending.decals);
+            // Register only committed, textured instances. UI adds, API updates and JSON imports all reach here.
+            for (int i = 0; i < spawnedDecals.Count; i++)
+            {
+                var decal = spawnedDecals[i].GetComponent<DecalObject>();
+                var flaw = candidate.flawList.flaws[i];
+                if (decal != null && decal.decalTexture != null)
+                    OperatorAnnotations.Track(decal, flaw.name, flaw.type == "渗水", flaw.xpos);
+            }
         }
         if (pending.replaceSoundZones)
         {
@@ -704,6 +712,8 @@ public static class SimulationRuntime
             {
                 continue;
             }
+            // Retirement must clear markers immediately, even for inactive decals that never receive OnDestroy.
+            if (obj.TryGetComponent<DecalObject>(out var decal)) OperatorAnnotations.Untrack(decal);
             obj.SetActive(false);
             if (Application.isPlaying)
             {

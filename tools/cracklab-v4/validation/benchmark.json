@@ -1,0 +1,25 @@
+{
+  "scenario": "seed 42, 0.1 MPa held 60 s, nonlocal, maxSeeds 3",
+  "hardware": {
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "logicalCpus": 22,
+    "platform": "linux",
+    "node": "v26.13.0"
+  },
+  "measuredIntegrationMs": 3153.655165,
+  "framesGenerated": 10,
+  "final": {
+    "time": 60,
+    "edges": 50,
+    "lengthMm": 53.727922061357845,
+    "meanDamage": 0.44726309675206927,
+    "peakOpeningMm": 0.0038491492878125998,
+    "bulkDissipationNmm": 483.2802381019911,
+    "cohesiveDissipationNmm": 0.5300577782325121
+  },
+  "memory": {
+    "rssBytes": 215994368,
+    "heapUsedBytes": 61680424
+  },
+  "scope": "Solver only; excludes browser rendering and plotting. Peak RSS measured by /usr/bin/time in validation/benchmark.txt. No reference performance target or comparison to other hardware."
+}

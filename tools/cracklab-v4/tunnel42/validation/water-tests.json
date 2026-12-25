@@ -1,0 +1,97 @@
+{
+  "dry": {
+    "source": 0,
+    "drain": 0,
+    "boundaryIn": 0,
+    "boundaryOut": 0,
+    "initial": 0,
+    "substeps": 13,
+    "storage": 0,
+    "error": 0,
+    "relativeError": 0
+  },
+  "closed": {
+    "source": 0,
+    "drain": 0,
+    "boundaryIn": 0,
+    "boundaryOut": 0,
+    "initial": 0.02,
+    "substeps": 1,
+    "storage": 0.019999999999999997,
+    "error": 3.469446951953614e-18,
+    "relativeError": 1.734723475976807e-16,
+    "seamVolume": 0.00008638227201690257
+  },
+  "hydrostatic": {
+    "crownPa": 19141.24789401212,
+    "invertPa": 78958.75210598789,
+    "source": 0,
+    "drain": 0,
+    "boundaryIn": 0,
+    "boundaryOut": 0,
+    "initial": 0.6635043684381645,
+    "substeps": 100,
+    "storage": 0.6635043684381645,
+    "error": 0,
+    "relativeError": 0
+  },
+  "blockage": {
+    "normalAt1200": {
+      "source": 3.686276714561616,
+      "drain": 0.18097373348410803,
+      "boundaryIn": 0,
+      "boundaryOut": 0,
+      "initial": 0,
+      "substeps": 3120,
+      "storage": 3.5053029810775036,
+      "error": 4.440892098500626e-15,
+      "relativeError": 1.2047093700150374e-15
+    },
+    "blockedAt1200": {
+      "source": 3.674021059273164,
+      "drain": 0.13358390254142194,
+      "boundaryIn": 0,
+      "boundaryOut": 0,
+      "initial": 0,
+      "substeps": 1140,
+      "storage": 3.5404371567317376,
+      "error": 4.440892098500626e-15,
+      "relativeError": 1.2087279922612021e-15
+    },
+    "unblockedAt1800": {
+      "source": 4.485775904952412,
+      "drain": 0.2876528306985696,
+      "boundaryIn": 0,
+      "boundaryOut": 0,
+      "initial": 0,
+      "substeps": 2700,
+      "storage": 4.198123074253839,
+      "error": 2.6645352591003757e-15,
+      "relativeError": 5.939965160004227e-16
+    },
+    "restoredExact": true,
+    "halvedStepRelativeStorage": 0.000005316017883725137,
+    "halvedStepRelativePeakPressure": 0.0000016053890993884036
+  },
+  "endBoundary": {
+    "source": 0,
+    "drain": 0,
+    "boundaryIn": 0.03414340898499839,
+    "boundaryOut": 0,
+    "initial": 0,
+    "substeps": 5,
+    "storage": 0.034143408984998395,
+    "error": -6.938893903907228e-18,
+    "relativeError": 2.0322791748638732e-16,
+    "lumpedNormalForceN": 45457.02252229874,
+    "integratedNormalForceN": 45457.02252229874
+  },
+  "wallBlockShearMPa": {
+    "positive": 0.9999999999999999,
+    "negative": -0.9999999999999999
+  },
+  "rollback": {
+    "exactWaterState": true,
+    "attempts": 4
+  }
+}

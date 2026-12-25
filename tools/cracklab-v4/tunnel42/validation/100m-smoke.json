@@ -1,0 +1,19 @@
+{
+  "seconds": 60,
+  "mode": "water only",
+  "nodes": 12864,
+  "cells": 12800,
+  "elapsedMs": 1994.412859,
+  "rssBytes": 123363328,
+  "balance": {
+    "source": 1.339394720390396,
+    "drain": 0.00038067927709167836,
+    "boundaryIn": 0,
+    "boundaryOut": 0,
+    "initial": 0,
+    "substeps": 300,
+    "storage": 1.3390140411133016,
+    "error": 2.6645352591003757e-15,
+    "relativeError": 1.9893577438648844e-15
+  }
+}

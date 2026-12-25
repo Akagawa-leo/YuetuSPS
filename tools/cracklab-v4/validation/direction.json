@@ -1,0 +1,77 @@
+[
+  {
+    "degrees": 0,
+    "legacy": {
+      "edges": 106,
+      "lengthMm": 107.65685424949238,
+      "meanAngleErrorDeg": 2.3645353842238745,
+      "non45Edges": 0
+    },
+    "wide": {
+      "edges": 165,
+      "lengthMm": 216.13280806713325,
+      "meanAngleErrorDeg": 12.59836894160805,
+      "non45Edges": 23
+    }
+  },
+  {
+    "degrees": 22.5,
+    "legacy": {
+      "edges": 114,
+      "lengthMm": 136.36753236814707,
+      "meanAngleErrorDeg": 22.499999999999986,
+      "non45Edges": 0
+    },
+    "wide": {
+      "edges": 93,
+      "lengthMm": 215.58473982325265,
+      "meanAngleErrorDeg": 10.802949326791065,
+      "non45Edges": 74
+    }
+  },
+  {
+    "degrees": 45,
+    "legacy": {
+      "edges": 125,
+      "lengthMm": 166.83556979968273,
+      "meanAngleErrorDeg": 6.473439694525225,
+      "non45Edges": 0
+    },
+    "wide": {
+      "edges": 137,
+      "lengthMm": 275.9099141520148,
+      "meanAngleErrorDeg": 10.191472850286166,
+      "non45Edges": 48
+    }
+  },
+  {
+    "degrees": 67.5,
+    "legacy": {
+      "edges": 123,
+      "lengthMm": 131.28427124746187,
+      "meanAngleErrorDeg": 22.5,
+      "non45Edges": 0
+    },
+    "wide": {
+      "edges": 123,
+      "lengthMm": 329.61685569422735,
+      "meanAngleErrorDeg": 9.627044562325091,
+      "non45Edges": 110
+    }
+  },
+  {
+    "degrees": 90,
+    "legacy": {
+      "edges": 120,
+      "lengthMm": 123.31370849898475,
+      "meanAngleErrorDeg": 4.128631671623969,
+      "non45Edges": 0
+    },
+    "wide": {
+      "edges": 116,
+      "lengthMm": 157.15790627010824,
+      "meanAngleErrorDeg": 9.877713823083944,
+      "non45Edges": 20
+    }
+  }
+]

@@ -1,0 +1,72 @@
+{
+  "split": "test",
+  "paths": 774,
+  "units": "px",
+  "production_approved": false,
+  "mean_abs_offset_error_px": {
+    "model": 0.47026584653021475,
+    "coarse": 0.500745347825481
+  },
+  "per_tunnel": {
+    "TA": {
+      "paths": 434,
+      "model_mae_px": 0.47080858175020873,
+      "coarse_mae_px": 0.49697254322805867
+    },
+    "TB": {
+      "paths": 232,
+      "model_mae_px": 0.4638435378857871,
+      "coarse_mae_px": 0.48866135073922834
+    },
+    "TC": {
+      "paths": 108,
+      "model_mae_px": 0.48188092541938027,
+      "coarse_mae_px": 0.5418646489300353
+    }
+  },
+  "turn_magnitude_deg": {
+    "coarse": {
+      "n": 20514,
+      "mean": 2.584067661966913,
+      "median": 1.5743745673244407e-12,
+      "p95": 14.847554442509383
+    },
+    "predicted": {
+      "n": 20514,
+      "mean": 3.7924587963426806,
+      "median": 2.294373069095773,
+      "p95": 12.722761394414285
+    },
+    "true_fine": {
+      "n": 20514,
+      "mean": 11.696636112667216,
+      "median": 9.634715367525764,
+      "p95": 31.361766736788727
+    }
+  },
+  "tortuosity": {
+    "coarse": {
+      "n": 774,
+      "mean": 1.0277464381219255,
+      "median": 1.0120152447040573,
+      "p95": 1.0950205102511907
+    },
+    "predicted": {
+      "n": 774,
+      "mean": 1.0331158513140997,
+      "median": 1.0143896329410542,
+      "p95": 1.1132245630874422
+    },
+    "true_fine": {
+      "n": 774,
+      "mean": 1.063164700156379,
+      "median": 1.0421848780657172,
+      "p95": 1.169884289844484
+    }
+  },
+  "caveats": [
+    "Predicted points are a diagnostic reconstruction, not written to physics or display cache.",
+    "Official TTD splits contain camera-tile groups across splits; per-tunnel test is not leave-one-tunnel-out.",
+    "Only pixel geometry measured. No physical-scale, realism, four-group A-D or detector mAP claim."
+  ]
+}

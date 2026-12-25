@@ -1,0 +1,9 @@
+{
+  "kind": "a1",
+  "method": "conditional empirical skeleton template sampling",
+  "neighbors": 24,
+  "temperature": 0.12,
+  "training_paths": 4865,
+  "selection": "non-neural baseline; no validation fit",
+  "feature_version": "canonical-normal-offset-v2"
+}

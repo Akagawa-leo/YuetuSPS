@@ -1,0 +1,33 @@
+{
+  "prefix": "/mnt/d/UnityProjects/YuetuSPS-CrackLab/tools/cracklab-v4/tunnel42/output/20m-coupled",
+  "length": 20,
+  "mode": "coupled approximation",
+  "elapsedMs": 8540.786302,
+  "rssBytes": 159080448,
+  "nodes": 1312,
+  "cells": 1280,
+  "normalAt1200": {
+    "source": 3.686276714561616,
+    "drain": 0.18097373348410803,
+    "boundaryIn": 0,
+    "boundaryOut": 0,
+    "initial": 0,
+    "substeps": 3120,
+    "storage": 3.5053029810775036,
+    "error": 4.440892098500626e-15,
+    "relativeError": 1.2047093700150374e-15
+  },
+  "blockedAt1200": {
+    "source": 3.674021059273164,
+    "drain": 0.13358390254142194,
+    "boundaryIn": 0,
+    "boundaryOut": 0,
+    "initial": 0,
+    "substeps": 1140,
+    "storage": 3.5404371567317376,
+    "error": 4.440892098500626e-15,
+    "relativeError": 1.2087279922612021e-15
+  },
+  "blockedPeakKPaAt1200": 53.991688858158376,
+  "normalPeakKPaAt1200": 53.96641378136177
+}

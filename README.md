@@ -1,0 +1,41 @@
+# YuetuSPS · 从唯一入口开始
+
+> 本分支 `feature/full-tunnel-preferred-core`：全隧道粗概率联动，局部裂缝核心严格保持喜欢版 `1ea8f3e`；见 `tools/cracklab-v4/multiscale/FULL_TUNNEL_PREFERRED.md`。
+
+**成果演示：双击本目录的 [`index.html`](index.html)。** 页面离线可用，无需安装软件或登录；它回放真实求解器生成的背后水压、结构位移/内应力及局部墙块损伤数据。
+
+本目录整合了已完成的阶段，不再需要分别进入旧分支：
+
+| 阶段 | 位置 | 能看什么 |
+|---|---|---|
+| 多圆环结构、衬砌背后地下水与联合示例 | `tools/cracklab-v4/tunnel42/` | 正常/堵塞/疏通水压对照、差异沉降、水→结构→墙块单向联合算例。看 [说明](tools/cracklab-v4/tunnel42/README.md) 和 [验收](tools/cracklab-v4/tunnel42/VALIDATION.md)。 |
+| 全域损伤与自主起裂 | `tools/cracklab-v4/multiscale/` | 各单元独立损伤、裂缝身份跨时刻保留、观测与物理解耦。看 [算法与验收](tools/cracklab-v4/multiscale/README.md)。 |
+| 小时至天级长时间演化 | `tools/cracklab-v4/longterm/` | 0–24 小时徐变/退化对照、7 天载荷循环疲劳与宏步收敛实验；看 [说明与限制](tools/cracklab-v4/longterm/README.md)。 |
+| V4.0 局部裂缝物理原型 | `tools/cracklab-v4/CrackLab.html` | 浏览器里改压力、推进模拟、切换损伤/应力/开口图层。说明见 `tools/cracklab-v4/README.md`。 |
+| V4.3 离线显示与数据制备 | `tools/cracklab-v4/v43/` | 物理快照到墙面显示预览、数据管线与模型实验；未训练，见其 README。 |
+| 讲解稿 | `docs/演示讲解.md` | 3 分钟讲解顺序、可以如实说的话和不能夸大的限制。 |
+
+## 复跑
+
+从本目录执行（Node.js 18+；浏览器自动验收入口需要 Python Playwright）：
+
+```sh
+node tools/cracklab-v4/tunnel42/test.cjs
+node tools/cracklab-v4/tunnel42/structure-test.cjs
+node tools/cracklab-v4/tunnel42/refinement.cjs
+node tools/cracklab-v4/tunnel42/make-demo.cjs
+node tools/cracklab-v4/multiscale/check.cjs --demo
+python tools/cracklab-v4/tunnel42/demo-test.py
+node tools/cracklab-v4/test.cjs --no-browser
+node tools/cracklab-v4/serve.cjs 8080   # 若要交互使用 V4.0 页面，开 http://127.0.0.1:8080/CrackLab.html
+```
+
+`index.html` 的预计算数据已随仓库保留，通常不用重跑；`make-demo.cjs` 只在改模型后重新生成。要求更细的 V4.3 Python 测试、依赖及限制见 V4.3 目录内文档。
+
+## Unity
+
+Unity Hub 开本目录（Unity `2021.3.21f1c1`）与 `Assets/Scenes/SampleScene.unity`。其中保留原有隧道、三视角、参数控制、人工标注、统一时间轴和 C# 局部裂缝演化。Unity 目前不自动运行 V4.2 全隧道水-结构联合算法，也不把模拟水位当洞内水渍或 AI 识别真值。
+
+## 边界
+
+所有物理模型都是未标定的研究原型。当前结构为径向自由度简化环网，不是完整四节点壳；联合为水→结构→局部裂缝单向传递，局部裂缝不回写全隧道；不能用于真实隧道寿命、承载或安全判定。具体已做测试和未满足项在各目录 `VALIDATION.md` 中逐条列出，不把预计算演示当成实时重算。
