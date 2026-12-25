@@ -1806,19 +1806,19 @@
         3.0907274202392063,
         -1.0493231246736419
       ],
-      "edges": 63,
+      "edges": 57,
       "roots": 3,
-      "branches": 2,
-      "lengthMm": 184.29174945383312,
-      "meanDamage": 0.5538839314150845,
+      "branches": 1,
+      "lengthMm": 168.28229431084276,
+      "meanDamage": 0.5538984333478664,
       "degradation": 0.17280000000000006,
-      "creepMaxStrain": 0.002052601194009185,
-      "meanTangentDeg": 68.05130091647302,
+      "creepMaxStrain": 0.002051351126283407,
+      "meanTangentDeg": 67.7881693135538,
       "expectedTangentDeg": 49.01308220581723,
-      "lengthWeightedErrorDeg": 28.74531422277886,
-      "uniqueDirections5Deg": 22,
+      "lengthWeightedErrorDeg": 29.3308178821224,
+      "uniqueDirections5Deg": 21,
       "converged": true,
-      "relativeResidual": 9.900759800086922e-8
+      "relativeResidual": 9.206417864095174e-8
     },
     {
       "id": "W4",
@@ -55277,7 +55277,7 @@
     }
   },
   "performance": {
-    "elapsedMs": 14285.794892999998,
-    "rssBytes": 206327808
+    "elapsedMs": 13146.034115999999,
+    "rssBytes": 221753344
   }
 }

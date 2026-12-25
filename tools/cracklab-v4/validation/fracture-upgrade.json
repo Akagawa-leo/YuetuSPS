@@ -78,7 +78,7 @@
   },
   "morphology": {
     "legacy": {
-      "ms": 500.04839999999876,
+      "ms": 498.5210610000004,
       "edges": 45,
       "lengthMm": 46.65685424949238,
       "uniqueDirections": 3,
@@ -86,7 +86,7 @@
       "damageMean": 0.4676012465725668
     },
     "energy": {
-      "ms": 605.9890960000012,
+      "ms": 559.7349279999999,
       "edges": 18,
       "lengthMm": 68.22751645233294,
       "uniqueDirections": 10,
@@ -97,9 +97,9 @@
   },
   "reproducibleAndRestored": true,
   "performance": {
-    "legacyMs": 500.04839999999876,
-    "energyMs": 605.9890960000012,
-    "relativeTime": 1.211860883866447,
+    "legacyMs": 498.5210610000004,
+    "energyMs": 559.7349279999999,
+    "relativeTime": 1.1227909346040637,
     "config": {
       "beamDepth": 3,
       "beamWidth": 6,

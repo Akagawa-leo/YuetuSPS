@@ -1271,7 +1271,9 @@
             if (this.options.pathPolicy !== 'energy') return true;
             const cdx = c.v % N - c.u % N, cdy = Math.floor(c.v / N) - Math.floor(c.u / N);
             const cos = (dx * cdx + dy * cdy) / (best.l * c.l);
-            return cos <= cosMin && cos >= 0.12 && c.rate >= best.rate * (this.options.branchMinDriveRatio ?? 0.8);
+            return cos <= cosMin && cos >= 0.12 &&
+              c.rate >= best.rate * (this.options.branchMinRateRatio ?? 0.8) &&
+              (c.drive ?? c.snn) >= (best.drive ?? best.snn) * (this.options.branchMinDriveRatio ?? 0.8);
           });
           const q = eligible[0];
           if (q && ((this.options.pathStencil !== 'wide' && this.options.pathPolicy !== 'energy') || this._candidateReady(q.u,q.v))) {
