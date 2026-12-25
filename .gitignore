@@ -7,8 +7,14 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /Recordings/
+/LocalData/
+/.venv/
 .vs/
+.vsconfig
 .idea/
+__pycache__/
+*.pyc
+*.pyo
 *.csproj
 *.sln
 *.slnx

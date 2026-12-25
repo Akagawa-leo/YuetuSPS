@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Yuetu.SimulationTime;
+using SimulationMode = Yuetu.SimulationTime.SimulationMode;
 
 public sealed class SimulationTimelineTests
 {

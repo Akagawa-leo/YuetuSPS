@@ -1,0 +1,240 @@
+using System;
+using System.IO;
+using UnityEngine;
+using Yuetu.SimulationTime;
+
+public class ThreeDayReplay : MonoBehaviour
+{
+    [Serializable] public class Site { public string id; public float metres, height; }
+    [Serializable] public class Snapshot { public int day; public bool scheduled, seepage; public float visibleFraction; }
+    [Serializable] public class Scenario { public Site crack, water; public Snapshot[] days; }
+    [Serializable] class Frame
+    {
+        public int frame, day, width, height, simulationSeconds;
+        public string experimentId = "REPLAY-03D-01";
+        public string file, camera, purpose = "scene_sample";
+        public float verticalFovDeg, near, far;
+        public Vector3 positionMetres;
+        public Quaternion rotation;
+        public Matrix4x4 projection;
+    }
+
+    public TextAsset fixture;
+    public Camera lens;
+    public Renderer crack, water;
+    public Font labelFont;
+    Scenario data;
+    int day = 1, view;
+    readonly SimulationScheduler timeline = new SimulationScheduler(shortStep:3600, longStep:3600);
+    public double Seconds => timeline.Clock.ElapsedSeconds;
+    public bool Playing => !timeline.Clock.Paused;
+    int speed = 1;
+    static readonly int[] rates = {1,3600,21600,43200};
+    static readonly string[] captions = {"1×","1小时/秒","6小时/秒","12小时/秒"};
+    bool adaptive;
+    Vector2 scroll;
+    MaterialPropertyBlock mask;
+    float fraction;
+    string status = "";
+    public string Output => Path.GetFullPath(Path.Combine(Application.dataPath, "../LocalData/采图结果"));
+
+    WallPlacement placement;
+    public InspectionRig Rig { get; private set; }
+    public int Departure => Array.FindIndex(data.days,s=>s.scheduled)*ReplayGrowth.Day;
+    public void Pause() => timeline.Clock.Pause();
+    public void ResumePatrol()
+    {
+        if(Rig && Rig.Detector.Saving) return;
+        if(Rig && Rig.Active) Rig.Detector.StartPatrolTask();
+        timeline.Clock.Resume();
+    }
+    public int Day => day;
+    void Start()
+    {
+        placement = gameObject.AddComponent<WallPlacement>();
+        Rig = gameObject.AddComponent<InspectionRig>();
+        Show(1, 0);
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cartPreview")>=0) Rig.Enter();
+    }
+
+    public void Show(int number, int station)
+    {
+        data ??= JsonUtility.FromJson<Scenario>(fixture.text);
+        if (number<1 || number>3 || station < 0 || station > 2)
+            throw new InvalidDataException("Invalid replay state");
+        Seek((number-1)*ReplayGrowth.Day);
+        Look(station);
+    }
+    void Look(int station)
+    {
+        view = station;
+        var site = station == 1 ? data.water : data.crack;
+        lens.transform.SetPositionAndRotation(
+            station == 2 ? new Vector3(0, 3.2f, 10) : new Vector3(3, site.height, site.metres),
+            Quaternion.Euler(0, station == 2 ? 25 : 90, 0));
+    }
+
+    static Vector3 Position(Site site) =>
+        SimulationParameterRules.ComputeDecalWorldPosition(site.metres, site.height) - Vector3.right * .26f;
+
+    public void Seek(double second)
+    {
+        if(Rig && Rig.Detector.Saving) return;
+        if(Rig) Rig.InvalidateDetection();
+        timeline.Clock.Pause();
+        second = Math.Clamp(second,0,ReplayGrowth.End);
+        if (second < Seconds) timeline.Reset();
+        timeline.AdvanceTo(second);
+        RenderTime();
+    }
+    void RenderTime()
+    {
+        double t = Seconds;
+        day = 1 + (int)(t / ReplayGrowth.Day);
+        var state = data.days[day-1];
+        fraction = Mathf.Lerp(state.visibleFraction,data.days[Math.Min(day,2)].visibleFraction,
+            (float)((t % ReplayGrowth.Day)/ReplayGrowth.Day));
+        mask ??= new MaterialPropertyBlock();
+        ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
+        water.transform.position = Position(data.water);
+        water.enabled = state.seepage;
+        if (placement) placement.DisplayTime(t);
+        if (Rig) Rig.SetTime(t,state.scheduled);
+    }
+    public void PlayAt(int index, bool slowAtEvents)
+    {
+        speed=index; adaptive=slowAtEvents;
+        if(Seconds>=ReplayGrowth.End) Seek(0);
+        timeline.Clock.Resume();
+    }
+    public void Advance(double delta)
+    {
+        if (!Playing) return;
+        if (Rig && Rig.Active)
+        {
+            timeline.Clock.SetRate(Rig.Rate);
+            double arrival=(day-1)*ReplayGrowth.Day+InspectionRig.Duration;
+            timeline.AdvanceTo(Rig.Detector.Limit(Seconds,Math.Min(arrival,Seconds+delta*Rig.Rate)));
+            RenderTime();
+            if (Seconds>=arrival) { Pause(); Rig.Detector.Arrived(); }
+            return;
+        }
+        int rate = rates[speed];
+        if (adaptive && (placement.NearOnset(Seconds) || Math.Abs(Seconds-172800)<1800))
+            rate = Math.Min(rate,900);
+        timeline.Clock.SetRate(rate);
+        timeline.AdvanceTo(Math.Min(ReplayGrowth.End,Seconds+delta*timeline.Clock.Rate));
+        RenderTime();
+        if (Seconds>=ReplayGrowth.End) timeline.Clock.Pause();
+    }
+    void Update() => Advance(Time.unscaledDeltaTime);
+
+    void OnGUI()
+    {
+        if (!placement || placement.Open) return;
+        var previous = GUI.skin.font;
+        GUI.skin.font = labelFont;
+        if (Rig && Rig.Active)
+        {
+            Rig.Panel();
+            GUI.skin.font=previous;
+            return;
+        }
+        placement.Markers();
+        GUILayout.BeginArea(new Rect(12,12,310,Mathf.Min(Screen.height-24,390+placement.Count*26)), GUI.skin.box);
+        scroll=GUILayout.BeginScrollView(scroll);
+        if (GUILayout.Button("虚拟小车巡检 · 三路镜头 / 跟随 / 俯视")) Rig.Enter();
+        if (GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
+        {
+            timeline.Clock.Pause();
+            placement.Open = true;
+        }
+        var time = TimeSpan.FromSeconds(Seconds);
+        GUILayout.Label($"第 {day} 天   {time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}     ·    环境演化示意");
+        float slider = GUILayout.HorizontalSlider((float)Seconds,0,ReplayGrowth.End);
+        if (slider != (float)Seconds) Seek(Math.Round(slider));
+        GUILayout.BeginHorizontal();
+        for (int i = 1; i <= 3; i++)
+            if (GUILayout.Button("第 " + i + " 天")) Seek((i-1)*ReplayGrowth.Day);
+        if (GUILayout.Button(Playing ? "暂停" : "播放"))
+        {
+            if (Playing) timeline.Clock.Pause(); else PlayAt(speed,adaptive);
+        }
+        GUILayout.EndHorizontal();
+        speed = GUILayout.Toolbar(speed,captions);
+        adaptive = GUILayout.Toggle(adaptive,"病害出现前后自动减速");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button(data.crack.id + " 裂缝")) Look(0);
+        if (GUILayout.Button(data.water.id + " 渗水点")) Look(1);
+        if (GUILayout.Button("隧道概览")) Look(2);
+        GUILayout.EndHorizontal();
+        var s = data.days[day-1];
+        GUILayout.Label("C001 显示 " + Mathf.RoundToInt(fraction * 100) + "%    W001 " + (s.seepage ? "已出现" : "未出现"));
+        placement.ListAt(Seconds);
+        if (placement.Count>0 && GUILayout.Button("离线导出手动病害演化 · 每小时"))
+        {
+            try { placement.Offline(Path.Combine(Output,"../演化记录")); status="已保存至 LocalData / 演化记录"; }
+            catch(Exception e) { Debug.LogException(e); status="导出失败"; }
+        }
+        if (GUILayout.Button("导出原始三天样图（不含手动病害）"))
+        {
+            try { Export(); status = "已导出至 LocalData / 采图结果"; }
+            catch (Exception e) { Debug.LogException(e); status = "导出失败，请查看控制台"; }
+        }
+        GUILayout.Label(status);
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
+        GUI.skin.font = previous;
+    }
+
+    public void Export()
+    {
+        if (Rig && Rig.Active) throw new InvalidOperationException("请先返回病害回放");
+        Directory.CreateDirectory(Output);
+        int savedDay = day, savedView = view;
+        double savedSeconds=Seconds;
+        bool resume=Playing;
+        var savedPosition = lens.transform.position;
+        var savedRotation = lens.transform.rotation;
+        var oldTarget = lens.targetTexture;
+        var oldActive = RenderTexture.active;
+        var rt = RenderTexture.GetTemporary(1280, 720, 24);
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        try
+        {
+            if (Rig) Rig.Cart.gameObject.SetActive(false);
+            lens.targetTexture = rt;
+            for (int d = 1; d <= 3; d++)
+            for (int v = 0; v < 3; v++)
+            {
+                Show(d, v);
+                if (placement) placement.DisplayTime(-1);
+                lens.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                int id = (d - 1) * 3 + v + 1;
+                string name = $"frame_{id:000}";
+                var info = new Frame {frame=id, day=d, file=name+".png", camera=lens.name,
+                    simulationSeconds=(d-1)*86400,
+                    width=rt.width, height=rt.height, verticalFovDeg=lens.fieldOfView,
+                    near=lens.nearClipPlane, far=lens.farClipPlane, positionMetres=lens.transform.position,
+                    rotation=lens.transform.rotation, projection=lens.projectionMatrix};
+                File.WriteAllBytes(Path.Combine(Output, info.file), tex.EncodeToPNG());
+                File.WriteAllText(Path.Combine(Output, name+".json"), JsonUtility.ToJson(info, true));
+            }
+        }
+        finally
+        {
+            if (Rig) Rig.Cart.gameObject.SetActive(true);
+            lens.targetTexture = oldTarget;
+            RenderTexture.active = oldActive;
+            RenderTexture.ReleaseTemporary(rt);
+            if (Application.isPlaying) Destroy(tex); else DestroyImmediate(tex);
+            Show(savedDay, savedView);
+            Seek(savedSeconds);
+            if(resume) timeline.Clock.Resume();
+            lens.transform.SetPositionAndRotation(savedPosition, savedRotation);
+        }
+    }
+}

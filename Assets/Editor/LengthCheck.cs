@@ -1,0 +1,86 @@
+using System;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using static PatrolDetection;
+
+public static class LengthCheck
+{
+    static void Check(bool ok,string name)
+    {
+        if(!ok) throw new Exception("C07 FAIL "+name);
+        Debug.Log("C07 PASS "+name);
+    }
+    public static void Run(ThreeDayReplay replay)
+    {
+        string dir=replay.Rig.Detector.Root;
+        Directory.CreateDirectory(dir);
+        var report=new StringBuilder("scene,reference_mm,estimated_mm,error_percent,status\n");
+        var sample=new Sample{width=640,height=480};
+        var p=sample.poses[0]=new PatrolDetection.Pose{position=new Vector3(200,3,0),rotation=Quaternion.identity,
+            projection=Matrix4x4.Perspective(2*Mathf.Atan(.6f)*Mathf.Rad2Deg,640f/480, .1f,30)};
+        var wall=new GameObject("suizaobi_test");
+        var col=wall.AddComponent<BoxCollider>();
+        col.size=new Vector3(12,6,.1f);
+        col.center=new Vector3(0,0,.05f);
+        wall.transform.position=p.position+Vector3.forward*4;
+        var rgb=new byte[640*480*3];
+        Box roi=null;
+        void Begin(float yaw)
+        {
+            wall.transform.rotation=Quaternion.Euler(0,yaw,0);
+            Physics.SyncTransforms();
+            for(int i=0;i<rgb.Length;i++) rgb[i]=120;
+            roi=new Box{label="crack",wall="right",x=640,y=480};
+        }
+        // Synthetic camera samples from fixed metre coordinates, independent of the raycast estimator.
+        void Line(float x0,float y0,float x1,float y1)
+        {
+            for(int j=0;j<=1000;j++)
+            {
+                float t=j/1000f;
+                var q=wall.transform.TransformPoint(Mathf.Lerp(x0,x1,t),Mathf.Lerp(y0,y1,t),0)-p.position;
+                int u=Mathf.RoundToInt(320+400*q.x/q.z),v=Mathf.RoundToInt(240-400*q.y/q.z);
+                for(int y=v-1;y<=v+1;y++) for(int x=u-1;x<=u+1;x++)
+                {
+                    if(x<0 || x>=640 || y<0 || y>=480) continue;
+                    int index=3*((479-y)*640+x);
+                    rgb[index]=rgb[index+1]=rgb[index+2]=10;
+                    roi.x=Math.Min(roi.x,x);roi.y=Math.Min(roi.y,y);
+                    roi.w=Math.Max(roi.w,x+1);roi.h=Math.Max(roi.h,y+1);
+                }
+            }
+        }
+        void Measure(string name,float known,bool partial=false)
+        {
+            roi.w-=roi.x;roi.h-=roi.y;
+            var m=CrackLength.Estimate(sample,0,roi,rgb);
+            float err=100*(m.millimetres-known)/known;
+            report.AppendLine(FormattableString.Invariant($"{name},{known:F1},{m.millimetres:F1},{err:F2},{m.status}"));
+            File.WriteAllText(Path.Combine(dir,"checks.csv"),report.ToString());
+            Check(Mathf.Abs(err)<8 && (!partial || m.status=="partial"),name+" "+m.Summary);
+        }
+        Begin(0);Line(0,-.5f,0,.5f);Measure("frontal",1000);
+        Begin(0);Line(0,-.5f,0,.5f);
+        roi.w=345;
+        for(int y=255;y<292;y++)
+        {
+            int i=3*((479-y)*640+340);
+            rgb[i]=rgb[i+1]=rgb[i+2]=63;
+        }
+        Measure("panel_joint",1000);
+        Begin(38);Line(-.6f,0,.6f,0);Measure("oblique",1200);
+        Begin(0);Line(0,-.5f,0,.5f);Line(0,0,.5f,0);Measure("branch",1500);
+        Begin(0);Line(0,-.5f,0,-.1f);Line(0,.1f,0,.5f);Measure("occlusion",800,true);
+        Begin(0);Line(-3.6f,0,-2.4f,0);Measure("clipped",800,true);
+        Begin(0);Line(-.4f,-.3f,.4f,.3f);Measure("diagonal",1000);
+        Check(CrackLength.Estimate(sample,0,new Box{label="crack",w=10,h=2},rgb).status=="unavailable","low resolution");
+        var matrix=p.projection;p.projection=default;
+        Check(CrackLength.Estimate(sample,0,roi,rgb).status=="unavailable","missing projection");
+        p.projection=matrix;
+        Begin(0);roi.x=roi.y=40;roi.w=roi.h=80;
+        Check(CrackLength.Estimate(sample,0,roi,rgb).status=="unavailable","blank region");
+        UnityEngine.Object.Destroy(wall);
+        Debug.Log("C07_OK");
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "source": "Manual visualization fixture only",
+  "crack": {"id":"C001", "metres":16, "height":3.2},
+  "water": {"id":"W001", "metres":30, "height":3.2},
+  "days": [
+    {"day":1, "scheduled":false, "visibleFraction":0.35, "seepage":false},
+    {"day":2, "scheduled":true,  "visibleFraction":0.68, "seepage":false},
+    {"day":3, "scheduled":true,  "visibleFraction":1.00, "seepage":true}
+  ]
+}
