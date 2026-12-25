@@ -23,6 +23,8 @@ node tools/cracklab-v4/longterm/report.cjs
 
 多墙块空间差异化应力的接入实验见 `COUPLED_LONGTERM.md`，运行 `node tools/cracklab-v4/longterm/coupled.cjs`。它复用 V4.2 结构/水网络并向局部裂缝传三个应力分量，结果在 `coupled-results.json`；均为未标定单向耦合原型。
 
+`rotated-demo.cjs` 生成 `rotated-regions.html/png`：四个区域用不同材料种子和稳定竖直基础形态求解，再由固定随机种子旋转整幅外观；**只作为模拟展示，不是应力验证结果**，不改物理基线、方向误差或状态。
+
 ## 限制
 
 这是 V4.0 的长期实验模式，不替代实际监测/标定。加速推演仅对保存的状态和离散公式成立；不模拟真实含水层/降雨、疲劳裂纹扩展速率、钢筋混凝土锈蚀或寿命；V4 研究原型的裂缝网络、网格与 CZM 限制仍在。当前未接入 Unity 运行时演示，没有把本页曲线作为工程预测。
