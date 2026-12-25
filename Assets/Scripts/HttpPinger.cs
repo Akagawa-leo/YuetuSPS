@@ -13,8 +13,9 @@ public class HttpPinger : MonoBehaviour
 
     private void Start()
     {
-        // ¿ªÆô¶¨Ê±ÈÎÎñ
-        pingRoutine = StartCoroutine(SendRequestLoop());
+        // Stop the default offline demo loop so it does not spam connection errors while Play Mode runs.
+        // Re-enable from the Inspector if the local data service is actually available.
+        enabled = false;
     }
 
     private void OnDisable()
@@ -41,13 +42,13 @@ public class HttpPinger : MonoBehaviour
             if (www.result == UnityWebRequest.Result.ConnectionError ||
                 www.result == UnityWebRequest.Result.ProtocolError)
             {
-                connectStatus.text = "Á¬½ÓÊ§°Ü";
+                connectStatus.text = "ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½";
                 connectStatus.color = Color.red;
                 //Debug.LogError("HTTP Error: " + www.error);
             }
             else
             {
-                connectStatus.text = "ÒÑÁ¬½Ó";
+                connectStatus.text = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
                 connectStatus.color = Color.green;
                 show.text = www.downloadHandler.text;
                 //Debug.Log("HTTP Response: " + www.downloadHandler.text);
