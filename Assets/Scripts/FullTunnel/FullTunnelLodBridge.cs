@@ -25,16 +25,16 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private Process process;
     private Reply current;
     private Texture2D probabilityTexture;
-    private GameObject detailObject;
+    private readonly Dictionary<string, GameObject> detailObjects = new Dictionary<string, GameObject>();
+    private readonly Dictionary<string, int> detailCounts = new Dictionary<string, int>();
     private readonly List<Candidate> usable = new List<Candidate>();
     private int chosen;
     private float tickAccumulator;
     private float simulationRate = 1800f; // accelerated demo clock; coarse and fine share this dt
     private float tickInterval = 0.35f;
-    private bool paused, playing, lastHadEdges;
+    private bool paused, playing;
     private string status = "正在启动原版裂缝核心...";
     private string visibleStatus = "视野内精细裂缝：0";
-    private int lastEdgeCount;
     private bool annotationsOn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -159,50 +159,56 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         if (current.time == 0 || Mathf.Abs(dtSim) < 1e-6f) BuildProbabilityTexture(current);
         else if (Time.frameCount % 20 == 0) BuildProbabilityTexture(current);
         Candidate sel = usable.Count > 0 ? usable[chosen % usable.Count] : null;
-        Refined fine = null;
-        if (sel != null && current.refined != null)
-            foreach (Refined x in current.refined)
-                if (x.id == sel.crackId && x.edges != null && x.edges.Length > 0) { fine = x; break; }
-        ShowFine(fine, sel);
-        visibleStatus = "视野内精细裂缝：" + (fine == null ? 0 : fine.edgeCount) +
-            " 段 | 视野粗裂缝 " + current.visibleCount + " | 缓存 " + current.cacheSize;
+        ShowFine(current.refined, sel);
+        int totalEdges = 0, crackCount = 0;
+        if (current.refined != null) foreach (Refined x in current.refined) if (x.edgeCount > 0) { totalEdges += x.edgeCount; crackCount++; }
+        visibleStatus = "视野内精细裂缝：" + crackCount + " 条 / " + totalEdges + " 段 | 缓存 " + current.cacheSize;
         status = "时间 " + (current.time / 3600f).ToString("0.00") + " h | 粗裂缝 " + current.coarseCracks +
             " | 潜在 " + current.potentialCells + " | " + (paused ? "已暂停" : "运行中");
     }
 
-    private void ShowFine(Refined fine, Candidate selected)
+    private void ShowFine(Refined[] refined, Candidate selected)
     {
-        if (fine == null || fine.edgeCount == 0 || fine.edges == null || fine.edges.Length == 0)
+        var live = new HashSet<string>();
+        if (refined != null)
         {
-            DestroyDetail();
-            lastHadEdges = false; lastEdgeCount = 0;
-            return;
+            foreach (Refined fine in refined)
+            {
+                if (fine == null || string.IsNullOrEmpty(fine.id) || fine.edgeCount == 0 || fine.edges == null || fine.edges.Length == 0) continue;
+                live.Add(fine.id);
+                Candidate anchor = usable.Find(c => c.crackId == fine.id);
+                if (anchor == null) anchor = selected;
+                if (anchor == null) continue;
+                if (detailObjects.TryGetValue(fine.id, out GameObject existing) && existing != null && detailCounts.TryGetValue(fine.id, out int count) && count == fine.edgeCount) continue;
+                DestroyDetail(fine.id);
+                float theta = anchor.theta, zPos = anchor.z;
+                Vector3 radial = new Vector3(Mathf.Sin(theta), Mathf.Cos(theta), 0f).normalized;
+                Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
+                if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
+                tangent.Normalize();
+                GameObject obj = new GameObject("Fine crack " + fine.id);
+                OperatorAnnotations.TrackMesh(obj, "裂缝 · " + fine.id + " · " + zPos.ToString("0.0") + " m", new Color(1f, 0.81f, 0.30f));
+                obj.transform.position = new Vector3(0f, 4.0f, zPos) + radial * 6.68f;
+                Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, tangent);
+                obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+                MeshRenderer mr = obj.AddComponent<MeshRenderer>();
+                Shader shader = Shader.Find("Unlit/Color");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+                Material mat = new Material(shader);
+                mat.color = new Color(0.24f, 0.035f, 0.015f, 1f);
+                mr.sharedMaterial = mat;
+                detailObjects[fine.id] = obj;
+                detailCounts[fine.id] = fine.edgeCount;
+            }
         }
-        if (lastHadEdges && lastEdgeCount == fine.edgeCount && detailObject != null) return;
-        DestroyDetail();
-        float theta = selected != null ? selected.theta : Mathf.PI / 2f;
-        float zPos = selected != null ? selected.z : 3f;
-        Vector3 radial = new Vector3(Mathf.Sin(theta), Mathf.Cos(theta), 0f).normalized;
-        Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
-        if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
-        tangent.Normalize();
-        detailObject = new GameObject("Fine crack " + fine.id);
-        OperatorAnnotations.TrackMesh(detailObject, "裂缝 · " + fine.id + " · " + (selected != null ? selected.z.ToString("0.0") + " m" : ""), new Color(1f, 0.81f, 0.30f));
-        detailObject.transform.position = new Vector3(0f, 4.0f, zPos) + radial * 6.68f;
-        Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, tangent);
-        detailObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-        MeshRenderer mr = detailObject.AddComponent<MeshRenderer>();
-        Shader shader = Shader.Find("Sprites/Default");
-        if (shader == null) shader = Shader.Find("Unlit/Color");
-        Material mat = new Material(shader);
-        mat.color = new Color(0.12f, 0.06f, 0.04f, 1f);
-        mr.sharedMaterial = mat;
-        lastHadEdges = true; lastEdgeCount = fine.edgeCount;
+        var stale = new List<string>();
+        foreach (string id in detailObjects.Keys) if (!live.Contains(id)) stale.Add(id);
+        foreach (string id in stale) DestroyDetail(id);
     }
 
     private static Mesh BuildCrackMesh(Endpoint[] edges, float patchSizeMeters, Vector3 tangent)
     {
-        float s = patchSizeMeters / 250f, half = 0.008f;
+        float s = patchSizeMeters / 250f, half = 0.014f;
         var vertices = new List<Vector3>();
         var triangles = new List<int>();
         foreach (Endpoint e in edges)
@@ -223,19 +229,23 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         return mesh;
     }
 
-    private void DestroyDetail()
+    private void DestroyDetail(string id)
     {
-        if (detailObject == null) return;
-        OperatorAnnotations.UntrackMesh(detailObject);
-        Destroy(detailObject);
-        detailObject = null;
+        if (!detailObjects.TryGetValue(id, out GameObject obj)) return;
+        if (obj != null) { OperatorAnnotations.UntrackMesh(obj); Destroy(obj); }
+        detailObjects.Remove(id); detailCounts.Remove(id);
+    }
+
+    private void DestroyAllDetails()
+    {
+        foreach (string id in new List<string>(detailObjects.Keys)) DestroyDetail(id);
     }
 
     private void ReleaseFine()
     {
         paused = true;
-        DestroyDetail();
-        lastHadEdges = false; lastEdgeCount = 0;
+        DestroyAllDetails();
+        detailObjects.Clear(); detailCounts.Clear();
         Reply r = Send("{\"cmd\":\"release\"}");
         status = "已释放局部网格，保留粗场与节点暂存状态；点击继续恢复同步演化。";
         visibleStatus = "视野内精细裂缝：0 | 粗概率仍持续保存";
@@ -295,6 +305,6 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         try { if (process != null && !process.HasExited) { process.StandardInput.Close(); process.Kill(); } } catch { }
         process = null;
         if (probabilityTexture != null) Destroy(probabilityTexture);
-        DestroyDetail();
+        DestroyAllDetails();
     }
 }
