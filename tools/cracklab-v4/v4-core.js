@@ -77,6 +77,10 @@
       maxCumulativeTurnDeg: 105,
       tipHistoryEdges: 6,
       branchMinDriveRatio: 0.8,
+      parallelSeparationMm: 2.4,
+      parallelOverlapMm: 2.0,
+      parallelCos: 0.94,
+      duplicateDriveFactor: 1.25,
       beamDepth: 3,
       beamWidth: 6,
       turnPenalty: 0.16,
@@ -171,6 +175,7 @@
       this.edges = [];
       this.edgeMap = new Map();
       this.owner = new Map();
+      this.rootLinks = new Map();
       this.tips = [];
       this.blockedSites = new Set();
       this.roots = 0;
@@ -903,6 +908,43 @@
       return true;
     }
 
+    _rootFind(root) {
+      let p = this.rootLinks.get(root);
+      if (p === undefined) { this.rootLinks.set(root, root); return root; }
+      if (p !== root) { p = this._rootFind(p); this.rootLinks.set(root, p); }
+      return p;
+    }
+
+    _rootUnion(a, b) {
+      const ra = this._rootFind(a), rb = this._rootFind(b);
+      if (ra !== rb) this.rootLinks.set(Math.max(ra, rb), Math.min(ra, rb));
+    }
+
+    _closeParallelConflict(u, v, rootStart, info) {
+      const sep = this.options.parallelSeparationMm ?? 2.4;
+      const overlapMin = this.options.parallelOverlapMm ?? 2.0;
+      const cosMin = this.options.parallelCos ?? 0.94;
+      const dx = v % N - u % N, dy = Math.floor(v / N) - Math.floor(u / N);
+      const l = Math.hypot(dx, dy), tx = dx / l, ty = dy / l, nx = -ty, ny = tx;
+      const ax = u % N, ay = Math.floor(u / N);
+      for (const h of this.edges) {
+        if (rootStart !== undefined && h.root === rootStart && (h.u === u || h.v === u)) continue;
+        const ht = h.tangent || [ (h.to[0]-h.from[0])/(h.length||1), (h.to[1]-h.from[1])/(h.length||1) ];
+        if (Math.abs(tx * ht[0] + ty * ht[1]) < cosMin) continue;
+        const ca = (h.from[0] - ax) * tx + (h.from[1] - ay) * ty;
+        const da = (h.to[0] - ax) * tx + (h.to[1] - ay) * ty;
+        const overlap = Math.min(l, Math.max(ca, da)) - Math.max(0, Math.min(ca, da));
+        if (overlap <= overlapMin) continue;
+        const nc = Math.abs((h.from[0] - ax) * nx + (h.from[1] - ay) * ny);
+        const nd = Math.abs((h.to[0] - ax) * nx + (h.to[1] - ay) * ny);
+        if (Math.min(nc, nd) > sep) continue;
+        if (h.root === rootStart) return true;
+        const factor = rootStart === undefined ? (this.options.duplicateDriveFactor ?? 1.25) : 1.1;
+        if ((info.drive ?? info.snn) <= (h.drive ?? 0) * factor) return true;
+      }
+      return false;
+    }
+
     _tooCloseToOwnPath(u, v, root) {
       // A crack may bend, but after leaving a node it cannot curl back beside its own older path.
       // Edges joined to the current tip are excluded so ordinary propagation/branching is allowed.
@@ -964,10 +1006,14 @@
       const a = [x1, y1], b = [x2, y2];
       // geometric crossing with existing edges (no crossing through existing segments)
       const wideGeometry = this.options.pathStencil === 'wide' || this.options.pathPolicy === 'energy';
+      let rootStart = undefined;
       if (this.options.pathPolicy === 'energy') {
         const rootAtStart = this.owner.get(u), rootAtEnd = this.owner.get(v);
-        if (rootAtStart !== undefined && rootAtEnd === rootAtStart) return null; // closing own crack loop
-        if (this._tooCloseToOwnPath(u, v, rootAtStart)) return null; // tight spiral next to own older segments
+        rootStart = rootAtStart;
+        if (rootAtStart !== undefined && rootAtEnd === rootAtStart) return null;
+        if (rootAtStart !== undefined && rootAtEnd !== undefined && rootAtStart !== rootAtEnd &&
+            this._rootFind(rootAtStart) === this._rootFind(rootAtEnd)) return null;
+        if (this._tooCloseToOwnPath(u, v, rootAtStart)) return null;
       }
       for (const h of this.edges) {
         if (wideGeometry) {
@@ -1010,6 +1056,7 @@
         if (info.d < dCrit && !aggregatePass) return null;
         if (drive <= residualFt || info.s1 <= 0 || info.snn < this.options.crackStressFraction * info.s1) return null;
         info.drive = drive;
+        if (this._closeParallelConflict(u, v, rootStart, info)) return null;
         info.rate = Math.max(0, drive - residualFt) ** 2 /
           Math.max(1e-12, info.gf * (1 - 0.6 * info.d + 2.0 * info.aggregateFraction)) *
           Math.max(0.05, info.d - dCrit + 0.05);
@@ -1040,7 +1087,9 @@
         traction: ftCoh,
         ftCoh, wc, GfRem,
         energy: 0,
-        length: info.l
+        length: info.l,
+        drive: info.drive ?? info.snn ?? 0,
+        rate: info.rate ?? 0
       };
       this.edges.push(e);
       this.edgeMap.set(info.id, e);
@@ -1052,6 +1101,7 @@
       this.events.push({ type: kind || 'crack', time: this.time, at: [from[0], from[1]], from: [from[0], from[1]], to: [to[0], to[1]], root, damage: dMid, snn: info.snn, basis: 'damage+normal-tension+material+direction' });
       if (hit !== undefined && hit !== root) {
         this.joins++;
+        this._rootUnion(root, hit);
         this.events.push({ type: 'join', time: this.time, root, other: hit, at: to });
       }
       if (this.roots < this.options.maxSeeds) {
@@ -1209,8 +1259,9 @@
         if (!best) { nextTips.push(tip); continue; }
         const dx = best.v % N - best.u % N, dy = Math.floor(best.v / N) - Math.floor(best.u / N);
         const mainHist = this.options.pathPolicy === 'energy' ? this._tipHistory(tip, dx, dy) : null;
-        this._createEdge(best, tip.root, null, 'crack');
-        nextTips.push({ u: best.v, i: dx, j: dy, root: tip.root, histDirs: mainHist || [[dx/Math.hypot(dx,dy),dy/Math.hypot(dx,dy)]] });
+        const createdMain = this._createEdge(best, tip.root, null, 'crack');
+        if (createdMain.hit === undefined)
+          nextTips.push({ u: best.v, i: dx, j: dy, root: tip.root, histDirs: mainHist || [[dx/Math.hypot(dx,dy),dy/Math.hypot(dx,dy)]] });
         added++;
         // branch if secondary direction sufficiently oblique and branch enabled
         if (this.options.branch && this.branches < this.options.maxBranches && choices.length > 1) {
@@ -1227,7 +1278,8 @@
             const bc = this._createEdge(q, tip.root, null, 'crack');
             const qx = q.v % N - q.u % N, qy = Math.floor(q.v / N) - Math.floor(q.u / N);
             const ql = Math.hypot(qx,qy) || 1;
-            nextTips.push({ u: q.v, i: qx, j: qy, root: tip.root, histDirs: [[qx/ql,qy/ql]] });
+            if (bc.hit === undefined)
+              nextTips.push({ u: q.v, i: qx, j: qy, root: tip.root, histDirs: [[qx/ql,qy/ql]] });
             this.branches++;
             this.events.push({ type: 'branch', time: this.time, root: tip.root, at: xyOf(q.u) });
             added++;
@@ -1254,6 +1306,7 @@
         edges: this.edges.map(e => ({ ...e, from: e.from.slice(), to: e.to.slice(), normal: e.normal ? e.normal.slice() : null, tangent: e.tangent ? e.tangent.slice() : null })),
         tips: this.tips.map(t => ({ ...t })),
         owner: new Map(this.owner),
+        rootLinks: new Map(this.rootLinks),
         blocked: new Set(this.blockedSites),
         u: this.u.slice(),
         cellStress: this.cellStress.slice(),
@@ -1279,6 +1332,7 @@
       this.edges = b.edges;
       this.tips = b.tips;
       this.owner = b.owner;
+      this.rootLinks = b.rootLinks || new Map();
       this.blockedSites = b.blocked;
       this.u.set(b.u);
       this.cellStress.set(b.cellStress);
@@ -1480,8 +1534,9 @@
       const state = {
         time: this.time,
         kappa: Array.from(this.kappa),
-        edgeMapEntries: this.edges.map(e => ({ u: e.u, v: e.v, root: e.root, ftCoh: e.ftCoh, wc: e.wc, GfRem: e.GfRem, energy: e.energy || 0 })),
-        tips: this.tips.map(t => ({ u: t.u, i: t.i, j: t.j, root: t.root })),
+        edgeMapEntries: this.edges.map(e => ({ u: e.u, v: e.v, root: e.root, ftCoh: e.ftCoh, wc: e.wc, GfRem: e.GfRem, energy: e.energy || 0, drive: e.drive || 0, rate: e.rate || 0 })),
+        tips: this.tips.map(t => ({ u: t.u, i: t.i, j: t.j, root: t.root, histDirs: (t.histDirs || []).map(d => d.slice()) })),
+        rootLinks: Array.from(this.rootLinks.entries()),
         owner: Array.from(this.owner.entries()),
         blockedSites: Array.from(this.blockedSites),
         roots: this.roots,
@@ -1632,14 +1687,17 @@
           wc: se.wc ?? ent.wc,
           GfRem: se.GfRem ?? ent.GfRem,
           energy: se.energy ?? ent.energy ?? 0,
+          drive: se.drive ?? ent.drive ?? 0,
+          rate: se.rate ?? ent.rate ?? 0,
           length: se.lengthMm ?? Math.hypot(se.to[0] - se.from[0], se.to[1] - se.from[1])
         };
         sol.edges.push(e);
         sol.edgeMap.set(keyOf(u, v), e);
       }
       sol._refreshEdgeGeometry();
-      sol.tips = (st.tips || []).map(t => ({ ...t }));
+      sol.tips = (st.tips || []).map(t => ({ ...t, histDirs: Array.isArray(t.histDirs) ? t.histDirs.map(d => d.slice()) : undefined }));
       sol.owner = new Map(st.owner || []);
+      sol.rootLinks = new Map(st.rootLinks || []);
       sol.blockedSites = new Set(st.blockedSites || []);
       if (st.lastLoad) sol.lastLoad = { ...st.lastLoad };
       // restore fine stress from snapshot; keep coarse stress from state
