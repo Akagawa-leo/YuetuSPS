@@ -1,0 +1,278 @@
+{
+  "file": "/mnt/d/UnityProjects/YuetuSPS-CrackLab/tools/cracklab-v4/longterm/day-cracks.svg",
+  "edges": 125,
+  "stats": {
+    "roots": 3,
+    "branches": 4,
+    "joins": 0,
+    "edgeCount": 125,
+    "lengthMm": 130.79898987322332,
+    "meanDamage": 0.6237488873801408,
+    "solveCount": 49,
+    "peakOpeningMm": 0.006474493837969237,
+    "currentPeakOpeningMm": 0.006474493837969237,
+    "fatigueCycles": 0,
+    "degradation": 0.17280000000000006,
+    "creepMaxStrain": 0.007884089834988117
+  },
+  "energies": {
+    "bulkDissipationNmm": 675.5162473942694,
+    "cohesiveDissipationNmm": 1.0988851240829771,
+    "interfaceDissipationNmm": 1.0988851240829771,
+    "totalDissipationNmm": 676.6151325183523,
+    "peakOpeningMm": 0.006474493837969237,
+    "currentPeakOpeningMm": 0.006474493837969237
+  },
+  "history": [
+    {
+      "hour": 0,
+      "edges": 0,
+      "roots": 0,
+      "branches": 0,
+      "meanDamage": 0,
+      "degradation": 0,
+      "creep": 0,
+      "maxOpeningMm": 0
+    },
+    {
+      "hour": 1,
+      "edges": 9,
+      "roots": 3,
+      "branches": 2,
+      "meanDamage": 0.5634584417172994,
+      "degradation": 0.0072,
+      "creep": 0.0004580703389365226,
+      "maxOpeningMm": 0.004389806602866409
+    },
+    {
+      "hour": 2,
+      "edges": 16,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5636030761982262,
+      "degradation": 0.0144,
+      "creep": 0.0007712356746196747,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 3,
+      "edges": 23,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5637809420477384,
+      "degradation": 0.0216,
+      "creep": 0.001096025574952364,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 4,
+      "edges": 29,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5644995098689161,
+      "degradation": 0.0288,
+      "creep": 0.001419292064383626,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 5,
+      "edges": 34,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5671371472596921,
+      "degradation": 0.036,
+      "creep": 0.0017402778612449765,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 6,
+      "edges": 39,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5716904501837702,
+      "degradation": 0.043199999999999995,
+      "creep": 0.0020583858713507652,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 7,
+      "edges": 44,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5771757247005159,
+      "degradation": 0.05039999999999999,
+      "creep": 0.0023744201753288507,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 8,
+      "edges": 49,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5826748438518075,
+      "degradation": 0.05759999999999999,
+      "creep": 0.002690511755645275,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 9,
+      "edges": 54,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5877153030240485,
+      "degradation": 0.0648,
+      "creep": 0.003007270861417055,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 10,
+      "edges": 59,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5922218582733887,
+      "degradation": 0.072,
+      "creep": 0.003324806923046708,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 11,
+      "edges": 64,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5962440200668352,
+      "degradation": 0.07919999999999999,
+      "creep": 0.003643221687525511,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 12,
+      "edges": 69,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5998171698325978,
+      "degradation": 0.08639999999999999,
+      "creep": 0.003962622955441475,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 13,
+      "edges": 74,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.603001554766976,
+      "degradation": 0.09359999999999999,
+      "creep": 0.004283102694898844,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 14,
+      "edges": 79,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6058560749129325,
+      "degradation": 0.10079999999999999,
+      "creep": 0.004604697227478027,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 15,
+      "edges": 84,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6084285635849485,
+      "degradation": 0.10799999999999998,
+      "creep": 0.004927427042275667,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 16,
+      "edges": 89,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6107597105677276,
+      "degradation": 0.11519999999999998,
+      "creep": 0.00525130657479167,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 17,
+      "edges": 94,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6128831258401181,
+      "degradation": 0.12239999999999998,
+      "creep": 0.005576344206929207,
+      "maxOpeningMm": 0.004458699577174669
+    },
+    {
+      "hour": 18,
+      "edges": 99,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6148260826582084,
+      "degradation": 0.1296,
+      "creep": 0.005902542266994715,
+      "maxOpeningMm": 0.0044857827399814795
+    },
+    {
+      "hour": 19,
+      "edges": 104,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6166114734592151,
+      "degradation": 0.1368,
+      "creep": 0.006229911465197802,
+      "maxOpeningMm": 0.004807898347824378
+    },
+    {
+      "hour": 20,
+      "edges": 109,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6182611692025736,
+      "degradation": 0.14400000000000002,
+      "creep": 0.006558461580425501,
+      "maxOpeningMm": 0.00513956828877923
+    },
+    {
+      "hour": 21,
+      "edges": 113,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6197874731560442,
+      "degradation": 0.15120000000000003,
+      "creep": 0.006888191215693951,
+      "maxOpeningMm": 0.005476598747579962
+    },
+    {
+      "hour": 22,
+      "edges": 117,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6212030287381268,
+      "degradation": 0.15840000000000004,
+      "creep": 0.0072190421633422375,
+      "maxOpeningMm": 0.005811328019370721
+    },
+    {
+      "hour": 23,
+      "edges": 121,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6225201218141941,
+      "degradation": 0.16560000000000005,
+      "creep": 0.007551008835434914,
+      "maxOpeningMm": 0.0061440081877987
+    },
+    {
+      "hour": 24,
+      "edges": 125,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6237488873801408,
+      "degradation": 0.17280000000000006,
+      "creep": 0.007884089834988117,
+      "maxOpeningMm": 0.006474493837969237
+    }
+  ]
+}

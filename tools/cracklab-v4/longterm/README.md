@@ -4,7 +4,10 @@
 
 ```sh
 node tools/cracklab-v4/longterm/run.cjs
+node tools/cracklab-v4/longterm/day.cjs
 ```
+
+`day.cjs` 让裂缝网络参与同一个 24 小时长期工况（开徐变＋退化、允许 3 源）：0→6→12→24 小时裂段数为 0→39→69→125，总长 130.80 mm，峰值开口 0.00647 mm。它写出的 `day-cracks.svg` 是实际裂段坐标生成的裂缝形态；`day-cracks.png` 是同一 SVG 的浏览器截图，根入口也直接显示这张图。
 
 `run.cjs` 重新计算并写入 `validation.json` 与 `demo-data.js`，根入口自动读取后者。约 24 秒，耗时主要来自 0–10 分钟逐秒基准。
 

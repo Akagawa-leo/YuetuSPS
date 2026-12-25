@@ -52,6 +52,7 @@ def main():
         page.locator('#global-time').fill('20')
         assert '平均损伤 0.6238' in page.locator('#long-state').inner_text()
         assert '0.4454' in page.locator('#long-cycle').inner_text()
+        assert page.locator('#day-crack-image').evaluate('(img) => img.complete && img.naturalWidth') >= 800
         page.locator('#long-time').fill('0')
         page.locator('#long-time').dispatch_event('input')
         assert page.locator('#long-t').inner_text() == '0 小时'
