@@ -29,8 +29,8 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private readonly List<Candidate> usable = new List<Candidate>();
     private int chosen;
     private float tickAccumulator;
-    private float simulationRate = 300f; // simulated seconds per real second for this demo
-    private float tickInterval = 0.5f;
+    private float simulationRate = 1200f; // accelerated demo clock; coarse and fine share this dt
+    private float tickInterval = 0.35f;
     private bool paused, playing, lastHadEdges;
     private string status = "正在启动原版裂缝核心...";
     private string visibleStatus = "视野内精细裂缝：0";
