@@ -74,11 +74,11 @@
   },
   "mixedShear": {
     "positiveTangentDeg": 129.80679529555252,
-    "negativeTangentDeg": 45
+    "negativeTangentDeg": 47.28638458626254
   },
   "morphology": {
     "legacy": {
-      "ms": 486.0507430000007,
+      "ms": 459.68012799999997,
       "edges": 53,
       "lengthMm": 56.31370849898477,
       "uniqueDirections": 3,
@@ -86,20 +86,20 @@
       "damageMean": 0.46761171819974473
     },
     "energy": {
-      "ms": 547.9428939999998,
-      "edges": 28,
-      "lengthMm": 86.99658234363568,
-      "uniqueDirections": 13,
-      "aggregateEnds": 7,
-      "damageMean": 0.4675629947711959
+      "ms": 658.1975910000001,
+      "edges": 41,
+      "lengthMm": 153.09678920295443,
+      "uniqueDirections": 18,
+      "aggregateEnds": 9,
+      "damageMean": 0.4676888790590945
     },
-    "maxStressDifferenceMPa": 13.10699410206369
+    "maxStressDifferenceMPa": 13.551628780166972
   },
   "reproducibleAndRestored": true,
   "performance": {
-    "legacyMs": 486.0507430000007,
-    "energyMs": 547.9428939999998,
-    "relativeTime": 1.127336809770084,
+    "legacyMs": 459.68012799999997,
+    "energyMs": 658.1975910000001,
+    "relativeTime": 1.4318600063564204,
     "config": {
       "beamDepth": 3,
       "beamWidth": 6,

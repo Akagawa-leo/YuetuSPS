@@ -73,9 +73,10 @@
       maxSeedsBlockRadius: 30,
       pathPolicy: 'legacy',
       mixedModeWeight: 0.25,
+      selfAvoidRadiusMm: 1.8,
       beamDepth: 3,
       beamWidth: 6,
-      turnPenalty: 0.08,
+      turnPenalty: 0.16,
       aggregateDriveFactor: 1.15,
       maxSubstep: 0.125,
       maxSolveIterations: 1200,
@@ -899,6 +900,23 @@
       return true;
     }
 
+    _tooCloseToOwnPath(u, v, root) {
+      // A crack may bend, but after leaving a node it cannot curl back beside its own older path.
+      // Edges joined to the current tip are excluded so ordinary propagation/branching is allowed.
+      if (root === undefined) return false;
+      const R = Math.max(0, this.options.selfAvoidRadiusMm || 0);
+      if (!R) return false;
+      const [vx, vy] = xyOf(v);
+      for (const e of this.edges) {
+        if (e.root !== root || e.u === u || e.v === u) continue;
+        const ax = e.from[0], ay = e.from[1], bx = e.to[0], by = e.to[1];
+        const dx = bx - ax, dy = by - ay, den = dx * dx + dy * dy;
+        const t = den > 0 ? Math.max(0, Math.min(1, ((vx - ax) * dx + (vy - ay) * dy) / den)) : 0;
+        if (Math.hypot(vx - (ax + dx * t), vy - (ay + dy * t)) < R) return true;
+      }
+      return false;
+    }
+
     _edgeInfo(u, v) {
       const [x, y] = xyOf(u);
       const dx = v % N - x, dy = Math.floor(v / N) - y;
@@ -946,6 +964,7 @@
       if (this.options.pathPolicy === 'energy') {
         const rootAtStart = this.owner.get(u), rootAtEnd = this.owner.get(v);
         if (rootAtStart !== undefined && rootAtEnd === rootAtStart) return null; // closing own crack loop
+        if (this._tooCloseToOwnPath(u, v, rootAtStart)) return null; // tight spiral next to own older segments
       }
       for (const h of this.edges) {
         if (wideGeometry) {

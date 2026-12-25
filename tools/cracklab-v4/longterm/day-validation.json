@@ -1,27 +1,27 @@
 {
   "file": "/mnt/d/UnityProjects/YuetuSPS-CrackLab/tools/cracklab-v4/longterm/day-cracks.svg",
-  "edges": 191,
+  "edges": 173,
   "stats": {
     "roots": 3,
     "branches": 4,
-    "joins": 9,
-    "edgeCount": 191,
-    "lengthMm": 399.5675661678621,
-    "meanDamage": 0.6236016122519528,
+    "joins": 3,
+    "edgeCount": 173,
+    "lengthMm": 395.2221304648852,
+    "meanDamage": 0.6235786696662657,
     "solveCount": 49,
-    "peakOpeningMm": 0.006672573618826381,
-    "currentPeakOpeningMm": 0.00655278632226254,
+    "peakOpeningMm": 0.008664846885963258,
+    "currentPeakOpeningMm": 0.00834453930655897,
     "fatigueCycles": 0,
     "degradation": 0.17280000000000006,
-    "creepMaxStrain": 0.007956917397677898
+    "creepMaxStrain": 0.007966105826199055
   },
   "energies": {
-    "bulkDissipationNmm": 675.3614918421042,
-    "cohesiveDissipationNmm": 3.068741591839872,
-    "interfaceDissipationNmm": 3.068741591839872,
-    "totalDissipationNmm": 678.4302334339441,
-    "peakOpeningMm": 0.006672573618826381,
-    "currentPeakOpeningMm": 0.00655278632226254
+    "bulkDissipationNmm": 675.335952768348,
+    "cohesiveDissipationNmm": 3.4108330021727533,
+    "interfaceDissipationNmm": 3.4108330021727533,
+    "totalDissipationNmm": 678.7467857705208,
+    "peakOpeningMm": 0.008664846885963258,
+    "currentPeakOpeningMm": 0.00834453930655897
   },
   "history": [
     {
@@ -59,220 +59,220 @@
       "edges": 31,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.5637828448806815,
+      "meanDamage": 0.5637850247979745,
       "degradation": 0.0216,
-      "creep": 0.0010968114947900176,
+      "creep": 0.0010967397829517722,
       "maxOpeningMm": 0.004458769476804372
     },
     {
       "hour": 4,
-      "edges": 39,
+      "edges": 40,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.564508319110148,
+      "meanDamage": 0.5645117336584555,
       "degradation": 0.0288,
-      "creep": 0.0014207301428541541,
+      "creep": 0.0014206095365807414,
       "maxOpeningMm": 0.004458769476804372
     },
     {
       "hour": 5,
-      "edges": 47,
+      "edges": 49,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.5671478491946157,
+      "meanDamage": 0.5671533117600693,
       "degradation": 0.036,
-      "creep": 0.0017426946433261037,
-      "maxOpeningMm": 0.004560929012847693
+      "creep": 0.001742526306770742,
+      "maxOpeningMm": 0.004579454594182618
     },
     {
       "hour": 6,
-      "edges": 55,
+      "edges": 58,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.57168245968638,
+      "meanDamage": 0.5716839947115211,
       "degradation": 0.043199999999999995,
-      "creep": 0.002062159823253751,
-      "maxOpeningMm": 0.004620869164997812
+      "creep": 0.0020617847330868244,
+      "maxOpeningMm": 0.004626335106699108
     },
     {
       "hour": 7,
-      "edges": 63,
+      "edges": 67,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.5771599922190999,
+      "meanDamage": 0.57715425509725,
       "degradation": 0.05039999999999999,
-      "creep": 0.00238013151101768,
-      "maxOpeningMm": 0.004995179787007371
+      "creep": 0.002379464916884899,
+      "maxOpeningMm": 0.004992109582337064
     },
     {
       "hour": 8,
-      "edges": 71,
+      "edges": 76,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.5826509317447889,
+      "meanDamage": 0.5826358256509415,
       "degradation": 0.05759999999999999,
-      "creep": 0.0026986992452293634,
-      "maxOpeningMm": 0.00523360204585443
+      "creep": 0.002697956981137395,
+      "maxOpeningMm": 0.00523210299179936
     },
     {
       "hour": 9,
-      "edges": 79,
+      "edges": 85,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.587685753355117,
+      "meanDamage": 0.5876706490484345,
       "degradation": 0.0648,
-      "creep": 0.00301840016618371,
-      "maxOpeningMm": 0.005496848451263626
+      "creep": 0.0030176374129951,
+      "maxOpeningMm": 0.005493966527987124
     },
     {
       "hour": 10,
-      "edges": 87,
+      "edges": 94,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.5921834793761183,
+      "meanDamage": 0.5921709762183665,
       "degradation": 0.072,
-      "creep": 0.003339460352435708,
-      "maxOpeningMm": 0.0057626380091669645
+      "creep": 0.0033386345021426678,
+      "maxOpeningMm": 0.005766188611767954
     },
     {
       "hour": 11,
-      "edges": 95,
-      "roots": 3,
-      "branches": 4,
-      "meanDamage": 0.5961984343860712,
-      "degradation": 0.07919999999999999,
-      "creep": 0.0036617594305425882,
-      "maxOpeningMm": 0.005920848591778761
-    },
-    {
-      "hour": 12,
       "edges": 103,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.5997637791979193,
+      "meanDamage": 0.5961834016785682,
+      "degradation": 0.07919999999999999,
+      "creep": 0.0036611435934901237,
+      "maxOpeningMm": 0.0059325283826374
+    },
+    {
+      "hour": 12,
+      "edges": 112,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.5997468603342099,
       "degradation": 0.08639999999999999,
-      "creep": 0.003985409624874592,
-      "maxOpeningMm": 0.006010904267915798
+      "creep": 0.003984883427619934,
+      "maxOpeningMm": 0.006015546319692002
     },
     {
       "hour": 13,
-      "edges": 111,
+      "edges": 120,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6029417803112631,
+      "meanDamage": 0.6029336041464594,
       "degradation": 0.09359999999999999,
-      "creep": 0.004310408607125282,
-      "maxOpeningMm": 0.0060704924835494264
+      "creep": 0.004309839569032192,
+      "maxOpeningMm": 0.006078781824656848
     },
     {
       "hour": 14,
-      "edges": 119,
-      "roots": 3,
-      "branches": 4,
-      "meanDamage": 0.6057995572562968,
-      "degradation": 0.10079999999999999,
-      "creep": 0.004636757075786591,
-      "maxOpeningMm": 0.0061396340195703485
-    },
-    {
-      "hour": 15,
       "edges": 127,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6083700798917968,
+      "meanDamage": 0.6057824785061385,
+      "degradation": 0.10079999999999999,
+      "creep": 0.004635846242308617,
+      "maxOpeningMm": 0.006150005919969935
+    },
+    {
+      "hour": 15,
+      "edges": 133,
+      "roots": 3,
+      "branches": 4,
+      "meanDamage": 0.6083433124752692,
       "degradation": 0.10799999999999998,
-      "creep": 0.004963907413184643,
-      "maxOpeningMm": 0.0062341233165314446
+      "creep": 0.004963231272995472,
+      "maxOpeningMm": 0.006239154394753756
     },
     {
       "hour": 16,
-      "edges": 135,
+      "edges": 139,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6106905752319288,
+      "meanDamage": 0.6106663924276169,
       "degradation": 0.11519999999999998,
-      "creep": 0.0052925292402505875,
-      "maxOpeningMm": 0.006657432297201676
+      "creep": 0.005291949957609177,
+      "maxOpeningMm": 0.006669035520750415
     },
     {
       "hour": 17,
-      "edges": 143,
+      "edges": 145,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6128025591024336,
+      "meanDamage": 0.6127854592866253,
       "degradation": 0.12239999999999998,
-      "creep": 0.005622140131890774,
-      "maxOpeningMm": 0.006657432297201676
+      "creep": 0.005622076336294413,
+      "maxOpeningMm": 0.006669035520750415
     },
     {
       "hour": 18,
       "edges": 151,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6147332228062063,
+      "meanDamage": 0.614717974917052,
       "degradation": 0.1296,
-      "creep": 0.005952661391347647,
-      "maxOpeningMm": 0.006657432297201676
+      "creep": 0.00595340458676219,
+      "maxOpeningMm": 0.007260408026378739
     },
     {
       "hour": 19,
-      "edges": 158,
+      "edges": 156,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.616507644193596,
+      "meanDamage": 0.6164907011724128,
       "degradation": 0.1368,
-      "creep": 0.0062841251492500305,
-      "maxOpeningMm": 0.006657432297201676
+      "creep": 0.006285902112722397,
+      "maxOpeningMm": 0.008281096791909314
     },
     {
       "hour": 20,
-      "edges": 165,
+      "edges": 160,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.618144281031478,
+      "meanDamage": 0.618126324002844,
       "degradation": 0.14400000000000002,
-      "creep": 0.0066166650503873825,
-      "maxOpeningMm": 0.006657432297201676
+      "creep": 0.006619688589125872,
+      "maxOpeningMm": 0.008482456926043457
     },
     {
       "hour": 21,
-      "edges": 172,
+      "edges": 164,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6196593306278082,
+      "meanDamage": 0.6196394023355084,
       "degradation": 0.15120000000000003,
-      "creep": 0.006950000301003456,
-      "maxOpeningMm": 0.006672573618826381
+      "creep": 0.006954525131732225,
+      "maxOpeningMm": 0.008561977814915214
     },
     {
       "hour": 22,
-      "edges": 179,
+      "edges": 168,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6210645306017855,
+      "meanDamage": 0.6210439422287977,
       "degradation": 0.15840000000000004,
-      "creep": 0.007284559775143862,
-      "maxOpeningMm": 0.006672573618826381
+      "creep": 0.007290528155863285,
+      "maxOpeningMm": 0.008649421990940164
     },
     {
       "hour": 23,
-      "edges": 186,
+      "edges": 171,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6223771092634395,
+      "meanDamage": 0.622353921270403,
       "degradation": 0.16560000000000005,
-      "creep": 0.007620221469551325,
-      "maxOpeningMm": 0.006672573618826381
+      "creep": 0.007627807557582855,
+      "maxOpeningMm": 0.008658945325271176
     },
     {
       "hour": 24,
-      "edges": 191,
+      "edges": 173,
       "roots": 3,
       "branches": 4,
-      "meanDamage": 0.6236016122519528,
+      "meanDamage": 0.6235786696662657,
       "degradation": 0.17280000000000006,
-      "creep": 0.007956917397677898,
-      "maxOpeningMm": 0.006672573618826381
+      "creep": 0.007966105826199055,
+      "maxOpeningMm": 0.008664846885963258
     }
   ]
 }

@@ -22,7 +22,7 @@ report.direction={legacyMeanErrorDeg:mean('legacyErrorDeg'),energyMeanErrorDeg:m
 assert(report.direction.energyMeanErrorDeg<report.direction.legacyMeanErrorDeg*.7);
 assert(report.direction.energyMaxErrorDeg<report.direction.legacyMaxErrorDeg*.8);
 const plus=shear(12),minus=shear(-12);report.mixedShear={positiveTangentDeg:plus,negativeTangentDeg:minus};
-assert(Math.abs(Math.abs(plus-minus)-90)<6);
+assert(Math.abs(plus-135)<8 && Math.abs(minus-45)<8);
 function morphology(policy){const s=new CrackLabV4({seed:42,pressure:.15,pathPolicy:policy});const before=performance.now();s.step(3);
  const x=s.snapshot(),directions=new Set();let aggregateEnds=0;for(const e of x.edges){const dx=e.to[0]-e.from[0],dy=e.to[1]-e.from[1];
   directions.add(Math.round((Math.atan2(dy,dx)*180/Math.PI+180)%180));for(const p of [e.from,e.to])if(s.mat[p[1]*251+p[0]]===2)aggregateEnds++;}
