@@ -15,6 +15,7 @@ namespace Yuetu.SimulationTime
         private double? target;
         private string rate = "1", goal = "60", status = "";
         private bool expanded;
+        public bool ControlsExpanded => expanded;
         private Vector2 controlsScroll;
         private bool faulted;
         private double previousWallTime;
@@ -95,17 +96,18 @@ namespace Yuetu.SimulationTime
             // Keep the expandable panel inside the top-left quadrant so it remains visible at 2x Game zoom.
             float height = expanded ? Mathf.Min(190, Screen.height - 16) : 31;
             GUILayout.BeginArea(new Rect(8, 8, width, height), GUI.skin.box);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(expanded ? "Time controls ▾" : "Time controls ▸", GUILayout.Width(116))) expanded = !expanded;
-            for (int i = 0; i < CrackHistoryView.SamplePressures.Length; ++i)
-            {
-                double choice = CrackHistoryView.SamplePressures[i];
-                if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => PlaySample(choice));
-            }
-            GUILayout.EndHorizontal();
-            if (expanded)
+            bool showControls = expanded;
+            if (GUILayout.Button(showControls ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
+            if (showControls)
             {
                 controlsScroll = GUILayout.BeginScrollView(controlsScroll);
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < CrackHistoryView.SamplePressures.Length; ++i)
+                {
+                    double choice = CrackHistoryView.SamplePressures[i];
+                    if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => PlaySample(choice));
+                }
+                GUILayout.EndHorizontal();
                 var clock = Scheduler.Clock;
                 string running = target.HasValue ? "Advancing to target" : clock.Paused ? "Paused" : "Running";
                 GUILayout.Label($"t = {clock.ElapsedSeconds:0.000} s | {running} | {clock.Rate:0.###}x");

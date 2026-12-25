@@ -3,18 +3,19 @@
 const readline=require('readline');
 const {createFullTunnel}=require('./full-tunnel.cjs');
 const {CrackLabV4}=require('../v4-core.js');
-const config={grid:{length:20,ringSpacing:1,sectors:24,grade:.008},
+function configFor(length){return {grid:{length,ringSpacing:Math.max(1,length/640),sectors:24,grade:.008},
  environment:{seed:17,heterogeneity:.9,rockPressurePa:70000,rockAnisotropy:.5,rockAngleRad:.5,supportPaPerM:2e8,externalHeadM:4,sourcePerArea:1e-5,layerConductivity:1e-4},
  // Uncalibrated demo: three localized ground-settlement loads, not preset crack positions.
- events:[[3,2.6],[10,3.5],[17,3]].map(([z,theta],i)=>({id:`settlement-${i}`,type:'settlement',unit:'m',start:0,end:21600,rise:1800,fall:1800,z,theta,axialScale:1.35,arcScale:2.3,amplitude:.045})),
+ events:[[3,2.6],[10,3.5],[17,3]].map(([z,theta],i)=>({id:`settlement-${i}`,type:'settlement',unit:'m',start:0,end:21600,rise:1800,fall:1800,z:z*length/20,theta,axialScale:1.35,arcScale:2.3,amplitude:.045})),
  water:{initial:{kind:'head',headM:4}},structure:{precompressionM:.01},stepSeconds:900,
- globalDamage:{seed:42,damageSeconds:300,hazardRatePerSecond:.005,strengthMPa:12,damageThreshold:.55}};
+ globalDamage:{seed:42,damageSeconds:300,hazardRatePerSecond:.005,strengthMPa:12,damageThreshold:.55}};}
 let lod=null,time=0;
 const active=new Map();
 const STEP_SECONDS=630, END_SECONDS=86400;
 function reply(obj){process.stdout.write(JSON.stringify(obj)+'\n');}
 function payloadFor(snap){
- const f=snap.field,spans=20,sectors=24,camP=Array.from(f.hazard,h=>1-Math.exp(-Math.max(0,h||0)));
+ const {length,spans,sectors,outerRadius}=lod.grid;
+ const f=snap.field,camP=Array.from(f.hazard,h=>1-Math.exp(-Math.max(0,h||0)));
  const candidates=[],used=new Set();
  // Right-side sectors map to separate heights on the scene's flat decal plane.
  const slots=lod.grid.cells.map((c,i)=>({cell:i,z:c.z,theta:c.theta,y:4.25-(i%sectors-5)*.85,probability:camP[i]}))
@@ -41,7 +42,7 @@ function payloadFor(snap){
  const s=lod.coarseState();
  return {ok:true,time,coarseCells:s.cells,coarseCracks:s.cracks,potentialCells:s.potentialCells,
   meanModelProbability:s.meanModelProbability,maxModelProbability:s.maxModelProbability,
-  grid:{length:20,spans:20,sectors:24,outerRadius:lod.grid.outerRadius},
+  grid:{length,spans,sectors,outerRadius},
   probability:camP.map(p=>+p.toFixed(4)),candidates,demoAnchor:f.cracks.some(c=>c.demoAnchor),coreHash:'preferred-1ea8f3e',
   finished:time>=END_SECONDS};
 }
@@ -92,7 +93,9 @@ function snapshot(){
 async function handle(msg){
  if(!msg||typeof msg.cmd!=='string')throw Error('missing cmd');
  if(msg.cmd==='init'){
-  lod=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4,demoAnchor:true});time=0;active.clear();
+  const length=Number(msg.lengthM??20);
+  if(!Number.isFinite(length)||length<16||length>16000)throw Error('invalid tunnel length');
+  lod=createFullTunnel(configFor(length),{seed:42,localSteps:3,seedAttempts:4,demoAnchor:true});time=0;active.clear();
   const start=Number(msg.startSeconds??0);
   if(!Number.isFinite(start)||start<0)throw Error('invalid start');
   advanceFine(lod.capture().field);

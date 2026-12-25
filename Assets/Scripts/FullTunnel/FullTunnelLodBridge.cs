@@ -33,7 +33,8 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private Task<string> pending;
     private float nextTickAt;
     private const float TickInterval = 0.35f;
-    private bool paused, playing;
+    private bool paused, playing, expanded;
+    private float requestedLength;
     private string status = "正在启动原版裂缝核心...";
     private string visibleStatus = "视野内精细裂缝：0";
     private bool annotationsOn;
@@ -65,7 +66,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             process.Start();
             BeginAsyncReader();
             playing = true;
-            Request("{\"cmd\":\"init\"}");
+            InitializeTunnel();
         }
         catch (Exception ex)
         {
@@ -94,6 +95,18 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             int previous = usable.FindIndex(c => c.crackId == id);
             chosen = previous >= 0 ? previous : chosen % usable.Count;
         }
+    }
+
+    private static float TunnelLength()
+    {
+        int count = SimulationRuntime.SpawnedTunnelSegments.Count;
+        return (count > 0 ? count : Config.Instance.length) * SimulationParameterRules.TunnelSegmentLength;
+    }
+
+    private void InitializeTunnel()
+    {
+        requestedLength = TunnelLength();
+        Request("{\"cmd\":\"init\",\"lengthM\":" + requestedLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
     }
 
     private void Request(string line)
@@ -269,21 +282,32 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                 return;
             }
         }
+        if (TunnelLength() != requestedLength)
+        {
+            InitializeTunnel();
+            return;
+        }
         if (!paused && current != null && !current.finished && Time.unscaledTime >= nextTickAt)
             Request("{\"cmd\":\"tick\"}");
     }
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(8, 44, 365, 190), GUI.skin.box);
-        GUILayout.Label("全隧道统一模拟 · 原版 CrackLab V4");
+        float width = Mathf.Min(365, Screen.width - 16);
+        var timeUI = Yuetu.SimulationTime.SimulationTimeUI.Active;
+        float top = timeUI != null && timeUI.ControlsExpanded ? Mathf.Min(190, Screen.height - 16) + 13 : 44;
+        GUILayout.BeginArea(new Rect(8, top, width, expanded ? 172 : 31), GUI.skin.box);
+        bool showControls = expanded;
+        string time = current == null ? "" : " · " + (current.time / 3600f).ToString("0.00") + " h";
+        if (GUILayout.Button((showControls ? "▾" : "▸") + " 全隧道时间" + time)) expanded = !expanded;
+        if (!showControls) { GUILayout.EndArea(); return; }
         if (current != null && current.ok)
         {
             GUILayout.BeginHorizontal();
             if (probabilityTexture != null) GUILayout.Label(probabilityTexture, GUILayout.Width(82), GUILayout.Height(98));
             GUILayout.BeginVertical();
             GUILayout.Label(status, GUILayout.Width(250));
-            GUILayout.Label("粗单元 " + current.coarseCells + " · 粗裂缝 " + current.coarseCracks + " · 均值概率 " + current.meanModelProbability.ToString("0.000"), GUILayout.Width(250));
+            GUILayout.Label("求解范围 0–" + current.grid.length.ToString("0.#") + " m · " + current.coarseCells + " 格", GUILayout.Width(250));
             Candidate c = usable.Count > 0 ? usable[chosen % usable.Count] : null;
             if (c != null)
             {
@@ -295,6 +319,12 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("对准")) LookAtChosen();
             if (GUILayout.Button("下一个") && usable.Count > 0) chosen = (chosen + 1) % usable.Count;
+            if (GUILayout.Button("最远处") && usable.Count > 0)
+            {
+                chosen = 0;
+                for (int i = 1; i < usable.Count; i++) if (usable[i].z > usable[chosen].z) chosen = i;
+                LookAtChosen();
+            }
             if (playing && !current.finished && GUILayout.Button(paused ? "继续" : "暂停")) paused = !paused;
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
