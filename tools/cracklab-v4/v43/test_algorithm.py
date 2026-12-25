@@ -184,5 +184,46 @@ class FakeRenderer:
         return {'rgba': rgba, 'modelVersion': 'synthetic-test', 'classKey': self.class_key}
 
 
+class RendererDataTests(unittest.TestCase):
+    def test_labelme_masks_keep_classes_separate_and_output_patches(self):
+        from algorithm.renderer_data import load_labelme_class_mask, Dacl10kPatchDataset
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'images' / 'train').mkdir(parents=True)
+            (root / 'annotations' / 'train').mkdir(parents=True)
+            Image.new('RGB', (64, 64), (120, 100, 90)).save(root / 'images' / 'train' / 'sample.jpg')
+            ann = {'imageWidth': 64, 'imageHeight': 64, 'imageName': 'sample.jpg',
+                   'imagePath': 'images/train/sample.jpg', 'split': 'train',
+                   'shapes': [{'label': 'Crack', 'shape_type': 'polygon',
+                               'points': [[10, 10], [50, 10], [50, 20], [10, 20]]},
+                              {'label': 'Rust', 'shape_type': 'polygon',
+                               'points': [[30, 10], [50, 10], [50, 20], [30, 20]]}]}
+            (root / 'annotations' / 'train' / 'sample.json').write_text(json.dumps(ann))
+            target, other, _ = load_labelme_class_mask(root / 'annotations' / 'train' / 'sample.json', 'Crack')
+            self.assertTrue(target[15, 20])
+            self.assertTrue(other[15, 40])
+            dataset = Dacl10kPatchDataset(root, class_id=0, patch_size=32, crops_per_image=1)
+            self.assertGreater(len(dataset), 0)
+            patch = dataset[0]
+            self.assertEqual(patch['image'].shape, (32, 32, 3))
+            self.assertEqual(patch['mask'].shape, (32, 32))
+
+
+class RendererModelTests(unittest.TestCase):
+    @unittest.skipUnless(__import__('importlib').util.find_spec('torch'), 'torch not installed locally')
+    def test_lightweight_renderer_preserves_physical_alpha_and_class(self):
+        from algorithm.renderer_model import make_model, TrainedPatternRenderer
+        model = make_model(4).eval()
+        renderer = TrainedPatternRenderer(model, 'tack_tunnel_data:40', 'synthetic', approved=True)
+        control = np.zeros((16, 16), dtype=np.float32)
+        control[8, 3:12] = 0.05
+        out = renderer.render({'class_key': 'tack_tunnel_data:40', 'control_alpha': control})
+        self.assertEqual(out['classKey'], 'tack_tunnel_data:40')
+        np.testing.assert_array_equal(out['rgba'][..., 3],
+                                      np.round(control * 255).astype(np.uint8))
+        with self.assertRaises(ValueError):
+            renderer.render({'class_key': 'tack_tunnel_data:160', 'control_alpha': control})
+
+
 if __name__ == '__main__':
     unittest.main()

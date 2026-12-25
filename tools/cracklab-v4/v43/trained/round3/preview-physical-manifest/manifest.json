@@ -1,0 +1,491 @@
+{
+  "schemaVersion": "4.3",
+  "algorithm": "v43.algorithm.two_stage",
+  "wallId": "demo-42",
+  "timeSec": 3.0,
+  "widthMm": 250.0,
+  "heightMm": 250.0,
+  "texelMm": 0.5,
+  "tileMm": 64,
+  "overlapMm": 8,
+  "wallOriginMm": [
+    0.0,
+    0.0
+  ],
+  "coordinates": {
+    "wall": {
+      "x": "right",
+      "y": "up",
+      "units": "mm",
+      "origin": "bottom-left"
+    },
+    "tile": {
+      "pngOrigin": "top-left",
+      "content": "non-overlapping owned region"
+    }
+  },
+  "classKeys": [
+    "tack_tunnel_data:40"
+  ],
+  "tiles": [
+    {
+      "index": 0,
+      "xMm": 0.0,
+      "yMm": 178.0,
+      "widthMm": 72.0,
+      "heightMm": 72.0,
+      "contentX": 0.0,
+      "contentY": 186.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 0,
+        "y": 0,
+        "width": 144,
+        "height": 144,
+        "contentX": 0,
+        "contentY": 0,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0000.png",
+      "classes": {}
+    },
+    {
+      "index": 1,
+      "xMm": 56.0,
+      "yMm": 178.0,
+      "widthMm": 80.0,
+      "heightMm": 72.0,
+      "contentX": 64.0,
+      "contentY": 186.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 112,
+        "y": 0,
+        "width": 160,
+        "height": 144,
+        "contentX": 16,
+        "contentY": 0,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0001.png",
+      "classes": {}
+    },
+    {
+      "index": 2,
+      "xMm": 120.0,
+      "yMm": 178.0,
+      "widthMm": 80.0,
+      "heightMm": 72.0,
+      "contentX": 128.0,
+      "contentY": 186.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 240,
+        "y": 0,
+        "width": 160,
+        "height": 144,
+        "contentX": 16,
+        "contentY": 0,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0002.png",
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 243,
+            "visible_pixels": 243,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 243,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      }
+    },
+    {
+      "index": 3,
+      "xMm": 184.0,
+      "yMm": 178.0,
+      "widthMm": 66.0,
+      "heightMm": 72.0,
+      "contentX": 192.0,
+      "contentY": 186.0,
+      "contentWidth": 58.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 368,
+        "y": 0,
+        "width": 132,
+        "height": 144,
+        "contentX": 16,
+        "contentY": 0,
+        "contentWidth": 116,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0003.png",
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 30,
+            "visible_pixels": 30,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 30,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      }
+    },
+    {
+      "index": 4,
+      "xMm": 0.0,
+      "yMm": 114.0,
+      "widthMm": 72.0,
+      "heightMm": 80.0,
+      "contentX": 0.0,
+      "contentY": 122.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 0,
+        "y": 112,
+        "width": 144,
+        "height": 160,
+        "contentX": 0,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0004.png",
+      "classes": {}
+    },
+    {
+      "index": 5,
+      "xMm": 56.0,
+      "yMm": 114.0,
+      "widthMm": 80.0,
+      "heightMm": 80.0,
+      "contentX": 64.0,
+      "contentY": 122.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 112,
+        "y": 112,
+        "width": 160,
+        "height": 160,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0005.png",
+      "classes": {}
+    },
+    {
+      "index": 6,
+      "xMm": 120.0,
+      "yMm": 114.0,
+      "widthMm": 80.0,
+      "heightMm": 80.0,
+      "contentX": 128.0,
+      "contentY": 122.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 240,
+        "y": 112,
+        "width": 160,
+        "height": 160,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0006.png",
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 44,
+            "visible_pixels": 44,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 44,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      }
+    },
+    {
+      "index": 7,
+      "xMm": 184.0,
+      "yMm": 114.0,
+      "widthMm": 66.0,
+      "heightMm": 80.0,
+      "contentX": 192.0,
+      "contentY": 122.0,
+      "contentWidth": 58.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 368,
+        "y": 112,
+        "width": 132,
+        "height": 160,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 116,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0007.png",
+      "classes": {}
+    },
+    {
+      "index": 8,
+      "xMm": 0.0,
+      "yMm": 50.0,
+      "widthMm": 72.0,
+      "heightMm": 80.0,
+      "contentX": 0.0,
+      "contentY": 58.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 0,
+        "y": 240,
+        "width": 144,
+        "height": 160,
+        "contentX": 0,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0008.png",
+      "classes": {}
+    },
+    {
+      "index": 9,
+      "xMm": 56.0,
+      "yMm": 50.0,
+      "widthMm": 80.0,
+      "heightMm": 80.0,
+      "contentX": 64.0,
+      "contentY": 58.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 112,
+        "y": 240,
+        "width": 160,
+        "height": 160,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0009.png",
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 8,
+            "visible_pixels": 8,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 8,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      }
+    },
+    {
+      "index": 10,
+      "xMm": 120.0,
+      "yMm": 50.0,
+      "widthMm": 80.0,
+      "heightMm": 80.0,
+      "contentX": 128.0,
+      "contentY": 58.0,
+      "contentWidth": 64.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 240,
+        "y": 240,
+        "width": 160,
+        "height": 160,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0010.png",
+      "classes": {}
+    },
+    {
+      "index": 11,
+      "xMm": 184.0,
+      "yMm": 50.0,
+      "widthMm": 66.0,
+      "heightMm": 80.0,
+      "contentX": 192.0,
+      "contentY": 58.0,
+      "contentWidth": 58.0,
+      "contentHeight": 64.0,
+      "pixels": {
+        "x": 368,
+        "y": 240,
+        "width": 132,
+        "height": 160,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 116,
+        "contentHeight": 128
+      },
+      "file": "tiles/tile_0011.png",
+      "classes": {}
+    },
+    {
+      "index": 12,
+      "xMm": 0.0,
+      "yMm": 0.0,
+      "widthMm": 72.0,
+      "heightMm": 66.0,
+      "contentX": 0.0,
+      "contentY": 0.0,
+      "contentWidth": 64.0,
+      "contentHeight": 58.0,
+      "pixels": {
+        "x": 0,
+        "y": 368,
+        "width": 144,
+        "height": 132,
+        "contentX": 0,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 116
+      },
+      "file": "tiles/tile_0012.png",
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 167,
+            "visible_pixels": 167,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 167,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      }
+    },
+    {
+      "index": 13,
+      "xMm": 56.0,
+      "yMm": 0.0,
+      "widthMm": 80.0,
+      "heightMm": 66.0,
+      "contentX": 64.0,
+      "contentY": 0.0,
+      "contentWidth": 64.0,
+      "contentHeight": 58.0,
+      "pixels": {
+        "x": 112,
+        "y": 368,
+        "width": 160,
+        "height": 132,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 116
+      },
+      "file": "tiles/tile_0013.png",
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 8,
+            "visible_pixels": 8,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 8,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      }
+    },
+    {
+      "index": 14,
+      "xMm": 120.0,
+      "yMm": 0.0,
+      "widthMm": 80.0,
+      "heightMm": 66.0,
+      "contentX": 128.0,
+      "contentY": 0.0,
+      "contentWidth": 64.0,
+      "contentHeight": 58.0,
+      "pixels": {
+        "x": 240,
+        "y": 368,
+        "width": 160,
+        "height": 132,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 128,
+        "contentHeight": 116
+      },
+      "file": "tiles/tile_0014.png",
+      "classes": {}
+    },
+    {
+      "index": 15,
+      "xMm": 184.0,
+      "yMm": 0.0,
+      "widthMm": 66.0,
+      "heightMm": 66.0,
+      "contentX": 192.0,
+      "contentY": 0.0,
+      "contentWidth": 58.0,
+      "contentHeight": 58.0,
+      "pixels": {
+        "x": 368,
+        "y": 368,
+        "width": 132,
+        "height": 132,
+        "contentX": 16,
+        "contentY": 16,
+        "contentWidth": 116,
+        "contentHeight": 116
+      },
+      "file": "tiles/tile_0015.png",
+      "classes": {}
+    }
+  ],
+  "snapshotDigest": "3c9305a3d589f74e6da2fdd45d5ca641a9f85752742eda028262f7d93576fbe3"
+}

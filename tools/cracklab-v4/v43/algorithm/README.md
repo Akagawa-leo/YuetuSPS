@@ -72,8 +72,20 @@
 ### 3. 当前状态
 
 - **算法和可执行基线已有**：阶段一真实 manifest 读取、局部坐标/约束、映射注册；阶段二亚像素宽度控制、分块、按类别渲染注册、独立掩膜验收、失败回退和 PNG/manifest 导出，全部有测试。
-- **按数据集×官方类别分别训练的图样模型还没有**：TTD 只有裂缝正样本子集，dacl10k 官方下载当前不可用；`appearance.py` 保留模型 B 的离线接口，但没有生成权重。默认所有类别走确定性宽度渲染；训练好且通过验收的模型才允许注册到 `PatternRendererRegistry`。
+- **按类别图样渲染训练代码已补上**：`renderer_data.py`（从官方 TTD CSV／索引掩膜，或 dacl10k LabelMe 多边形单独生成每类 patch）、`renderer_model.py`（轻量条件 U-Net，预测裂缝局部 RGB 与可见门控）、`train_renderer.py`（单类训练/验证/测试+验收保存）。
+- **TTD 全量 3,774 图像/掩膜已下载并验证可读**（本地 `/tmp/ttd-git` 与 GPU `/root/data/TTD`，GPU 上 3774 张图像、3774 张掩膜，无损坏）；但只有官方分类 CSV 覆盖的 1,515 张图具有官方 split，因此按官方划分的 Water/Leaching 训练样本很少。TTD 的官方 split 仍保留原样，未把未标 split 的图像偷放进来。
+- **已实际训练 TTD Crack 类**（`trained/round3/ttd-crack`）：官方 TTD 758 张裂缝正样本图像裁剪为 2047/584/307 个 train/val/test patch；20 epochs RTX 4080 SUPER 约 1 分 53 秒；测试 patch 掩膜 IoU≈0.9997、验收覆盖/精度≈1.0、颜色 L1≈0.10。模型输出**不改变物理覆盖率 alpha**，只替换支撑内 RGB/纹理；在真实物理 manifest 上 6 个有裂缝瓦片均被 learned renderer 接受、0 次回退。颜色误差和未做视觉盲评意味着这只是轻量基线，不当作真实感成绩。
+- **TTD Water、Leaching 也已各自单独训练了基线**（`trained/round3/ttd-water`、`ttd-leaching`）：Water 官方 split 裁剪 127/64/24 patches，测试掩膜 IoU≈0.987、RGB L1≈0.061，按当前阈值批准；Leaching 91/20/24 patches，测试掩膜 IoU≈0.922 但 RGB L1≈0.185 超过 0.12 阈值，**未批准**。这两类官方 split 只有 6 张测试图，样本太少，不能据此声称泛化效果。其余 TTD 类别（本数据集只有 3 类）和 **dacl10k 19 类**仍无训练权重：dacl10k 官方 S3/旧 GigaMove 均不可用，未用第三方镜像。默认缺失/未批准类别仍走确定性宽度渲染。
 - 真实测试样例：`/mnt/d/UnityTestCache/v43-algorithm-demo/manifest.json` 可由现有 `v43-demo/loaded/manifest.json` 通过本算法导出（11 条分支、108 个物理裂段、16 个瓦片，其中 6 个有可见裂缝）；输出字段与现有 V4.3 Unity 墙面读取器兼容。
+
+## 按类别训练命令
+
+```powershell
+python v43/algorithm/train_renderer.py --dataset tack_tunnel_data --class-id 40   --root D:/data/TTD --output D:/runs/round3/ttd-crack --epochs 20 --device cuda --seed 43 --approve-on-pass
+# 换 --class-id 160 / 200 即分别训练 Water / Leaching；dacl10k 用 --dataset dacl10k 与官方 LabelMe 目录
+```
+
+训练脚本只接受一个 `(dataset, raw class id)`，分别保存权重和报告；验收包括 patch 掩膜 IoU、独立掩膜覆盖率/精度和 RGB L1 阈值（当前 0.12）。违反阈值的模型（如 Leaching）保存为未批准，不注册到正式显示。
 
 ## 最小调用示例
 
