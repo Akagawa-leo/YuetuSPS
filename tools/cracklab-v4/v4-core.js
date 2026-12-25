@@ -41,6 +41,12 @@
   };
 
   const DIRS8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const ENERGY_DIRS = [];
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+    if ((!x && !y) || Math.max(Math.abs(x), Math.abs(y)) > 5) continue;
+    if (gcd(Math.abs(x), Math.abs(y)) === 1) ENERGY_DIRS.push([x, y]);
+  }
   const WIDE_DIRS = DIRS8.concat([[2,1],[3,1],[3,2]].flatMap(([x,y]) =>
     [[x,y],[y,x],[-x,y],[-y,x],[x,-y],[y,-x],[-x,-y],[-y,-x]]));
   const keyOf = (u, v) => Math.min(u, v) * S + Math.max(u, v);
@@ -65,6 +71,12 @@
       crackDamage: 0.70,
       crackStressFraction: 0.30,
       maxSeedsBlockRadius: 30,
+      pathPolicy: 'legacy',
+      mixedModeWeight: 0.25,
+      beamDepth: 3,
+      beamWidth: 6,
+      turnPenalty: 0.08,
+      aggregateDriveFactor: 1.15,
       maxSubstep: 0.125,
       maxSolveIterations: 1200,
       solveRelTol: 1e-7,
@@ -163,6 +175,10 @@
       this.length = 0;
       this.events = [];
       this._siteBlocked = false;
+      this.pathPolicy = opts.pathPolicy === 'energy' ? 'energy' : 'legacy';
+      this._dirs = this.pathPolicy === 'energy' ? ENERGY_DIRS :
+        (opts.pathStencil === 'wide' ? DIRS8.concat([[2,1],[3,1],[3,2]].flatMap(([x,y]) =>
+          [[x,y],[y,x],[-x,y],[-y,x],[x,-y],[y,-x],[-x,-y],[-y,-x]])) : DIRS8);
 
       // energies (N*mm)
       this.bulkDissipation = 0;
@@ -860,6 +876,7 @@
       const [x, y] = xyOf(u);
       const a = x + i, b = y + j;
       if (a < 0 || b < 0 || a >= N || b >= N) return false;
+      if (this.options.pathPolicy === 'energy') return true; // aggregate is a high-energy path, not an absolute barrier
       if (this.mat[u] === 2 || this.mat[b * N + a] === 2) return false;
       if (this.options.pathStencil === 'wide') {
         // Conservative supercover: the segment may not intersect an aggregate pixel square.
@@ -891,15 +908,38 @@
       const s = this._stressAt(mx, my);
       const snn = nx * nx * s[0] + ny * ny * s[1] + 2 * nx * ny * s[2];
       const s1 = (s[0] + s[1]) * 0.5 + Math.hypot((s[0] - s[1]) * 0.5, s[2]);
+      const tx = dx / l, ty = dy / l;
+      // Complete local in-plane tensor on the candidate crack plane: normal + mode-II shear.
+      const tau = nx * tx * s[0] + ny * ty * s[1] + (nx * ty + ny * tx) * s[2];
       const d = this._damageAt(mx, my);
-      const ft = Math.min(this.ftfine[u], this.ftfine[v]);
-      return { l, nx, ny, mx, my, snn, s1, d, ft };
+      let ft = Math.min(this.ftfine[u], this.ftfine[v]);
+      let gf = 0.5 * (this.Gffine[u] + this.Gffine[v]);
+      let aggregateFraction = 0;
+      if (this.options.pathPolicy === 'energy') {
+        const steps = Math.max(1, Math.ceil(l * 2));
+        let agg = 0;
+        for (let k = 0; k < steps; k++) {
+          const t = (k + 0.5) / steps;
+          const ix = Math.min(N - 1, Math.max(0, Math.floor(x + dx * t)));
+          const iy = Math.min(N - 1, Math.max(0, Math.floor(y + dy * t)));
+          if (this.mat[iy * N + ix] === 2) agg++;
+        }
+        aggregateFraction = agg / steps;
+        if (aggregateFraction > 0) {
+          const pAgg = aggregateFraction;
+          ft = (1 - pAgg) * ft + pAgg * 12;
+          gf = (1 - pAgg) * gf + pAgg * 0.2;
+        }
+      }
+      return { l, nx, ny, tx, ty, mx, my, snn, tau, s1, d, ft, gf, aggregateFraction };
     }
 
     _candidateReady(u, v) {
       const id = keyOf(u, v);
       if (this.edgeMap.has(id)) return null;
       const [x1, y1] = xyOf(u), [x2, y2] = xyOf(v);
+      if (this.options.pathPolicy === 'energy' &&
+          (x1 === 0 || y1 === 0 || x1 === N-1 || y1 === N-1 || x2 === 0 || y2 === 0 || x2 === N-1 || y2 === N-1)) return null;
       const a = [x1, y1], b = [x2, y2];
       // geometric crossing with existing edges (no crossing through existing segments)
       for (const h of this.edges) {
@@ -918,12 +958,29 @@
       }
       const info = this._edgeInfo(u, v);
       const dCrit = this.options.crackDamage;
+      info.id = id; info.u = u; info.v = v;
+      if (this.options.pathPolicy === 'energy') {
+        const agg = info.aggregateFraction >= 0.05;
+        // Mode-II contributes only to the part of the candidate plane not already loaded in pure mode I.
+        // This prevents a mixed-mode bonus from overwhelming the maximum normal-stress orientation.
+        const normalPart = Math.max(0, info.snn);
+        const shearPart = info.snn > 0 && info.s1 > 0 ?
+          this.options.mixedModeWeight * Math.abs(info.tau) * Math.max(0, 1 - info.snn / info.s1) : 0;
+        const drive = normalPart + shearPart;
+        const residualFt = info.ft * (1 - info.d) * 0.25;
+        const aggregatePass = agg && drive >= this.options.aggregateDriveFactor * 12 && info.d < dCrit;
+        if (info.d < dCrit && !aggregatePass) return null;
+        if (drive <= residualFt || info.s1 <= 0 || info.snn < this.options.crackStressFraction * info.s1) return null;
+        info.drive = drive;
+        info.rate = Math.max(0, drive - residualFt) ** 2 /
+          Math.max(1e-12, info.gf * (1 - 0.6 * info.d + 2.0 * info.aggregateFraction)) *
+          Math.max(0.05, info.d - dCrit + 0.05);
+        return info;
+      }
       if (info.d < dCrit) return null;
       const residualFt = info.ft * (1 - info.d) * 0.25;
       if (info.snn <= Math.max(residualFt, 0)) return null;
       if (info.s1 <= 0 || info.snn < this.options.crackStressFraction * info.s1) return null;
-      info.id = id;
-      info.u = u; info.v = v;
       info.rate = Math.max(0, info.snn / Math.max(1e-9, info.ft)) * (info.d - dCrit + 0.05);
       return info;
     }
@@ -996,12 +1053,56 @@
       return e;
     }
 
+    _beamPick(tip, directions) {
+      const depth = Math.min(4, Math.max(1, Math.floor(this.options.beamDepth || 1)));
+      const width = Math.min(12, Math.max(1, Math.floor(this.options.beamWidth || 1)));
+      const turnLimit = Math.min(0.3, Math.max(0, this.options.turnPenalty || 0));
+      const dotLimit = -0.35; // reject only sharp reversals; normal turning is not blocked
+      let states = [{ u: tip.u, prev: [tip.i, tip.j], path: [tip.u], len: 0, val: 0, first: null }];
+      let best = null, bestVal = -Infinity;
+      for (let level = 0; level < depth && states.length; level++) {
+        const next = [];
+        for (const state of states) {
+          for (const [i, j] of directions) {
+            if (level === 0 && i * tip.i + j * tip.j < 0) continue;
+            const l = Math.hypot(i, j), pl = Math.hypot(state.prev[0], state.prev[1]);
+            const cos = (state.prev[0] * i + state.prev[1] * j) / Math.max(1e-12, pl * l);
+            if (cos < dotLimit) continue;
+            const v = state.u + i + j * N;
+            if (state.path.includes(v) || !this._clearEdge(state.u, i, j)) continue;
+            // Reject geometrical crossings with temporary path segments (not yet committed edges).
+            let crossing = false;
+            for (let k = 0; k + 1 < state.path.length; k++) {
+              const a = xyOf(state.path[k]), b = xyOf(state.path[k + 1]), c = xyOf(state.u), d = xyOf(v);
+              const c1 = cross2(a,b,c), c2 = cross2(a,b,d), c3 = cross2(c,d,a), c4 = cross2(c,d,b);
+              if (c1 * c2 < 0 && c3 * c4 < 0) { crossing = true; break; }
+            }
+            if (crossing) continue;
+            const info = this._candidateReady(state.u, v);
+            if (!info) continue;
+            const angle = Math.acos(Math.min(1, Math.max(-1, cos)));
+            const contribution = info.rate * (1 - turnLimit * angle / Math.PI);
+            const len = state.len + info.l;
+            const val = (state.val * state.len + contribution * info.l) / len;
+            const item = { u: v, prev: [i, j], path: state.path.concat(v), len, val, first: state.first || info };
+            next.push(item);
+            if (level === depth - 1 || !next.length) { /* evaluated after loop below */ }
+          }
+        }
+        if (!next.length) break;
+        next.sort((a, b) => b.val - a.val || a.first.id - b.first.id);
+        for (const state of next) if (state.val > bestVal) { bestVal = state.val; best = state.first; }
+        states = next.slice(0, width);
+      }
+      return best;
+    }
+
     _updateCracks() {
       // Must run AFTER damage update. Source limited by maxSeeds; tips limited by geometry/material/damage.
       const maxSeeds = Math.max(0, Math.floor(this.options.maxSeeds));
       let added = 0;
       const readySources = [];
-      const directions = this.options.pathStencil === 'wide' ? WIDE_DIRS : DIRS8;
+      const directions = this._dirs;
       if (this.roots < maxSeeds) {
         for (const site of this.sites) {
           if (site === undefined || this.blockedSites.has(site)) continue;
@@ -1012,14 +1113,16 @@
             if (info) readySources.push(info);
           }
         }
-        readySources.sort((a, b) => b.rate - a.rate || a.id - b.id);
+        const centreRank = info => { const [px,py]=xyOf(info.u); return Math.hypot(px-125,py-125); };
+        readySources.sort((a, b) => b.rate - a.rate ||
+          (this.options.pathPolicy === 'energy' ? centreRank(a) - centreRank(b) : a.id - b.id));
       }
 
       // initiate sources (one per candidate location; blocked radius separates them)
       for (const info of readySources) {
         if (this.roots >= maxSeeds) break;
         if (this.blockedSites.has(info.u) || this.edgeMap.has(info.id)) continue;
-        if (this.options.pathStencil === 'wide' && !this._candidateReady(info.u,info.v)) continue;
+        if ((this.options.pathStencil === 'wide' || this.options.pathPolicy === 'energy') && !this._candidateReady(info.u,info.v)) continue;
         this.roots++;
         this._fireCrack(info, this.roots, null);
         added++;
@@ -1029,7 +1132,10 @@
       const nextTips = [];
       const branchCandidates = [];
       for (const tip of this.tips) {
-        if (this.tips.indexOf(tip) === -1) { /* stale, skip */ }
+        const [tipX, tipY] = xyOf(tip.u);
+        if (this.options.pathPolicy === 'energy' && (tipX === 0 || tipY === 0 || tipX === N - 1 || tipY === N - 1)) {
+          nextTips.push(tip); continue; // reached the external specimen boundary: stop, do not bounce along it
+        }
         const choices = [];
         for (const [i, j] of directions) {
           if (i * tip.i + j * tip.j < 0) continue; // no reversal into previous segment
@@ -1042,7 +1148,8 @@
         }
         if (!choices.length) { nextTips.push(tip); continue; }
         choices.sort((a, b) => b.rate - a.rate || a.id - b.id);
-        const best = choices[0];
+        const best = this.options.pathPolicy === 'energy' ? (this._beamPick(tip, directions) || choices[0]) : choices[0];
+        if (!best) { nextTips.push(tip); continue; }
         this._createEdge(best, tip.root, null, 'crack');
         const dx = best.v % N - best.u % N, dy = Math.floor(best.v / N) - Math.floor(best.u / N);
         nextTips.push({ u: best.v, i: dx, j: dy, root: tip.root });
@@ -1050,9 +1157,9 @@
         // branch if secondary direction sufficiently oblique and branch enabled
         if (this.options.branch && this.branches < this.options.maxBranches && choices.length > 1) {
           const cosMin = Math.SQRT1_2;
-          const q = choices.find(c => c !== best && (dx * (c.v % N - c.u % N) + dy * (Math.floor(c.v / N) - Math.floor(c.u / N))) /
+          const q = choices.find(c => c.id !== best.id && (dx * (c.v % N - c.u % N) + dy * (Math.floor(c.v / N) - Math.floor(c.u / N))) /
             (best.l * c.l) <= cosMin);
-          if (q && (this.options.pathStencil !== 'wide' || this._candidateReady(q.u,q.v))) {
+          if (q && ((this.options.pathStencil !== 'wide' && this.options.pathPolicy !== 'energy') || this._candidateReady(q.u,q.v))) {
             const bc = this._createEdge(q, tip.root, null, 'crack');
             const qx = q.v % N - q.u % N, qy = Math.floor(q.v / N) - Math.floor(q.u / N);
             nextTips.push({ u: q.v, i: qx, j: qy, root: tip.root });
@@ -1218,7 +1325,7 @@
         this._fatiguePendingCycles = 0;
       }
       const end = this.time + dt;
-      const hMax = Math.max(1e-5, this.options.maxSubstep || 0.125);
+      let hMax = Math.max(1e-5, this.options.maxSubstep || 0.125);
       let remaining = dt;
       let guard = 0;
       while (remaining > 1e-12 && guard++ < 1e7) {

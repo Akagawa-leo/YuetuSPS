@@ -1,0 +1,110 @@
+{
+  "angles": [
+    {
+      "degrees": 0,
+      "legacyErrorDeg": 0,
+      "energyErrorDeg": 6.337997879474242
+    },
+    {
+      "degrees": 15,
+      "legacyErrorDeg": 15,
+      "energyErrorDeg": 2.380667577494011
+    },
+    {
+      "degrees": 30,
+      "legacyErrorDeg": 14.999999999999996,
+      "energyErrorDeg": 9.136289328040592
+    },
+    {
+      "degrees": 45,
+      "legacyErrorDeg": 4.4150594849596425,
+      "energyErrorDeg": 6.629449087142753
+    },
+    {
+      "degrees": 60,
+      "legacyErrorDeg": 17.253316572335017,
+      "energyErrorDeg": 9.562397840755185
+    },
+    {
+      "degrees": 75,
+      "legacyErrorDeg": 15,
+      "energyErrorDeg": 3.135464365857836
+    },
+    {
+      "degrees": 90,
+      "legacyErrorDeg": 0,
+      "energyErrorDeg": 6.337997879474242
+    },
+    {
+      "degrees": 105,
+      "legacyErrorDeg": 15,
+      "energyErrorDeg": 2.967926498876439
+    },
+    {
+      "degrees": 120,
+      "legacyErrorDeg": 14.999999999999995,
+      "energyErrorDeg": 0.9637565320735177
+    },
+    {
+      "degrees": 135,
+      "legacyErrorDeg": 0,
+      "energyErrorDeg": 4.397639556502964
+    },
+    {
+      "degrees": 150,
+      "legacyErrorDeg": 16.471686494986542,
+      "energyErrorDeg": 0.9637565320735177
+    },
+    {
+      "degrees": 165,
+      "legacyErrorDeg": 15,
+      "energyErrorDeg": 2.380667577494006
+    },
+    {
+      "degrees": 180,
+      "legacyErrorDeg": 0,
+      "energyErrorDeg": 6.337997879474242
+    }
+  ],
+  "direction": {
+    "legacyMeanErrorDeg": 9.856927888637017,
+    "energyMeanErrorDeg": 4.733231425748735,
+    "legacyMaxErrorDeg": 17.253316572335017,
+    "energyMaxErrorDeg": 9.562397840755185
+  },
+  "mixedShear": {
+    "positiveTangentDeg": 129.80679529555252,
+    "negativeTangentDeg": 45
+  },
+  "morphology": {
+    "legacy": {
+      "ms": 494.3169680000001,
+      "edges": 53,
+      "lengthMm": 56.31370849898477,
+      "uniqueDirections": 3,
+      "aggregateEnds": 0,
+      "damageMean": 0.46761171819974473
+    },
+    "energy": {
+      "ms": 646.5371130000003,
+      "edges": 45,
+      "lengthMm": 121.2875722934131,
+      "uniqueDirections": 15,
+      "aggregateEnds": 7,
+      "damageMean": 0.4676111547101617
+    },
+    "maxStressDifferenceMPa": 13.626394023399019
+  },
+  "reproducibleAndRestored": true,
+  "performance": {
+    "legacyMs": 494.3169680000001,
+    "energyMs": 646.5371130000003,
+    "relativeTime": 1.3079403598381034,
+    "config": {
+      "beamDepth": 3,
+      "beamWidth": 6,
+      "directions": 80,
+      "note": "Directions are primitive integer vectors in [-5,5]"
+    }
+  }
+}
