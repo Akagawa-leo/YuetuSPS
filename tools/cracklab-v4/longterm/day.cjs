@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {CrackLabV4}=require('../v4-core.js');
 const rate={creepRate:2e-8,degradationRate:2e-6};
-const solver=new CrackLabV4({seed:42,pressure:.12,maxSeeds:3,nonlocal:true,maxSubstep:3600,
+const solver=new CrackLabV4({seed:42,pressure:.12,maxSeeds:3,nonlocal:true,maxSubstep:3600,pathPolicy:'energy',
  longTerm:{creep:true,degradation:true,...rate}});
 const history=[];
 for(let hour=0;hour<=24;hour++){
