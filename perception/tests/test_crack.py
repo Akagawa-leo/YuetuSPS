@@ -84,7 +84,7 @@ class CrackTests(unittest.TestCase):
     def test_existing_project_model_runs_on_project_texture(self):
         detector = CrackDetector(MODEL)
         self.assertIsNone(detector.load_error)
-        image = cv2.imread(str(ROOT / 'Assets' / 'Data' / 'Flaw' / 'Crack' / '裂缝12.png'))
+        image = cv2.imdecode(np.fromfile(str(ROOT / 'Assets' / 'Data' / 'Flaw' / 'Crack' / '裂缝12.png'), dtype=np.uint8), cv2.IMREAD_COLOR)
         self.assertIsNotNone(image)
         out = detector.analyze(image)
         self.assertEqual(out['status'], 'ready')

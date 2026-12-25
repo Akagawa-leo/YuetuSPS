@@ -302,7 +302,7 @@ public sealed class OperatorAnnotations : MonoBehaviour
         if (font) text.font = font;
         text.fontSize = size;
         text.alignment = alignment;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         text.overflowMode = TextOverflowModes.Ellipsis;
         text.richText = false;
         text.raycastTarget = false;

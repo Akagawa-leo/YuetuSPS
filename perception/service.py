@@ -195,16 +195,27 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(404, {'error': 'unknown_route'})
 
+    def _drain_small_body(self):
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if 0 < size <= 65536:
+                self.rfile.read(size)
+        except Exception:
+            pass
+
     def do_POST(self):
         route = urlsplit(self.path)
         visual = route.path == '/perception/frame'
         if not visual and route.path != '/perception/audio':
+            self._drain_small_body()
             self.reply(404, {'error': 'unknown_route'})
             return
         types = ('image/jpeg', 'image/png') if visual else ('application/octet-stream',)
         if self.headers.get_content_type() not in types:
+            self._drain_small_body()
             self.reply(415, {'error': 'unsupported_content_type'})
             return
+        body_read = False
         try:
             query = _query(route.query)
             if 'is_test_fixture' in query:
@@ -223,6 +234,7 @@ class Handler(BaseHTTPRequestHandler):
                 if size // (4 * channels) > rate:
                     raise ValueError('send no more than one second of PCM per request')
             payload = self.rfile.read(size)
+            body_read = True
             if len(payload) != size:
                 raise ValueError('truncated payload')
             if visual:
@@ -244,6 +256,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(408, {'error': 'request_timeout'})
             return
         except (ValueError, KeyError) as exc:
+            if not body_read:
+                self._drain_small_body()
             self.reply(400, {'error': str(exc)})
             return
         self.reply(202 if accepted else 409, {'accepted': accepted, 'sample_id': meta['sample_id']})
