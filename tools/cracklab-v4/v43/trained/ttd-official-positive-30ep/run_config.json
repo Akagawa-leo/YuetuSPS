@@ -1,0 +1,24 @@
+{
+  "pipeline": "V4.3 experimental model A (1D Conv signed normal-offset predictor)",
+  "dataset": "TACK-project/TACK_Tunnel_Data official Hugging Face dataset",
+  "license": "CC BY-NC 4.0 (non-commercial, attribution required)",
+  "subset": "official split rows with target=1 (crack positives) from TA/TB/TC train/val/test CSV; 758 images of the full dataset, not the full dataset",
+  "split_source": "official; 133 camera-tile groups overlap official splits and are reported, not hidden",
+  "images_total": 758,
+  "images_line_supervision": 677,
+  "images_region_reference": 70,
+  "pairs": 6906,
+  "pairs_train_val_test": [4866, 1266, 774],
+  "units": "pixel offsets only; no physical millimetre scale",
+  "seed": 43,
+  "epochs": 30,
+  "optimizer": "Adam, lr=1e-3",
+  "device": "NVIDIA GeForce RTX 4080 SUPER 32 GB (torch 2.5.1+cu124); approximate wall time 4-5 minutes",
+  "model_file": "model.json (134 KB; custom JSON weights, no pickle)",
+  "commands": [
+    "python v43/prepare_ttd.py /root/data/TTD /root/data/ttd-prepared --positive-only",
+    "python v43/shape.py /root/data/ttd-prepared/pairs/pairs.jsonl /root/runs/v43-shape --epochs 30 --device cuda --seed 43",
+    "python v43/eval_shape.py /root/data/ttd-prepared/pairs/pairs.jsonl /root/runs/v43-shape/model.json /root/runs/v43-shape/eval_shape_report.json --split test --device cpu"
+  ],
+  "outcome": "MAE improves vs coarse baseline but predicted turn/tortuosity distribution remains much closer to coarse than true fine skeleton; not approved for production or enabled in default display export"
+}

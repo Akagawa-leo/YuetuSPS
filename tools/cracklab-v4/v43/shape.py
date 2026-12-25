@@ -41,16 +41,17 @@ def read_pairs(path):
 
 
 def partition(records):
-    groups, images = {}, {}
+    group_rows, images = {}, {}
     splits = {'train': [], 'val': [], 'test': []}
     for row in records:
         split = {'validation': 'val'}.get(row.get('split'), row.get('split'))
         dataset, group, image = row.get('dataset'), row.get('group'), row.get('image_id')
         if split not in splits or not dataset or group is None or image is None:
             raise ValueError('every pair requires dataset, group, image_id and train/val/test split')
-        for table,key in ((groups,(dataset,str(group))),(images,(dataset,str(image)))):
-            if table.setdefault(key,split) != split:
-                raise ValueError(f'data leakage: {key} appears in multiple splits')
+        group_key = (dataset, str(group))
+        group_rows.setdefault(group_key, []).append((split, bool(row.get('source_split'))))
+        if images.setdefault((dataset, str(image)), split) != split:
+            raise ValueError(f'data leakage: image {image} appears in multiple splits')
         if row.get('units') != 'px':
             raise ValueError('shape supervision requires pixel units, not physical opening')
         xy = row['coarse_xy']
@@ -63,6 +64,9 @@ def partition(records):
         if len(target) > 2:
             target[0] = target[-1] = 0.0
             splits[split].append((features(xy), target))
+    for key, entries in group_rows.items():
+        if len({split for split, _ in entries}) > 1 and not all(official for _, official in entries):
+            raise ValueError(f'data leakage: group {key} appears in multiple splits')
     return splits
 
 
@@ -131,8 +135,7 @@ def train(args):
     (out/'report.json').write_text(json.dumps(report, indent=2, allow_nan=False), encoding='utf-8')
 
 
-def predict_pixels(points, model_path):
-    """Experimental pixel-scale predictor; exporter owns topology/unit guards."""
+def load_model(model_path, device='cpu'):
     import torch
     from torch import nn
     data = json.loads(Path(model_path).read_text(encoding='utf-8'))
@@ -140,13 +143,23 @@ def predict_pixels(points, model_path):
         raise ValueError('incompatible shape model')
     model = _network(nn)
     model.load_state_dict({k:torch.tensor(v) for k,v in data['weights'].items()})
-    model.eval()
+    model.to(torch.device(device)).eval()
+    return model
+
+
+def predict_with_model(model, points, device='cpu'):
+    import torch
     with torch.inference_mode():
-        offsets = model(torch.tensor(features(points),dtype=torch.float32).T.unsqueeze(0)).flatten().tolist()
+        offsets = model(torch.tensor(features(points),dtype=torch.float32,device=torch.device(device)).T.unsqueeze(0)).flatten().tolist()
     if not all(map(math.isfinite, offsets)):
         raise ValueError('non-finite predicted offsets')
     offsets[0] = offsets[-1] = 0.0
     return offsets
+
+
+def predict_pixels(points, model_path):
+    """Experimental pixel-scale predictor; exporter owns topology/unit guards."""
+    return predict_with_model(load_model(model_path), points)
 
 
 def main():

@@ -1112,6 +1112,7 @@ def resolve_splits_and_groups(
     loaded: dict[str, Any],
     split_ratios: Iterable[float] = (0.70, 0.15, 0.15),
     split_seed: int = 43,
+    allow_official_group_overlap: bool = False,
 ) -> dict[str, Any]:
     samples = loaded["samples"]
     for sample in samples:
@@ -1164,19 +1165,23 @@ def resolve_splits_and_groups(
     for sample in samples:
         group_splits[sample["group"]].add(sample["split"])
         image_splits[sample["image_id"]].add(sample["split"])
-    violations = []
-    for group, splits in group_splits.items():
-        if len(splits) > 1:
-            violations.append({"group": group, "splits": sorted(splits)})
-    for image_id, splits in image_splits.items():
-        if len(splits) > 1:
-            violations.append({"image_id": image_id, "splits": sorted(splits)})
-    if violations:
+    group_violations = [
+        {"group": group, "splits": sorted(splits)}
+        for group, splits in group_splits.items() if len(splits) > 1
+    ]
+    image_violations = [
+        {"image_id": image_id, "splits": sorted(splits)}
+        for image_id, splits in image_splits.items() if len(splits) > 1
+    ]
+    if image_violations or (group_violations and not (present and allow_official_group_overlap)):
         raise DataLeakageError(
-            f"split leakage detected (same group/image in multiple splits): {violations[:5]}"
+            f"split leakage detected (same group/image in multiple splits): "
+            f"{(image_violations + group_violations)[:5]}"
         )
     return {
         "split_source": split_source,
+        "official_group_overlap_allowed": bool(group_violations and present and allow_official_group_overlap),
+        "group_overlap_violations": group_violations,
         "group_source": sorted({sample["group_source"] for sample in samples}),
         "group_count": len(group_splits),
         "groups_per_split": {
@@ -1184,7 +1189,8 @@ def resolve_splits_and_groups(
             for split in sorted(VALID_SPLITS)
         },
         "group_split_map": {
-            group: next(iter(splits)) for group, splits in sorted(group_splits.items())
+            group: (next(iter(splits)) if len(splits) == 1 else "multiple")
+            for group, splits in sorted(group_splits.items())
         },
     }
 
@@ -2137,6 +2143,7 @@ def validate_pairs(pairs: Iterable[dict[str, Any]], tolerance: float = 1e-6) -> 
     """Validate the pair contract consumed by shape.py / train_shape.py."""
     rows = list(pairs)
     groups: dict[tuple[str, str], set[str]] = defaultdict(set)
+    official_groups: set[tuple[str, str]] = set()
     images: dict[tuple[str, str], set[str]] = defaultdict(set)
     split_counts: Counter = Counter()
     closed_count = 0
@@ -2188,18 +2195,23 @@ def validate_pairs(pairs: Iterable[dict[str, Any]], tolerance: float = 1e-6) -> 
                 )
         key = (str(row["dataset"]), str(row["group"]))
         groups[key].add(row["split"])
+        if row.get("source_split"):
+            official_groups.add(key)
         images[(str(row["dataset"]), str(row["image_id"]))].add(row["split"])
         split_counts[row["split"]] += 1
-        if row["split"] == "val" and row.get("source_split") == "validation":
-            pass
+    group_overlaps = []
     for key, splits in groups.items():
         if len(splits) > 1:
-            raise ValueError(f"group leakage in pairs: {key} appears in {sorted(splits)}")
+            if key in official_groups:
+                group_overlaps.append({"group": key, "splits": sorted(splits)})
+            else:
+                raise ValueError(f"group leakage in pairs: {key} appears in {sorted(splits)}")
     for key, splits in images.items():
         if len(splits) > 1:
             raise ValueError(f"image leakage in pairs: {key} appears in {sorted(splits)}")
     return {
         "pair_count": len(rows),
+        "official_group_overlaps": group_overlaps,
         "split_counts": dict(split_counts),
         "closed_pairs": closed_count,
         "max_reconstruction_error": max_reconstruction_error,
@@ -2318,6 +2330,8 @@ def _build_quality_report(
             "group_count": grouping["group_count"],
             "groups_per_split": grouping["groups_per_split"],
             "official_splits_preserved": grouping["split_source"] == "official",
+            "official_group_overlap_allowed": grouping.get("official_group_overlap_allowed", False),
+            "group_overlap_violations": grouping.get("group_overlap_violations", []),
             "leakage_violations": [],
         },
         "counts": {
@@ -2374,7 +2388,9 @@ def quality_report_markdown(report: dict[str, Any], config: dict[str, Any]) -> s
         f"- Taxonomy mapping verified: {report['taxonomy']['mapping_verified']}",
         f"- Crack mapping verified: {report['taxonomy']['crack_mapping_verified']}",
         f"- Split source: `{report['split_strategy']['split_source']}` "
-        f"(official preserved: {report['split_strategy']['official_splits_preserved']})",
+        f"(official preserved: {report['split_strategy']['official_splits_preserved']}; "
+        f"official group overlap allowed: {report['split_strategy'].get('official_group_overlap_allowed', False)}; "
+        f"overlapping groups: {len(report['split_strategy'].get('group_overlap_violations', []))})",
         f"- Images total: {counts['images_total']}, usable: {counts['images_usable']}",
         f"- Region appearance-reference images: {counts['images_region_reference']}",
         f"- Line-supervision images: {counts['images_line_supervision']}",
@@ -2496,6 +2512,7 @@ def prepare_dataset(
         loaded,
         split_ratios=cfg["split_ratios"],
         split_seed=int(cfg["split_seed"]),
+        allow_official_group_overlap=bool(cfg.get("allow_official_group_overlap", False)),
     )
     processed: list[dict[str, Any]] = []
     pairs: list[dict[str, Any]] = []

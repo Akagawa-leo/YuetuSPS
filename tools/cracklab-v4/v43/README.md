@@ -19,16 +19,19 @@ python v43/export.py D:/UnityTestCache/v43-demo/closed D:/UnityTestCache/v43-dem
 
 打开原工程和原场景，在想贴裂缝的墙面新建一个空物体，添加 **CrackLab → V4.3 Wall Preview**。该物体原点和朝向定义墙面坐标：本地 +X 向右、+Y 向上，单位米，默认沿本地 +Z 偏移 2 mm 避免 Z-fighting。建议缩放设为 1。`Bundle Directory` 填绝对路径 `D:\UnityTestCache\v43-demo\loaded` 后进入 Play。只绘制每个瓦片的内容区，邻接重叠边作为采样边界；同路径内容不变时复用纹理；切换时间由调用方以 `TryLoad(absoluteDirectory, out reason)` 载入另一个对应快照的目录。可自行给组件赋引用本项目 `CrackLab/WallPreviewV43` 着色器的材质（构建时防止着色器剔除）。默认不会附加到场景，也不会替换原时间轴。
 
-## 真实数据与模型接口（目前未训练）
+## 真实数据与训练结果
 
-- `python v43/dataset.py prepare --help`：只使用 dacl10k / TACK Tunnel Data（`tack_tunnel_data`）本地官方数据及元数据。选与实际本地数据吻合的 `coco`、`index_mask` 或 `yolo` 输入格式，填写官方版本、标注、分类/裂缝 ID 映射和源划分/区段组；找不到映射不推断类别。可生成质量报告、掩膜、骨架叠图和 `pairs.jsonl`。目前仅用明确标记的测试夹具验证，未生成真实数据集标签清单、可用样本统计或真实骨架叠图。
-- `python v43/shape.py <pairs.jsonl> <output> --validate-only` 检查数据契约及组/图片泄漏。去掉 `--validate-only`，安装 PyTorch 后可实验训练带粗线基线的 1D Conv。闭环由数据处理保留，但不用于此开放路径模型。像素偏移未经物理尺度标定，不用于生产显示。
-- `python v43/appearance.py handoff` 提供 ControlNet 训练交接配置；`run_localized(...)` 提供局部离线推理接口，只允许明确提供本地模型和独立测量可见掩膜，生成失败退回宽度控制图。当前无生成权重、无外观训练运行结果，也未把实验推理打开到默认导出链路；默认输出不使用学习细化或生成外观。
+- **TTD 已进行真实准备与模型 A 实验。** 只用官方 Hugging Face 数据 <https://huggingface.co/datasets/TACK-project/TACK_Tunnel_Data>（CC BY-NC 4.0）中 CSV 标为 `target=1` 的 758 个裂缝正样本：全部 758 可用，677 条线监督、70 条宽/区域掩膜只作外观参考，得到 6906 对骨架（4866/1266/774）。官方划分保留；133 个相机贴片组跨越官方划分，已报告而不掩盖。`prepare_ttd.py` 用索引掩膜 `40=Crack,160=Water,200=Leaching` 的原始映射制备数据。
+- 在 RTX 4080 SUPER 上以 seed 43、30 epochs 实际训练轻量 1D Conv（`shape.py`），权重和报告在 `trained/ttd-official-positive-30ep/`。**验证/测试像素偏移 MAE 相对粗线改善约 7.2%/7.4%，但测试预测平均转角 3.79° 对真实细线 11.70°（粗线 2.58°），曲折度 1.033 对真实 1.063（粗线 1.028）。** 误差降低但几乎没学到真实细小曲折，因此实验 **未获准用于显示或生产**，默认导出仍用物理骨架。`eval_shape.py` 给出分隧道、转角与曲折度报告；官方划分存在组重叠，结果不是留一隧道测试。
+- **dacl10k 未下载/未训练。** 官方 toolkit 所列 AWS S3 下载地址实测返回 `AllAccessDisabled`；官方 README 链接的 Voxel51 第三方 HF 镜像许可标为 cc-by-4.0（与官方 CC BY-NC 4.0 不一致），未擅自用于训练。当前数据脚本支持 COCO/索引 PNG/YOLO，不直接解析官方 LabelMe 多边形；后续需补转换并用获授权官方包重试。
+- `python v43/dataset.py prepare --help` 保留两套官方数据映射、质量报告、掩膜/叠图和 pair 导出；未把夹具或第三方镜像冒充真实数据集。
+- `python v43/appearance.py handoff` 提供模型 B ControlNet 训练交接配置；`run_localized(...)` 提供局部离线推理/拒收接口。**外观模型 B 未训练**：无生成权重、无 B/C/D 对照、未把实验推理接入默认导出。
+- `eval_shape.py` 对已保存模型报告像素误差/转角/曲折度；仅诊断，不写回求解器或显示。`python v43/evaluate.py` 对独立可见掩膜做像素 IoU/容差指标，不是准确率或真实感评分。
 - `python v43/evaluate.py <control.png> <独立可见掩膜.png> --radius-px 1` 报告对齐后的像素 IoU、容差召回/精确率和面积比；这不是盲评真实感、分支/宽度评价、四组 A–D 对照，或 YOLO 增强验证。当前只完成 A 组物理宽度显示的演示，不报告 B/C/D 结果。
 
 ## 本机验证
 
-- `python -m pytest v43 -q`：38 项通过。`node test.cjs --no-browser`：V4.0/V3.1 回归 10 项通过，浏览器检查跳过。`node tunnel42/test.cjs`：水网测试通过。
+- `python -m pytest v43 -q`：38 项通过（新增真实数据后本机 38 项；数据集专项 23 项另位于 `v43/tests/`）。`node test.cjs --no-browser`：V4.0/V3.1 回归 10 项通过，浏览器检查跳过。`node tunnel42/test.cjs`：水网测试通过。
 - 用真实 V4.0 求解器离线生成 1、3、4 秒快照：裂段数 40 → 108 → 108，当前最大开度约 0.00932 → 0.01015 → 0 mm。增长、卸载快照均可恢复，旧缓存只重写受影响的瓦片；本机演示目录 `D:\UnityTestCache\v43-demo\loaded`、`D:\UnityTestCache\v43-demo\closed`。
 - 新 Unity C# 脚本用 Unity 自带 Roslyn 和工程现有引用独立编译通过；项目已被另一个 Unity 实例打开，批处理导入被拒绝（退出码 21），没有关闭该实例，着色器与墙面 Play 模式仍待验证。
-- 本机未找到 TTD/dacl10k 正式图像与标注，也没有为该工程加载训练模型。未用其他数据集替代、未下载训练产物。
+- TTD 真实子集已下载到 GPU 机 `/root/data/TTD` 并制备于 `/root/data/ttd-prepared`，模型 A 产物在 GPU 机 `/root/runs/v43-shape/`，本地副本见 `trained/`。dacl10k 官方包当前不可达，未用镜像替代。首次 HfApi 批次下载遇到镜像限流，最终仅通过官方 HF resolve 获取正样本子集（758 对）；其他负样本/水渍/溶出样本未下载，不作为已训练数据。

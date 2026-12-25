@@ -32,6 +32,11 @@ class ShapeDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'leakage'):
             partition([pair(), pair('val', group='different')])
         self.assertEqual(len(partition([pair(), pair('test','different','other')])['test']), 1)
+        official = pair('val', image='other')
+        official['source_split'] = 'validation'
+        official_train = pair()
+        official_train['source_split'] = 'train'
+        self.assertEqual(len(partition([official_train, official])['val']), 1)
 
 
 class IndependentEvaluationTests(unittest.TestCase):
