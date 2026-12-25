@@ -9,11 +9,13 @@ public sealed class OperatorAnnotations : MonoBehaviour
     private struct Fault
     {
         public DecalObject Decal;
+        public GameObject Target;
         public string Label;
         public Color Color;
     }
 
     private static readonly Dictionary<DecalObject, Fault> faults = new Dictionary<DecalObject, Fault>();
+    private static readonly Dictionary<GameObject, Fault> meshFaults = new Dictionary<GameObject, Fault>();
     private readonly List<Marker> markers = new List<Marker>();
     private readonly Vector3[] corners = new Vector3[4];
     private readonly Vector3[] screenCorners = new Vector3[4];
@@ -39,6 +41,12 @@ public sealed class OperatorAnnotations : MonoBehaviour
     }
 
     public static void Untrack(DecalObject decal) => faults.Remove(decal);
+    public static void TrackMesh(GameObject target, string label, Color color)
+    {
+        if (!target) return;
+        meshFaults[target] = new Fault { Target = target, Label = label, Color = color };
+    }
+    public static void UntrackMesh(GameObject target) { if (target) meshFaults.Remove(target); }
 
     public static string ReadLabel(DecalObject decal) =>
         faults.TryGetValue(decal, out var fault) ? fault.Label : null;
@@ -144,6 +152,32 @@ public sealed class OperatorAnnotations : MonoBehaviour
                 Vector3 eye = camera.orthographic ? -camera.transform.forward : camera.transform.position - corners[0];
                 if (Vector3.Dot(normal, eye) <= 0f) continue;
                 if (!TryProject(camera, corners, screen.uvRect, out Rect box)) continue;
+                if (used == markers.Count) markers.Add(new Marker(this));
+                markers[used++].Show(box, fault.Label, fault.Color, layer.rect.size);
+            }
+            foreach (var fault in meshFaults.Values)
+            {
+                var go = fault.Target;
+                if (!go || !go.activeInHierarchy) continue;
+                var renderer = go.GetComponent<MeshRenderer>();
+                if (!renderer || !renderer.enabled) continue;
+                if ((camera.cullingMask & (1 << go.layer)) == 0) continue;
+                Bounds b = renderer.bounds;
+                Vector3 min = b.min, max = b.max;
+                Vector2 lo = new Vector2(float.PositiveInfinity, float.PositiveInfinity), hi = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+                bool any = false;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 p = new Vector3((k & 1) == 0 ? min.x : max.x, (k & 2) == 0 ? min.y : max.y, (k & 4) == 0 ? min.z : max.z);
+                    Vector3 vp = camera.WorldToViewportPoint(p);
+                    if (vp.z <= camera.nearClipPlane || vp.z >= camera.farClipPlane) continue;
+                    Vector2 uv = new Vector2((vp.x - screen.uvRect.x) / screen.uvRect.width, (vp.y - screen.uvRect.y) / screen.uvRect.height);
+                    lo = Vector2.Min(lo, uv); hi = Vector2.Max(hi, uv); any = true;
+                }
+                if (!any) continue;
+                lo = Vector2.Max(lo, Vector2.zero); hi = Vector2.Min(hi, Vector2.one);
+                if (hi.x - lo.x <= 0.0001f || hi.y - lo.y <= 0.0001f) continue;
+                Rect box = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
                 if (used == markers.Count) markers.Add(new Marker(this));
                 markers[used++].Show(box, fault.Label, fault.Color, layer.rect.size);
             }

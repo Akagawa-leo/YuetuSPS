@@ -35,6 +35,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private string status = "正在启动原版裂缝核心...";
     private string visibleStatus = "视野内精细裂缝：0";
     private int lastEdgeCount;
+    private bool annotationsOn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
@@ -121,6 +122,23 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         probabilityTexture.Apply();
     }
 
+    private void LookAtChosen()
+    {
+        if (usable.Count == 0) return;
+        Candidate c = usable[chosen % usable.Count];
+        CameraSwitch cameras = FindObjectOfType<CameraSwitch>();
+        if (cameras == null) return;
+        cameras.SelectCamera(3);
+        Camera cam = cameras.ActiveCamera;
+        if (cam == null) return;
+        Vector3 radial = new Vector3(Mathf.Sin(c.theta), Mathf.Cos(c.theta), 0f).normalized;
+        Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
+        if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
+        tangent.Normalize();
+        cam.transform.position = new Vector3(0f, 4.2f, c.z) - radial * 0.15f;
+        cam.transform.rotation = Quaternion.LookRotation(radial, tangent);
+    }
+
     private string CameraJson()
     {
         Candidate c = usable[chosen % Mathf.Max(1, usable.Count)];
@@ -156,12 +174,12 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     {
         if (fine == null || fine.edgeCount == 0 || fine.edges == null || fine.edges.Length == 0)
         {
-            if (detailObject != null) { Destroy(detailObject); detailObject = null; }
+            DestroyDetail();
             lastHadEdges = false; lastEdgeCount = 0;
             return;
         }
         if (lastHadEdges && lastEdgeCount == fine.edgeCount && detailObject != null) return;
-        if (detailObject != null) Destroy(detailObject);
+        DestroyDetail();
         float theta = selected != null ? selected.theta : Mathf.PI / 2f;
         float zPos = selected != null ? selected.z : 3f;
         Vector3 radial = new Vector3(Mathf.Sin(theta), Mathf.Cos(theta), 0f).normalized;
@@ -169,6 +187,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
         tangent.Normalize();
         detailObject = new GameObject("Fine crack " + fine.id);
+        OperatorAnnotations.TrackMesh(detailObject, "裂缝 · " + fine.id + " · " + (selected != null ? selected.z.ToString("0.0") + " m" : ""), new Color(1f, 0.81f, 0.30f));
         detailObject.transform.position = new Vector3(0f, 4.0f, zPos) + radial * 6.68f;
         Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, tangent);
         detailObject.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -204,10 +223,18 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         return mesh;
     }
 
+    private void DestroyDetail()
+    {
+        if (detailObject == null) return;
+        OperatorAnnotations.UntrackMesh(detailObject);
+        Destroy(detailObject);
+        detailObject = null;
+    }
+
     private void ReleaseFine()
     {
         paused = true;
-        if (detailObject != null) { Destroy(detailObject); detailObject = null; }
+        DestroyDetail();
         lastHadEdges = false; lastEdgeCount = 0;
         Reply r = Send("{\"cmd\":\"release\"}");
         status = "已释放局部网格，保留粗场与节点暂存状态；点击继续恢复同步演化。";
@@ -216,6 +243,11 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
 
     private void Update()
     {
+        if (!annotationsOn)
+        {
+            OperatorAnnotations annotation = FindObjectOfType<OperatorAnnotations>();
+            if (annotation != null) { annotation.SetVisible(true); annotationsOn = true; }
+        }
         if (!playing || current == null) return;
         if (!paused)
         {
@@ -246,8 +278,9 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
                     " (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")", GUILayout.Width(250));
             GUILayout.Label(visibleStatus, GUILayout.Width(250));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("下一个位置")) { chosen++; SendTick(0f); }
-            if (GUILayout.Button(paused ? "继续演化" : "暂停")) { paused = !paused; tickAccumulator = 0f; if (!paused) SendTick(0f); }
+            if (GUILayout.Button("对准")) LookAtChosen();
+            if (GUILayout.Button("下一个")) { chosen++; SendTick(0f); }
+            if (GUILayout.Button(paused ? "继续" : "暂停")) { paused = !paused; tickAccumulator = 0f; if (!paused) SendTick(0f); }
             if (GUILayout.Button("释放")) ReleaseFine();
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
@@ -262,6 +295,6 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         try { if (process != null && !process.HasExited) { process.StandardInput.Close(); process.Kill(); } } catch { }
         process = null;
         if (probabilityTexture != null) Destroy(probabilityTexture);
-        if (detailObject != null) Destroy(detailObject);
+        DestroyDetail();
     }
 }
