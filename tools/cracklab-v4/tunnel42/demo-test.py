@@ -38,6 +38,18 @@ def main():
         missing = page.locator('a[href]').evaluate_all('(els) => els.map(a=>a.getAttribute("href")).filter(h=>!h.startsWith("#"))')
         for rel in missing:
             assert (ROOT / rel.split('#')[0]).exists(), rel
+        assert '5 条裂缝 · 13 条裂段' in page.locator('#global-state').inner_text()
+        before = page.locator('#global-canvas').evaluate('(c) => c.toDataURL()')
+        page.locator('#camera-on').uncheck()
+        page.locator('#camera-z').fill('5')
+        assert '5 条裂缝 · 13 条裂段' in page.locator('#global-state').inner_text()
+        # Re-enable at the original camera coordinates: the same overlay should return.
+        page.locator('#camera-z').fill('3')
+        page.locator('#camera-on').check()
+        assert page.locator('#global-canvas').evaluate('(c) => c.toDataURL()') == before
+        page.locator('#global-time').fill('0')
+        assert '0 条裂缝 · 0 条裂段' in page.locator('#global-state').inner_text()
+        page.locator('#global-time').fill('20')
         page.screenshot(path=str(OUT / 'demo.png'), full_page=True)
         assert not errors, errors
         browser.close()

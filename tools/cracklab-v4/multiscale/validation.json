@@ -1,0 +1,127 @@
+{
+  "nodes": 312,
+  "cells": 288,
+  "grid": {
+    "spans": 12,
+    "sectors": 24,
+    "length": 6,
+    "radius": 3.3
+  },
+  "elapsedMs": 1229.057322,
+  "totalViewMs": 1.6875179999992724,
+  "rssBytes": 91029504,
+  "frames": [
+    {
+      "time": 0,
+      "cracks": 0,
+      "segments": 0
+    },
+    {
+      "time": 1,
+      "cracks": 0,
+      "segments": 0
+    },
+    {
+      "time": 2,
+      "cracks": 0,
+      "segments": 0
+    },
+    {
+      "time": 3,
+      "cracks": 0,
+      "segments": 0
+    },
+    {
+      "time": 4,
+      "cracks": 0,
+      "segments": 0
+    },
+    {
+      "time": 5,
+      "cracks": 0,
+      "segments": 0
+    },
+    {
+      "time": 6,
+      "cracks": 1,
+      "segments": 1
+    },
+    {
+      "time": 7,
+      "cracks": 2,
+      "segments": 2
+    },
+    {
+      "time": 8,
+      "cracks": 2,
+      "segments": 4
+    },
+    {
+      "time": 9,
+      "cracks": 2,
+      "segments": 6
+    },
+    {
+      "time": 10,
+      "cracks": 2,
+      "segments": 6
+    },
+    {
+      "time": 11,
+      "cracks": 3,
+      "segments": 7
+    },
+    {
+      "time": 12,
+      "cracks": 3,
+      "segments": 8
+    },
+    {
+      "time": 13,
+      "cracks": 3,
+      "segments": 9
+    },
+    {
+      "time": 14,
+      "cracks": 3,
+      "segments": 9
+    },
+    {
+      "time": 15,
+      "cracks": 4,
+      "segments": 11
+    },
+    {
+      "time": 16,
+      "cracks": 4,
+      "segments": 11
+    },
+    {
+      "time": 17,
+      "cracks": 4,
+      "segments": 11
+    },
+    {
+      "time": 18,
+      "cracks": 4,
+      "segments": 11
+    },
+    {
+      "time": 19,
+      "cracks": 5,
+      "segments": 12
+    },
+    {
+      "time": 20,
+      "cracks": 5,
+      "segments": 13
+    }
+  ],
+  "results": {
+    "cameraIndependent": true,
+    "cacheIdentityStable": true,
+    "restoreExact": true,
+    "seedChangesCracks": true,
+    "lowerLoadNoCracks": true
+  }
+}
