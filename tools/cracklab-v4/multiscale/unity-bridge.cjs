@@ -18,7 +18,7 @@ function payloadFor(snap){
  const slots=lod.grid.cells.map((c,i)=>({cell:i,z:c.z,theta:c.theta,y:4.25-(i%sectors-5)*.85,probability:camP[i]}))
   .filter(c=>c.cell%sectors>=4&&c.cell%sectors<=7&&c.probability<=.82);
  for(const crack of f.cracks){
-  const src=crack.segments[0].cell,origin=lod.grid.cells[src];
+  const first=crack.segments[0],src=first.cell,origin=lod.grid.cells[src];
   const theta=Math.atan2(Math.sin(origin.theta-Math.PI/2),Math.cos(origin.theta-Math.PI/2));
   const y=4.25-Math.max(-1,Math.min(2,theta*4))*.85;
   let best=null,distance=Infinity;
@@ -29,7 +29,11 @@ function payloadFor(snap){
   }
   if(!best)continue; // Keep the coarse crack but do not display it in a dark slot.
   used.add(best.cell);
-  candidates.push({...best,crackId:crack.id,sourceCell:src,shifted:best.cell!==src});
+  // Translate the real coarse initiation segment to this display slot. No fine solver is needed.
+  const dz=first.to[0]-first.from[0],dtheta=first.to[1]-first.from[1];
+  const dy=-Math.atan2(Math.sin(dtheta),Math.cos(dtheta))*lod.grid.outerRadius;
+  candidates.push({...best,crackId:crack.id,sourceCell:src,shifted:best.cell!==src,
+   coarseEdges:[{from:[-dz/2,-dy/2],to:[dz/2,dy/2]}]});
  }
  const s=lod.coarseState();
  return {ok:true,time,coarseCells:s.cells,coarseCracks:s.cracks,potentialCells:s.potentialCells,
