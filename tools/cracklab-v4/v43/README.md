@@ -23,6 +23,7 @@ python v43/export.py D:/UnityTestCache/v43-demo/closed D:/UnityTestCache/v43-dem
 
 - **TTD 已进行真实准备与模型 A 实验。** 只用官方 Hugging Face 数据 <https://huggingface.co/datasets/TACK-project/TACK_Tunnel_Data>（CC BY-NC 4.0）中 CSV 标为 `target=1` 的 758 个裂缝正样本：全部 758 可用，677 条线监督、70 条宽/区域掩膜只作外观参考，得到 6906 对骨架（4866/1266/774）。官方划分保留；133 个相机贴片组跨越官方划分，已报告而不掩盖。`prepare_ttd.py` 用索引掩膜 `40=Crack,160=Water,200=Leaching` 的原始映射制备数据。
 - 在 RTX 4080 SUPER 上以 seed 43、30 epochs 实际训练轻量 1D Conv（`shape.py`），权重和报告在 `trained/ttd-official-positive-30ep/`。**验证/测试像素偏移 MAE 相对粗线改善约 7.2%/7.4%，但测试预测平均转角 3.79° 对真实细线 11.70°（粗线 2.58°），曲折度 1.033 对真实 1.063（粗线 1.028）。** 误差降低但几乎没学到真实细小曲折，因此实验 **未获准用于显示或生产**，默认导出仍用物理骨架。`eval_shape.py` 给出分隧道、转角与曲折度报告；官方划分存在组重叠，结果不是留一隧道测试。
+- **第二轮 A0–A3 形态对照已完成**（`round2/EXPERIMENTS.md`）：实测 A1 统计采样、A2 升级损失 Conv、A3 条件 VAE，并复核同图/同骨架跨划分泄漏为 0、官方相机贴片组 121 组重叠已披露。独立测试集中 A2 转角 W1 从 A0 8.03° 降到 5.08°、曲折度误差 .0304→.0263，但自相关误差变差；A1/A3 各有取舍。物理约束缩回后残余违反率/自交均为 0，但**没有模型同时通过全部形态+物理验收，默认显示未接入任何学习模型**；权重、报告、对照图在 `trained/round2/`。
 - **dacl10k 未下载/未训练。** 官方 toolkit 所列 AWS S3 下载地址实测返回 `AllAccessDisabled`；官方 README 链接的 Voxel51 第三方 HF 镜像许可标为 cc-by-4.0（与官方 CC BY-NC 4.0 不一致），未擅自用于训练。当前数据脚本支持 COCO/索引 PNG/YOLO，不直接解析官方 LabelMe 多边形；后续需补转换并用获授权官方包重试。
 - `python v43/dataset.py prepare --help` 保留两套官方数据映射、质量报告、掩膜/叠图和 pair 导出；未把夹具或第三方镜像冒充真实数据集。
 - `python v43/appearance.py handoff` 提供模型 B ControlNet 训练交接配置；`run_localized(...)` 提供局部离线推理/拒收接口。**外观模型 B 未训练**：无生成权重、无 B/C/D 对照、未把实验推理接入默认导出。
