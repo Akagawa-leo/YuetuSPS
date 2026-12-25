@@ -71,7 +71,7 @@ function createFullTunnel(config,opts={}) {
     {from:[c.z-Math.sin(dir)*half,c.theta-Math.cos(dir)*half/tunnel.grid.outerRadius],to:[c.z+Math.sin(dir)*half,c.theta+Math.cos(dir)*half/tunnel.grid.outerRadius],
      cell,parentCell:null,bornS:0,directionRad:dir,openingMm:0,maxOpeningMm:0}]};
   }
-  if(!snap.field.cracks.some(c=>c.id==='demo-anchor')){snap.field.cracks.unshift(structuredClone(demoCrack));snap.field.owner[demoMeta.sourceCell]=0;}
+  if(!snap.field.cracks.some(c=>c.id==='demo-anchor'))snap.field.cracks.push(structuredClone(demoCrack));
   if(!registry.has('demo-anchor'))registry.set('demo-anchor',{...demoMeta,stressMPa:demoMeta.stressMPa.slice()});
  }
  ensureDemo(latest);

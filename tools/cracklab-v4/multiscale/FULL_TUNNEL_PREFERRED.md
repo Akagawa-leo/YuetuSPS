@@ -31,3 +31,14 @@
 ## 人工核验流程
 
 在 `tools/cracklab-v4` 下运行 `node multiscale/full-tunnel-inspect.cjs`：输出核心哈希、480 粗单元/8 条粗裂缝（含固定 demo-anchor）、前 5 个候选位置、跳转到 `crack-81` 后的原版精细结果（8 段/23.1 mm/中心距 22.8 mm）、离开缓存 0 和重访坐标一致。再运行 `full-tunnel-test.cjs` 做完整断言（约 1–2 分钟），或用 Edge 打开 `full-tunnel-demo.html` 看实际图（由 `full-tunnel-preview.cjs` 生成）。
+
+## Unity 运行入口
+
+`Assets/Scripts/FullTunnel/FullTunnelLodBridge.cs` 在 `SampleScene` 启动时自动挂载。它启动本机 `D:\nodejs\node.exe` 运行 `tools/cracklab-v4/multiscale/unity-bridge.cjs`（计算仍由未修改的 `v4-core.js` 完成）。
+
+- 左上角 HUD 显示 20 m 粗概率缩略图、480 单元/8 条粗裂缝/117 个潜在单元与候选位置；
+- 点击「查看精细裂缝」会切到 Camera3 并把镜头组移动到该候选位置，在侧墙生成原版核心返回的精细裂缝网格；
+- 点击「下一个」切换粗裂缝 ID；点击「释放」删除局部网格并清空 Node 局部缓存；
+- 只是编辑器/Windows 运行所需 Node 桥接，不是 Unity 内嵌 JS 引擎；脱离本机 Node 的独立播放器不能直接运行。
+
+Unity 2021.3.21f1c1 批处理编译已通过（退出码 0）；HTML/Node 数字验证仍以上文命令为准。
