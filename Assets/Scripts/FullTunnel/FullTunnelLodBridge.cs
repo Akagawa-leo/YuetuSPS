@@ -12,9 +12,9 @@ using UnityEngine.SceneManagement;
 public sealed class FullTunnelLodBridge : MonoBehaviour
 {
     [Serializable] public class GridInfo { public float length; public int spans, sectors; public float outerRadius; }
-    [Serializable] public class Candidate { public int cell; public float z, theta, probability; public string crackId; }
+    [Serializable] public class Candidate { public int cell; public float z, y, theta, probability; public string crackId; }
     [Serializable] public class Endpoint { public float[] from, to; public float lengthMm; }
-    [Serializable] public class Refined { public string id, localStatus; public int localSeed, edgeCount; public float lengthMm, centerDistMm; public Endpoint[] edges; }
+    [Serializable] public class Refined { public string id, localStatus; public Candidate anchor; public int localSeed, edgeCount; public float lengthMm, centerDistMm; public Endpoint[] edges; }
     [Serializable] public class Reply
     {
         public bool ok; public string error; public int time, cacheSize, released, coarseCells, coarseCracks, potentialCells, visibleCount;
@@ -87,12 +87,17 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
 
     private void UpdateUsable()
     {
+        string id = usable.Count == 0 ? null : usable[chosen % usable.Count].crackId;
         usable.Clear();
         if (current == null) return;
         foreach (Candidate c in current.candidates ?? new Candidate[0])
             if (!string.IsNullOrEmpty(c.crackId)) usable.Add(c);
         if (usable.Count == 0) chosen = 0;
-        else chosen = Mathf.Clamp(chosen, 0, usable.Count - 1);
+        else
+        {
+            int previous = usable.FindIndex(c => c.crackId == id);
+            chosen = previous >= 0 ? previous : chosen % usable.Count;
+        }
     }
 
     private Reply Send(string line)
@@ -131,18 +136,24 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         cameras.SelectCamera(3);
         Camera cam = cameras.ActiveCamera;
         if (cam == null) return;
-        GameObject carView = GameObject.Find("CarView");
-        GameObject controllerView = GameObject.Find("ControllerView");
-        if (carView != null && controllerView != null && !carView.activeSelf && controllerView.activeSelf)
-        { carView.SetActive(true); controllerView.SetActive(false); }
-        // Side-wall inspection: look at the right lining wall where this demo renders fine cracks.
-        cam.transform.position = new Vector3(0f, 4.2f, c.z);
+        foreach (ChangeView view in FindObjectsOfType<ChangeView>(true))
+        {
+            if (view.objectA == null || view.objectA.name != "CarView" || view.objectB == null) continue;
+            if (!view.objectA.activeSelf) view.Toggle();
+            break;
+        }
+        Vector3 wall = WallPosition(c);
+        cam.transform.position = wall - Vector3.right * 3f;
         cam.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
     }
 
+    private static Vector3 WallPosition(Candidate c) =>
+        SimulationRuntime.ComputeDecalWorldPosition(c.z, c.y) - Vector3.right * 0.015f;
+
     private string CameraJson()
     {
-        Candidate c = usable[chosen % Mathf.Max(1, usable.Count)];
+        if (usable.Count == 0) return "null";
+        Candidate c = usable[chosen % usable.Count];
         return "{\"z\":" + c.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
             ",\"theta\":" + c.theta.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
             ",\"focusId\":\"" + c.crackId + "\",\"rangeM\":0.7,\"halfAngleRad\":0.20,\"lookaheadM\":0.15}";
@@ -159,8 +170,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         UpdateUsable();
         if (current.time == 0 || Mathf.Abs(dtSim) < 1e-6f) BuildProbabilityTexture(current);
         else if (Time.frameCount % 20 == 0) BuildProbabilityTexture(current);
-        Candidate sel = usable.Count > 0 ? usable[chosen % usable.Count] : null;
-        ShowFine(current.refined, sel);
+        ShowFine(current.refined);
         int totalEdges = 0, crackCount = 0;
         if (current.refined != null) foreach (Refined x in current.refined) if (x.edgeCount > 0) { totalEdges += x.edgeCount; crackCount++; }
         visibleStatus = "视野内精细裂缝：" + crackCount + " 条 / " + totalEdges + " 段 | 缓存 " + current.cacheSize;
@@ -168,7 +178,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             " | 潜在 " + current.potentialCells + " | " + (paused ? "已暂停" : "运行中");
     }
 
-    private void ShowFine(Refined[] refined, Candidate selected)
+    private void ShowFine(Refined[] refined)
     {
         var live = new HashSet<string>();
         if (refined != null)
@@ -176,20 +186,21 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             foreach (Refined fine in refined)
             {
                 if (fine == null || string.IsNullOrEmpty(fine.id) || fine.edgeCount == 0 || fine.edges == null || fine.edges.Length == 0) continue;
-                live.Add(fine.id);
-                Candidate anchor = usable.Find(c => c.crackId == fine.id);
-                if (anchor == null) anchor = selected;
+                Candidate anchor = fine.anchor;
                 if (anchor == null) continue;
-                if (detailObjects.TryGetValue(fine.id, out GameObject existing) && existing != null && detailCounts.TryGetValue(fine.id, out int count) && count == fine.edgeCount) continue;
+                live.Add(fine.id);
+                Vector3 position = WallPosition(anchor);
+                if (detailObjects.TryGetValue(fine.id, out GameObject existing) && existing != null &&
+                    existing.transform.position == position && detailCounts.TryGetValue(fine.id, out int count) && count == fine.edgeCount) continue;
                 DestroyDetail(fine.id);
                 float zPos = anchor.z;
                 GameObject obj = new GameObject("Fine crack " + fine.id);
                 OperatorAnnotations.TrackMesh(obj, "裂缝 · " + fine.id + " · " + zPos.ToString("0.0") + " m", new Color(1f, 0.81f, 0.30f));
-                obj.transform.position = new Vector3(6.68f, 4.0f, zPos);
+                obj.transform.position = position;
                 Mesh mesh = BuildCrackMesh(fine.edges, 2.0f, Vector3.up);
                 obj.AddComponent<MeshFilter>().sharedMesh = mesh;
                 MeshRenderer mr = obj.AddComponent<MeshRenderer>();
-                Shader shader = Shader.Find("Unlit/Color");
+                Shader shader = Resources.Load<Shader>("CrackLab/CrackHistoryLine");
                 if (shader == null) shader = Shader.Find("Sprites/Default");
                 Material mat = new Material(shader);
                 mat.color = new Color(0.24f, 0.035f, 0.015f, 1f);
@@ -229,7 +240,13 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     private void DestroyDetail(string id)
     {
         if (!detailObjects.TryGetValue(id, out GameObject obj)) return;
-        if (obj != null) { OperatorAnnotations.UntrackMesh(obj); Destroy(obj); }
+        if (obj != null)
+        {
+            OperatorAnnotations.UntrackMesh(obj);
+            Destroy(obj.GetComponent<MeshFilter>().sharedMesh);
+            Destroy(obj.GetComponent<MeshRenderer>().sharedMaterial);
+            Destroy(obj);
+        }
         detailObjects.Remove(id); detailCounts.Remove(id);
     }
 
