@@ -11,11 +11,13 @@ const config={grid:{length:20,ringSpacing:1,sectors:24,grade:.008},
  const core=fs.readFileSync(path.join(__dirname,'..','v4-core.js'));
  const hash=crypto.createHash('sha256').update(core).digest('hex');
  assert.equal(hash,PREFERRED_CORE_SHA256,'the preferred v4-core.js must stay byte-identical');
- const t0=performance.now(),lod=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4}),off=createFullTunnel(config,{seed:42});
+ const t0=performance.now(),lod=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4,demoAnchor:true}),off=createFullTunnel(config,{seed:42,demoAnchor:true});
  let scanResult=null;
  for(let t=1800;t<=21600;t+=1800){lod.advanceTo(t);off.advanceTo(t);scanResult=await lod.observe({z:(t/3600)*3,theta:.8,rangeM:2.8,halfAngleRad:.9,lookaheadM:2.5});}
  assert.deepEqual(lod.capture().field,off.capture().field,'camera must not alter coarse state');
  const coarse=lod.coarseState();assert.equal(coarse.cells,480);assert(coarse.cracks>0);
+ const candidates=lod.detectCandidates();assert(candidates.length>0&&candidates.every(x=>x.probability>=.05));
+ const demos=lod.capture().field.cracks.filter(c=>c.demoAnchor);assert.equal(demos.length,1);
  let target=null,r0=null;
  for(const c of lod.capture().field.cracks){
   const meta=lod.registry.find(x=>x.id===c.id),r=require('./full-tunnel.cjs').refinePreferred(c,meta,{seed:42,localSteps:3,seedAttempts:4});
@@ -29,13 +31,15 @@ const config={grid:{length:20,ringSpacing:1,sectors:24,grade:.008},
  await lod.observe(null);assert.equal(lod.cacheSize,0);
  const revisit=await lod.observe(cam),f3=revisit.refined.find(x=>x.id===target.id);assert.deepEqual(f3.edges,f1.edges);
  assert.equal(f3.id,f1.id);assert.equal(f3.localSeed,f1.localSeed);
- const restored=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4});restored.restore(JSON.parse(JSON.stringify(lod.capture())));
+ const restored=createFullTunnel(config,{seed:42,localSteps:3,seedAttempts:4,demoAnchor:true});restored.restore(JSON.parse(JSON.stringify(lod.capture())));
  assert.deepEqual(restored.coarseState(),lod.coarseState());const rr=await restored.observe(cam);assert.deepEqual(rr.refined.find(x=>x.id===target.id).edges,f1.edges);
- const data={preferredCore:{commit:'1ea8f3e',fileSha256:hash,pathPolicy:'energy',unchanged:true},
+ const jumped=await lod.jumpTo((seg.from[0]+seg.to[0])/2,seg.from[1],3,1.1);assert(jumped.refined.some(x=>x.id===target.id));
+ const data={demoAnchor:{id:demos[0].id,sourceCell:demos[0].sourceCell},candidateCount:candidates.length,topCandidates:candidates.slice(0,3),
+  preferredCore:{commit:'1ea8f3e',fileSha256:hash,pathPolicy:'energy',unchanged:true},
   timeS:21600,gridCells:480,coarseCracks:coarse.cracks,potentialCells:coarse.potentialCells,
   maxModelProbability:coarse.maxModelProbability,meanModelProbability:coarse.meanModelProbability,
   testedCrack:{id:target.id,coarseBornS:r0.coarseBornS,localSeed:r0.localSeed,seedAttempt:r0.seedAttempt,
-   localEdges:r0.edgeCount,localLengthMm:r0.lengthMm,localTimeS:r0.localTimeS,sourceStressMPa:r0.sourceStressMPa,
+   localEdges:r0.edgeCount,localLengthMm:r0.lengthMm,localTimeS:r0.localTimeS,sourceStressMPa:r0.sourceStressMPa,crackCenter:r0.crackCenter,centerDistMm:r0.centerDistMm,
    coarseTangentialDeg:(r0.coarseDirectionRad*180/Math.PI+360)%180,
    edges:r0.edges.map(e=>({from:e.from,to:e.to})),coarseSegments:target.segments.map(e=>({from:e.from,to:e.to,cell:e.cell}))},
   coarseProbability:Array.from(lod.capture().field.hazard,h=>+((1-Math.exp(-Math.max(0,h)))).toFixed(4)),

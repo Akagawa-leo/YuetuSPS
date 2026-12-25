@@ -1,4 +1,35 @@
 {
+  "demoAnchor": {
+    "id": "demo-anchor",
+    "sourceCell": 81
+  },
+  "candidateCount": 117,
+  "topCandidates": [
+    {
+      "cell": 57,
+      "z": 2.5,
+      "theta": 2.4870941840919194,
+      "probability": 1,
+      "damage": 1,
+      "crackId": "demo-anchor"
+    },
+    {
+      "cell": 58,
+      "z": 2.5,
+      "theta": 2.748893571891069,
+      "probability": 1,
+      "damage": 1,
+      "crackId": "crack-81"
+    },
+    {
+      "cell": 59,
+      "z": 2.5,
+      "theta": 3.010692959690218,
+      "probability": 1,
+      "damage": 1,
+      "crackId": "crack-82"
+    }
+  ],
   "preferredCore": {
     "commit": "1ea8f3e",
     "fileSha256": "789f99b53e6ead08ee3cfc3f6dce2eac437197606434e52e599eda16a506bdc4",
@@ -7,103 +38,108 @@
   },
   "timeS": 21600,
   "gridCells": 480,
-  "coarseCracks": 7,
+  "coarseCracks": 8,
   "potentialCells": 117,
   "maxModelProbability": 1,
   "meanModelProbability": 0.24375,
   "testedCrack": {
     "id": "crack-81",
     "coarseBornS": 1800,
-    "localSeed": -1379599720,
-    "seedAttempt": 0,
+    "localSeed": -1379599619,
+    "seedAttempt": 1,
     "localEdges": 8,
-    "localLengthMm": 21.669295667638217,
+    "localLengthMm": 23.08973559619128,
     "localTimeS": 3,
     "sourceStressMPa": [
       10.713368844886455,
       3.0665033175112915,
       0.5635010196285457
     ],
+    "crackCenter": [
+      111.625,
+      106.5625
+    ],
+    "centerDistMm": 22.77788469656478,
     "coarseTangentialDeg": 99.82187908370258,
     "edges": [
       {
         "from": [
-          247,
-          175
+          111,
+          105
         ],
         "to": [
-          248,
-          170
+          112,
+          100
         ]
       },
       {
         "from": [
-          247,
-          175
+          112,
+          100
         ],
         "to": [
-          247,
-          176
+          108,
+          97
         ]
       },
       {
         "from": [
-          248,
-          170
+          111,
+          105
         ],
         "to": [
-          246,
-          167
+          111,
+          106
         ]
       },
       {
         "from": [
-          247,
-          176
+          111,
+          106
         ],
         "to": [
-          247,
-          177
+          111,
+          107
         ]
       },
       {
         "from": [
-          246,
-          167
+          111,
+          107
         ],
         "to": [
-          244,
-          164
+          111,
+          108
         ]
       },
       {
         "from": [
-          247,
-          177
+          111,
+          108
         ],
         "to": [
-          247,
-          178
+          111,
+          109
         ]
       },
       {
         "from": [
-          244,
-          164
+          111,
+          109
         ],
         "to": [
-          242,
-          163
+          114,
+          111
         ]
       },
       {
         "from": [
-          247,
-          178
+          114,
+          111
         ],
         "to": [
-          248,
-          182
+          116,
+          116
         ]
       }
     ],
@@ -901,6 +937,21 @@
     0
   ],
   "coarseCracksList": [
+    {
+      "id": "demo-anchor",
+      "segments": [
+        {
+          "from": [
+            3.49948358868831,
+            2.381033693477542
+          ],
+          "to": [
+            3.50051641131169,
+            2.593154674706297
+          ]
+        }
+      ]
+    },
     {
       "id": "crack-81",
       "segments": [
@@ -2111,11 +2162,11 @@
   "releaseAndRevisitConsistent": true,
   "snapshotRestore": true,
   "stats": {
-    "materializations": 13,
-    "cacheHits": 13,
-    "releases": 7,
-    "noLocalCrack": 3,
-    "localMs": 17770.829324
+    "materializations": 15,
+    "cacheHits": 21,
+    "releases": 8,
+    "noLocalCrack": 5,
+    "localMs": 47346.891939999994
   },
-  "elapsedMs": 27632.896505
+  "elapsedMs": 76847.44336399999
 }
