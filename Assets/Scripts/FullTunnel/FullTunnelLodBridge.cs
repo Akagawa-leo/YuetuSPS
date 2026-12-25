@@ -19,7 +19,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
     {
         public bool ok; public string error; public int time, cacheSize, released, coarseCells, coarseCracks, potentialCells, visibleCount;
         public float meanModelProbability; public string coreHash;
-        public GridInfo grid; public Candidate[] candidates; public float[] probability; public Refined[] refined;
+        public GridInfo grid; public Candidate[] candidates; public float[] probability; public Refined[] refined, fineStates;
     }
 
     private Process process;
@@ -131,6 +131,10 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
         cameras.SelectCamera(3);
         Camera cam = cameras.ActiveCamera;
         if (cam == null) return;
+        GameObject carView = GameObject.Find("CarView");
+        GameObject controllerView = GameObject.Find("ControllerView");
+        if (carView != null && controllerView != null && !carView.activeSelf && controllerView.activeSelf)
+        { carView.SetActive(true); controllerView.SetActive(false); }
         Vector3 radial = new Vector3(Mathf.Sin(c.theta), Mathf.Cos(c.theta), 0f).normalized;
         Vector3 tangent = Vector3.Cross(Vector3.forward, radial);
         if (tangent.sqrMagnitude < 1e-4f) tangent = Vector3.forward;
@@ -286,7 +290,7 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             if (c != null)
                 GUILayout.Label("当前窗口 " + c.crackId + " z=" + c.z.ToString("0.0") + "m p=" + c.probability.ToString("0.00") +
                     " (" + ((chosen % usable.Count) + 1) + "/" + usable.Count + ")", GUILayout.Width(250));
-            GUILayout.Label(visibleStatus, GUILayout.Width(250));
+            GUILayout.Label(visibleStatus + " | 细状态 " + (current.fineStates == null ? 0 : current.fineStates.Length), GUILayout.Width(250));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("对准")) LookAtChosen();
             if (GUILayout.Button("下一个")) { chosen++; SendTick(0f); }

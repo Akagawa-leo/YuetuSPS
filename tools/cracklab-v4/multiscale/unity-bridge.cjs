@@ -25,7 +25,7 @@ function payloadFor(snap){
   grid:{length:20,spans:20,sectors:24,outerRadius:lod.grid.outerRadius},
   probability:Array.from(f.hazard,h=>+((1-Math.exp(-Math.max(0,h||0)))).toFixed(4)),
   candidates:candidates.slice(0,12),demoAnchor:f.cracks.some(c=>c.demoAnchor),coreHash:'preferred-1ea8f3e',
-  visibleCount:0,refined:[],cacheSize:active.size,parkedSize:parked.size};
+  visibleCount:0,refined:[],fineStates:[],cacheSize:active.size,parkedSize:parked.size};
 }
 function makeSeed(id){const code=(String(id).match(/\d+/)||['0'])[0];const raw=(42^Math.imul(Number(code)+1,2654435761))>>>0;return raw>2147483647?raw-4294967296:raw;}
 function makeSolver(crack,stress,seed){
@@ -54,13 +54,14 @@ function updateFine(camera,dt){
   ent.solver.setLoad({farField:stress});
   if(dt>0)ent.solver.step(dt);
  }
- const refined=[];
- for(const id of visible){
-  const ent=active.get(id);if(!ent)continue;const {edges,lengthMm}=edgeList(ent.solver);
-  refined.push({id,localSeed:ent.seed,edgeCount:edges.length,lengthMm,centerDistMm:0,
-   localStatus:edges.length?'preferred-energy-evolving':'preferred-waiting-damage',edges});
+ const fineStates=[];
+ for(const [id,ent] of active){
+  const {edges,lengthMm}=edgeList(ent.solver);
+  fineStates.push({id,localSeed:ent.seed,edgeCount:edges.length,lengthMm,centerDistMm:0,
+   localStatus:edges.length?'preferred-energy-evolving':'preferred-waiting-damage',visible:visible.has(id),edges});
  }
- return {visibleIds:Array.from(visible),prefetchIds:Array.from(prefetch),refined,cacheSize:active.size};
+ const refined=fineStates.filter(x=>x.visible);
+ return {visibleIds:Array.from(visible),prefetchIds:Array.from(prefetch),refined,fineStates,cacheSize:active.size};
 }
 async function handle(msg){
  if(!msg||typeof msg.cmd!=='string')throw Error('missing cmd');
@@ -74,13 +75,13 @@ async function handle(msg){
   const dt=Number(msg.seconds||0);if(!Number.isFinite(dt)||dt<0)throw Error('invalid tick');
   if(dt>0){const target=Math.min(86400,time+dt);if(target>time){lod.advanceTo(target);time=target;}}
   const update=updateFine(msg.camera||null,dt),out=payloadFor(lod.capture());
-  out.visibleIds=update.visibleIds;out.prefetchIds=update.prefetchIds;out.refined=update.refined;
+  out.visibleIds=update.visibleIds;out.prefetchIds=update.prefetchIds;out.refined=update.refined;out.fineStates=update.fineStates;
   out.cacheSize=update.cacheSize;out.parkedSize=parked.size;out.visibleCount=update.visibleIds.length;
   return out;
  }
  if(msg.cmd==='observe'){ // compatibility: tick=0 window update only
   const update=updateFine(msg.camera||null,0),out=payloadFor(lod.capture());
-  out.visibleIds=update.visibleIds;out.prefetchIds=update.prefetchIds;out.refined=update.refined;out.cacheSize=update.cacheSize;return out;
+  out.visibleIds=update.visibleIds;out.prefetchIds=update.prefetchIds;out.refined=update.refined;out.fineStates=update.fineStates;out.cacheSize=update.cacheSize;return out;
  }
  if(msg.cmd==='release'){updateFine(null,0);return {ok:true,time,cacheSize:0,parkedSize:parked.size};}
  if(msg.cmd==='stats')return {ok:true,time,cacheSize:active.size,parkedSize:parked.size};
