@@ -5,9 +5,9 @@ const {createFullTunnel,cameraView}=require('./full-tunnel.cjs');
 const {CrackLabV4}=require('../v4-core.js');
 const config={grid:{length:20,ringSpacing:1,sectors:24,grade:.008},
  environment:{seed:17,heterogeneity:.9,rockPressurePa:70000,rockAnisotropy:.5,rockAngleRad:.5,supportPaPerM:2e8,externalHeadM:4,sourcePerArea:1e-5,layerConductivity:1e-4},
- events:[{id:'settle',type:'settlement',unit:'m',start:0,end:21600,rise:1800,fall:1800,z:8,theta:3.5,axialScale:2.5,arcScale:4,amplitude:.045}],
+ events:[{id:'settle',type:'settlement',unit:'m',start:0,end:21600,rise:1800,fall:1800,z:10,theta:3.5,axialScale:6,arcScale:8,amplitude:.07}],
  water:{initial:{kind:'head',headM:4}},structure:{precompressionM:.01},stepSeconds:900,
- globalDamage:{seed:42,damageSeconds:1,hazardRatePerSecond:2,strengthMPa:4}};
+ globalDamage:{seed:42,damageSeconds:1,hazardRatePerSecond:4,strengthMPa:4,damageThreshold:.55}};
 let lod=null,time=0;
 const active=new Map(),parked=new Map();
 function reply(obj){process.stdout.write(JSON.stringify(obj)+'\n');}
