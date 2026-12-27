@@ -63,6 +63,10 @@ public sealed partial class PatrolDetection
             GUILayout.Label($"档案  {r.archive}\n观测  {r.observation}");
             GUILayout.Label($"{Side(r.wall)}   X {r.point.x:F2}    Y {r.point.y:F2}    Z {r.point.z:F2} m");
             GUILayout.Label($"采集里程 {r.vehicleMetres:F2} m   {new[]{"前","左","右"}[r.channel]}镜头   帧 {r.frame}   置信度 {r.confidence:F3}");
+            if(r.method=="fine-line" || r.method=="stain")
+                GUILayout.Label("虚拟场景图像规则 · "+(r.method=="fine-line"?"细线":"水迹")+" · 分数未经概率标定");
+            if(r.method=="ttd-sim")
+                GUILayout.Label("TTD 实拍预训练 · 虚拟场景微调 · 分割分数仅供复核");
             if(r.label=="crack")
                 GUILayout.Label(r.length!=null && r.length.millimetres>0?r.length.Summary:
                     "不可测 · "+(string.IsNullOrEmpty(r.length?.reason)?"无测量数据":r.length.reason));

@@ -60,11 +60,24 @@ public class ThreeDayReplay : MonoBehaviour
         timeline.Clock.Resume();
     }
     public int Day => day;
+    public RandomMonth Month {get;private set;}
+    public static readonly bool Long = RandomMonth.Active || Array.IndexOf(Environment.GetCommandLineArgs(),"-long30")>=0;
+    public static int EndTime => Soak ? ReplayGrowth.Day*30-1 : ReplayGrowth.End;
+    Vector3 waterSize;
+    public float VisibleFraction => fraction;
+    public static readonly bool Soak = Long ||
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-soak30")>=0;
     void Start()
     {
+        waterSize = water.transform.localScale;
         placement = gameObject.AddComponent<WallPlacement>();
         Rig = gameObject.AddComponent<InspectionRig>();
         Bridge = gameObject.AddComponent<UnifiedPatrolBridge>();
+        if(RandomMonth.Active)
+        {
+            Bridge.SetCrackLabEnabled(false);
+            Month=new RandomMonth(this,placement);
+        }
         Show(1, 0);
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cartPreview")>=0) Rig.Enter();
     }
@@ -72,10 +85,25 @@ public class ThreeDayReplay : MonoBehaviour
     public void Show(int number, int station)
     {
         data ??= JsonUtility.FromJson<Scenario>(fixture.text);
-        if (number<1 || number>3 || station < 0 || station > 2)
+        if (number<1 || number>(Long?30:3) || station < 0 || station > 2)
             throw new InvalidDataException("Invalid replay state");
         Seek((number-1)*ReplayGrowth.Day);
         Look(station);
+    }
+    int focusSite=-1;
+    void FocusNext(string category)
+    {
+        if(Month==null) { Look(category=="water"?1:0); return; }
+        for(int i=0;i<Month.sites.Count;i++)
+        {
+            focusSite=(focusSite+1)%Month.sites.Count;
+            var s=Month.sites[focusSite];
+            if(s.category!=category) continue;
+            Vector3 target=s.surface.enabled?s.surface.bounds.center:s.centre;
+            int sign=s.wall=="left"?-1:1;
+            lens.transform.SetPositionAndRotation(new Vector3(sign*3,target.y,target.z),Quaternion.Euler(0,sign*90,0));
+            return;
+        }
     }
     void Look(int station)
     {
@@ -94,7 +122,7 @@ public class ThreeDayReplay : MonoBehaviour
         if(Rig && Rig.Detector.Saving) return;
         if(Rig) Rig.InvalidateDetection();
         timeline.Clock.Pause();
-        second = Math.Clamp(second,0,ReplayGrowth.End);
+        second = Math.Clamp(second,0,EndTime);
         if (second < Seconds) timeline.Reset();
         timeline.AdvanceTo(second);
         RenderTime();
@@ -103,13 +131,26 @@ public class ThreeDayReplay : MonoBehaviour
     {
         double t = Seconds;
         day = 1 + (int)(t / ReplayGrowth.Day);
-        var state = data.days[day-1];
+        // Days 3..30 share a patrol schedule.
+        var state = data.days[Math.Min(day,3)-1];
         fraction = Mathf.Lerp(state.visibleFraction,data.days[Math.Min(day,2)].visibleFraction,
             (float)((t % ReplayGrowth.Day)/ReplayGrowth.Day));
+        if(Long)
+        {
+            var model=MonthEvolution.At(t);
+            fraction=model.progress<.34f ? Mathf.Lerp(.35f,.68f,model.progress/.34f)
+                : Mathf.Lerp(.68f,1,(model.progress-.34f)/.66f);
+            water.transform.localScale=new Vector3(waterSize.x*model.water,waterSize.y*model.water,waterSize.z);
+        }
         mask ??= new MaterialPropertyBlock();
         ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
         water.transform.position = Position(data.water);
-        water.enabled = state.seepage;
+        water.enabled = Long ? t>MonthEvolution.Onset : state.seepage;
+        if(Month!=null)
+        {
+            crack.enabled=water.enabled=false;
+            Month.Display(t);
+        }
         if (placement) placement.DisplayTime(t);
         if (Bridge) Bridge.SyncTime(t);
         if (Rig) Rig.SetTime(t,state.scheduled);
@@ -117,7 +158,7 @@ public class ThreeDayReplay : MonoBehaviour
     public void PlayAt(int index, bool slowAtEvents)
     {
         speed=index; adaptive=slowAtEvents;
-        if(Seconds>=ReplayGrowth.End) Seek(0);
+        if(Seconds>=EndTime) Seek(0);
         timeline.Clock.Resume();
     }
     public void Advance(double delta)
@@ -133,12 +174,12 @@ public class ThreeDayReplay : MonoBehaviour
             return;
         }
         int rate = rates[speed];
-        if (adaptive && (placement.NearOnset(Seconds) || Math.Abs(Seconds-172800)<1800))
+        if (adaptive && (placement.NearOnset(Seconds) || Math.Abs(Seconds-(Long?MonthEvolution.Onset:172800))<1800))
             rate = Math.Min(rate,900);
         timeline.Clock.SetRate(rate);
-        timeline.AdvanceTo(Math.Min(ReplayGrowth.End,Seconds+delta*timeline.Clock.Rate));
+        timeline.AdvanceTo(Math.Min(EndTime,Seconds+delta*timeline.Clock.Rate));
         RenderTime();
-        if (Seconds>=ReplayGrowth.End) timeline.Clock.Pause();
+        if (Seconds>=EndTime) timeline.Clock.Pause();
     }
     void Update()
     {
@@ -220,14 +261,14 @@ public class ThreeDayReplay : MonoBehaviour
         GUILayout.BeginArea(panelRect, GUI.skin.box);
         scroll=GUILayout.BeginScrollView(scroll);
         if (GUILayout.Button("虚拟小车巡检 · 三路镜头 / 跟随 / 俯视")) Rig.Enter();
-        if (GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
+        if (Month==null && GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
         {
             timeline.Clock.Pause();
             placement.Open = true;
         }
         var time = TimeSpan.FromSeconds(Seconds);
         GUILayout.Label($"第 {day} 天   {time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}     ·    环境演化示意");
-        float slider = GUILayout.HorizontalSlider((float)Seconds,0,ReplayGrowth.End);
+        float slider = GUILayout.HorizontalSlider((float)Seconds,0,EndTime);
         if (slider != (float)Seconds) Seek(Math.Round(slider));
         GUILayout.BeginHorizontal();
         for (int i = 1; i <= 3; i++)
@@ -240,14 +281,24 @@ public class ThreeDayReplay : MonoBehaviour
         speed = GUILayout.Toolbar(speed,captions);
         adaptive = GUILayout.Toggle(adaptive,"病害出现前后自动减速");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button(data.crack.id + " 裂缝")) Look(0);
-        if (GUILayout.Button(data.water.id + " 渗水点")) Look(1);
+        if (GUILayout.Button(Month==null?data.crack.id+" 裂缝":"下一处裂缝")) FocusNext("crack");
+        if (GUILayout.Button(Month==null?data.water.id+" 渗水点":"下一处渗水")) FocusNext("water");
         if (GUILayout.Button("隧道概览")) Look(2);
         GUILayout.EndHorizontal();
         GUILayout.Label("右键拖拽转视角 · WASD/QE 移动 · 滚轮前后");
-        var s = data.days[day-1];
-        GUILayout.Label("C001 显示 " + Mathf.RoundToInt(fraction * 100) + "%    W001 " + (s.seepage ? "已出现" : "未出现"));
-        if (Bridge && Bridge.CrackLabView)
+        var s = data.days[Math.Min(day,3)-1];
+        if(Month!=null)
+        {
+            GUILayout.Label($"种子 {Month.seed}  ·  已出现 {Month.sites.FindAll(d=>d.surface.enabled).Count}/{Month.sites.Count}");
+            if(focusSite>=0)
+            {
+                var f=Month.sites[focusSite];
+                GUILayout.Label($"{f.id}  {(f.wall=="left"?"左墙":"右墙")}  {f.z:F2} m  {(f.surface.enabled?"已出现":"尚未出现")}");
+            }
+            Bridge.ShowAnnotations=GUILayout.Toggle(Bridge.ShowAnnotations,"病害位置标注");
+        }
+        else GUILayout.Label("C001 显示 " + Mathf.RoundToInt(fraction * 100) + "%    W001 " + (water.enabled ? "已出现" : "未出现"));
+        if (Month==null && Bridge && Bridge.CrackLabView)
         {
             GUILayout.BeginHorizontal();
             bool clOn = GUILayout.Toggle(Bridge.CrackLabEnabled, $"CrackLab(A) · {Bridge.CrackLabView.DisplayedEdges}段");
@@ -290,7 +341,7 @@ public class ThreeDayReplay : MonoBehaviour
         try
         {
             if (Rig) Rig.Cart.gameObject.SetActive(false);
-            if (Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(false);
+            if (Month==null && Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(false);
             lens.targetTexture = rt;
             for (int d = 1; d <= 3; d++)
             for (int v = 0; v < 3; v++)
@@ -315,7 +366,7 @@ public class ThreeDayReplay : MonoBehaviour
         finally
         {
             if (Rig) Rig.Cart.gameObject.SetActive(true);
-            if (Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(Bridge.CrackLabEnabled);
+            if (Month==null && Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(Bridge.CrackLabEnabled);
             lens.targetTexture = oldTarget;
             RenderTexture.active = oldActive;
             RenderTexture.ReleaseTemporary(rt);

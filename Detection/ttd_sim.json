@@ -1,0 +1,49 @@
+{
+  "sha256": "cfb8a25789b6c95d7673df18fa48e2371a8642d6f6edeebe6d8895fa3afcab37",
+  "rules": {
+    "crack": {
+      "threshold": 0.3,
+      "tag_power": 0.5,
+      "area": 1,
+      "texture_min": 0.0
+    },
+    "seepage": {
+      "threshold": 0.6,
+      "tag_power": 0.5,
+      "area": 1,
+      "texture_min": 0.0
+    }
+  },
+  "val": {
+    "crack": {
+      "tp": 45,
+      "fp": 0,
+      "fn": 0,
+      "tn": 90,
+      "precision": 1.0,
+      "recall": 1.0,
+      "F1": 1.0,
+      "dice": 0.9935379644588045,
+      "iou": 0.9871589085072231
+    },
+    "seepage": {
+      "tp": 45,
+      "fp": 0,
+      "fn": 0,
+      "tn": 90,
+      "precision": 1.0,
+      "recall": 1.0,
+      "F1": 1.0,
+      "dice": 0.9047878976918278,
+      "iou": 0.8261302954788181
+    }
+  },
+  "parity": [
+    0.010789871215820312,
+    0.0002868175506591797
+  ],
+  "score_error": [
+    4.338682629168034e-06,
+    2.6658177375793457e-05
+  ]
+}

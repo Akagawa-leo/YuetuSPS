@@ -1,6 +1,10 @@
-# YuetuSPS · 从唯一入口开始
+# YuetuSPS · 三方统一巡检
 
-> 本分支 `feature/full-tunnel-preferred-core`：全隧道粗概率联动，局部裂缝核心严格保持喜欢版 `1ea8f3e`；见 `tools/cracklab-v4/multiscale/FULL_TUNNEL_PREFERRED.md`。
+使用 Unity 6000.7.1f1。正式联调从 PowerShell 运行 `./tools/Stage1.ps1 -Mode Demo`，载入三路 YOLO、V2 和侧摄分割。详见[三方接口与验收](docs/stage1-merge.md)。Unity 菜单 **Demo → Play Unified Patrol (A+B+C)** 保留[无启动参数的基础流程](docs/patrol-replay.md)。
+
+## 全隧道演化演示
+
+全隧道粗概率联动来自 `feature/full-tunnel-preferred-core`，见 `tools/cracklab-v4/multiscale/FULL_TUNNEL_PREFERRED.md`。
 
 **成果演示：双击本目录的 [`index.html`](index.html)。** 页面离线可用，无需安装软件或登录；它回放真实求解器生成的背后水压、结构位移/内应力及局部墙块损伤数据。
 
@@ -12,7 +16,7 @@
 | 全域损伤与自主起裂 | `tools/cracklab-v4/multiscale/` | 各单元独立损伤、裂缝身份跨时刻保留、观测与物理解耦。看 [算法与验收](tools/cracklab-v4/multiscale/README.md)。 |
 | 小时至天级长时间演化 | `tools/cracklab-v4/longterm/` | 0–24 小时徐变/退化对照、7 天载荷循环疲劳与宏步收敛实验；看 [说明与限制](tools/cracklab-v4/longterm/README.md)。 |
 | V4.0 局部裂缝物理原型 | `tools/cracklab-v4/CrackLab.html` | 浏览器里改压力、推进模拟、切换损伤/应力/开口图层。说明见 `tools/cracklab-v4/README.md`。 |
-| V4.3 离线显示与数据制备 | `tools/cracklab-v4/v43/` | 物理快照到墙面显示预览、数据管线与模型实验；未训练，见其 README。 |
+| V4.3 离线显示与数据制备 | `tools/cracklab-v4/v43/` | 墙面显示预览、数据管线与渲染训练实验。工作区 runs 中的 19 类渲染基线没有作为检测权重加载。 |
 | 讲解稿 | `docs/演示讲解.md` | 3 分钟讲解顺序、可以如实说的话和不能夸大的限制。 |
 
 ## 复跑

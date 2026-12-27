@@ -1,0 +1,188 @@
+{
+  "inputs": {
+    "ttd_best.onnx": "b65703d9b4db4e969ce8284a1a9012ca59ee4c12a47f627b9d4bc953c30a2a4c",
+    "ttd_residual.onnx": "547c436886021b50d36c20f093df429f14f910c0d748825c903b02a00f6e36e6",
+    "crack.xml.gz": "023037e53e3beef2ac03a018af9420d5d1bbcb5fde1f80108a14fbda58def0da",
+    "seepage.xml.gz": "33f3e7f603982c122cc3971b55c2eaca637a9c6fada5e05f58e07d2971f0ed4a"
+  },
+  "rules": {
+    "crack": {
+      "weight": 1.0,
+      "tag_power": 0.0,
+      "texture_power": 0.5,
+      "threshold": 0.25,
+      "area": 12,
+      "texture_min": 0.0
+    },
+    "seepage": {
+      "weight": 1.0,
+      "tag_power": 1.0,
+      "texture_power": 0.0,
+      "threshold": 0.25,
+      "area": 24,
+      "texture_min": 0.0
+    }
+  },
+  "val": {
+    "crack": {
+      "tp": 99,
+      "fp": 27,
+      "fn": 26,
+      "tn": 421,
+      "precision": 0.7857142857142857,
+      "recall": 0.792,
+      "F1": 0.7888446215139442,
+      "dice": 0.6997420973976429,
+      "iou": 0.5381563888188396
+    },
+    "seepage": {
+      "tp": 21,
+      "fp": 4,
+      "fn": 7,
+      "tn": 541,
+      "precision": 0.84,
+      "recall": 0.75,
+      "F1": 0.7924528301886793,
+      "dice": 0.6585475576516526,
+      "iou": 0.4909212856616809
+    }
+  },
+  "candidates": {
+    "crack": [
+      {
+        "rule": {
+          "weight": 1.0,
+          "tag_power": 0.0,
+          "texture_power": 0.5,
+          "threshold": 0.25,
+          "area": 12,
+          "texture_min": 0.0
+        },
+        "metrics": {
+          "tp": 99,
+          "fp": 27,
+          "fn": 26,
+          "tn": 421,
+          "precision": 0.7857142857142857,
+          "recall": 0.792,
+          "F1": 0.7888446215139442,
+          "dice": 0.6997420973976429,
+          "iou": 0.5381563888188396
+        },
+        "objective": 0.7576587380732388
+      },
+      {
+        "rule": {
+          "weight": 0.5,
+          "tag_power": 1.0,
+          "texture_power": 0.0,
+          "threshold": 0.25,
+          "area": 4,
+          "texture_min": 0.0
+        },
+        "metrics": {
+          "tp": 86,
+          "fp": 18,
+          "fn": 39,
+          "tn": 430,
+          "precision": 0.8269230769230769,
+          "recall": 0.688,
+          "F1": 0.7510917030567685,
+          "dice": 0.6535485592315902,
+          "iou": 0.48538591102744477
+        },
+        "objective": 0.7169516027179561
+      },
+      {
+        "rule": {
+          "weight": 0.0,
+          "tag_power": 0.0,
+          "texture_power": 0.5,
+          "threshold": 0.55,
+          "area": 48,
+          "texture_min": 0.0
+        },
+        "metrics": {
+          "tp": 68,
+          "fp": 34,
+          "fn": 57,
+          "tn": 414,
+          "precision": 0.6666666666666666,
+          "recall": 0.544,
+          "F1": 0.5991189427312775,
+          "dice": 0.5533984805428289,
+          "iou": 0.382550739163117
+        },
+        "objective": 0.5751167809653205
+      }
+    ],
+    "seepage": [
+      {
+        "rule": {
+          "weight": 1.0,
+          "tag_power": 1.0,
+          "texture_power": 0.0,
+          "threshold": 0.25,
+          "area": 24,
+          "texture_min": 0.0
+        },
+        "metrics": {
+          "tp": 21,
+          "fp": 4,
+          "fn": 7,
+          "tn": 541,
+          "precision": 0.84,
+          "recall": 0.75,
+          "F1": 0.7924528301886793,
+          "dice": 0.6585475576516526,
+          "iou": 0.4909212856616809
+        },
+        "objective": 0.7455859848007199
+      },
+      {
+        "rule": {
+          "weight": 0.5,
+          "tag_power": 0.5,
+          "texture_power": 0.0,
+          "threshold": 0.35,
+          "area": 48,
+          "texture_min": 0.0
+        },
+        "metrics": {
+          "tp": 22,
+          "fp": 7,
+          "fn": 6,
+          "tn": 538,
+          "precision": 0.7586206896551724,
+          "recall": 0.7857142857142857,
+          "F1": 0.7719298245614035,
+          "dice": 0.6750378524107354,
+          "iou": 0.5094770847898937
+        },
+        "objective": 0.7380176343086697
+      },
+      {
+        "rule": {
+          "weight": 0.0,
+          "tag_power": 0.0,
+          "texture_power": 0.0,
+          "threshold": 0.65,
+          "area": 1536,
+          "texture_min": 0.05
+        },
+        "metrics": {
+          "tp": 16,
+          "fp": 9,
+          "fn": 12,
+          "tn": 536,
+          "precision": 0.64,
+          "recall": 0.5714285714285714,
+          "F1": 0.6037735849056604,
+          "dice": 0.41967064181486213,
+          "iou": 0.2655589732869451
+        },
+        "objective": 0.539337554823881
+      }
+    ]
+  }
+}

@@ -163,9 +163,9 @@ class StageTwoTests(unittest.TestCase):
             self.assertTrue(data['tiles'])
             used = 0
             for tile in data['tiles']:
-                image = Image.open(Path(folder) / tile['file'])
-                self.assertEqual(image.mode, 'RGBA')
-                self.assertEqual(image.size, (tile['pixels']['width'], tile['pixels']['height']))
+                with Image.open(Path(folder) / tile['file']) as image:
+                    self.assertEqual(image.mode, 'RGBA')
+                    self.assertEqual(image.size, (tile['pixels']['width'], tile['pixels']['height']))
                 if tile['classes']:
                     used += 1
                     self.assertIn('tack_tunnel_data:40', tile['classes'])

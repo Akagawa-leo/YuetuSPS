@@ -23,6 +23,9 @@ namespace Yuetu.Inspection
 
         // Pass only fully adjudicated tasks. An empty target represents a negative scene.
         public static void Export(Archive store, IEnumerable<Opportunity> audited)
+        { Export(store, audited, false); }
+
+        public static void Export(Archive store, IEnumerable<Opportunity> audited, bool includeUnfinished)
         {
             var rows = store.All();
             var truth = audited.Where(t => t.source == Source.Inference).ToList();
@@ -63,6 +66,7 @@ namespace Yuetu.Inspection
 
             var detections = rows.Where(o => o.source == Source.Inference)
                 .ToLookup(r => new { r.task, r.day });
+            var unfinished = detections.Where(g => includeUnfinished && !tasks.Any(t => t.Key.Equals(g.Key))).ToList();
             using (var f = new StreamWriter(Path.Combine(store.Root, "summary.csv"), false, utf8))
             {
                 Line(f,"task","day","status","expected","hits","false_positive","false_negative");
@@ -78,6 +82,8 @@ namespace Yuetu.Inspection
                     Line(f,task.Key.task,task.Key.day,"executed",expected,detected,
                         detections[task.Key].Count() - detected,expected - detected);
                 }
+                foreach(var g in unfinished)
+                    Line(f,g.Key.task,g.Key.day,"incomplete",null,null,null,null);
             }
             using (var f = new StreamWriter(Path.Combine(store.Root, "evaluation.csv"), false, utf8))
             {
@@ -99,6 +105,9 @@ namespace Yuetu.Inspection
                 foreach (var r in tasks.Where(g => g.First().executed)
                     .SelectMany(g => detections[g.Key]).Where(o => !hits.ContainsKey(o.id)))
                     Line(f,r.task,r.day,null,r.id,"false_positive",null,1,0,null,null,null);
+                foreach(var g in unfinished)
+                foreach(var r in g)
+                    Line(f,r.task,r.day,null,r.id,"incomplete",null,null,null,null,null,null);
             }
         }
     }

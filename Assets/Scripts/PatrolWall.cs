@@ -27,9 +27,51 @@ public static class PatrolWall
         return upper.y>lower.y && Mathf.Sign(lower.x)==Mathf.Sign(box.point.x)
             && Mathf.Sign(upper.x)==Mathf.Sign(box.point.x);
     }
+    // Compare vertical projections on the same wall, even if only part of the line
+    // survived the second segmentation. Used for long-run crack observations only.
+    public static bool SharedSpan(Vector3 lo,Vector3 hi,Vector3 bottom,Vector3 top)
+    {
+        float shorter=Mathf.Min(hi.y-lo.y,top.y-bottom.y);
+        return shorter>.25f && Mathf.Min(hi.y,top.y)-Mathf.Max(lo.y,bottom.y)>=.70f*shorter;
+    }
+    public static bool RepeatedCrack(Sample prev,Sample now,int channel,Box b)
+    {
+        if(channel==0 || b.method!="v2-strict" || b.label!="crack" || b.gate!="weak" ||
+           prev?.result==null || prev.day!=now.day || prev.frame+1!=now.frame ||
+           prev.returning!=now.returning || Mathf.Abs(prev.metres-now.metres)<.1f ||
+           !Span(now,channel,b,out var lo,out var hi)) return false;
+        foreach(var a in prev.result.feeds[channel].boxes)
+        {
+            if(a.method==b.method && a.label==b.label && a.wall==b.wall &&
+               (a.gate=="weak" || a.gate=="wall") && Mathf.Max(a.score,b.score)>=.5f &&
+               Mathf.Abs(a.point.z-b.point.z)<.15f && Vector3.Distance(a.point,b.point)<.25f &&
+               Span(prev,channel,a,out var bottom,out var top) && SharedSpan(lo,hi,bottom,top)) return true;
+        }
+        return false;
+    }
+
     public static void Classify(Sample s,int channel,Box b)
     {
         b.gate="non-wall";
+        if(RandomMonth.Active && b.method=="wall-change" && channel!=0)
+        {
+            // A pipe may hide the centre of a changed region. Project onto the wall
+            // behind it only after the image comparison has found visible pixels.
+            var p=s.poses[channel];
+            float cx=b.x+b.w*.5f,cy=b.y+b.h*.5f;
+            var ray=p.rotation*new Vector3((2*cx/s.width-1+p.projection.m02)/p.projection.m00,
+                (1-2*cy/s.height+p.projection.m12)/p.projection.m11,1);
+            float nearest=14;
+            foreach(var hit in Physics.RaycastAll(p.position,ray,14,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            {
+                if(!hit.collider.name.StartsWith("suizaobi_",System.StringComparison.Ordinal) || hit.distance>=nearest) continue;
+                b.point=hit.point;
+                nearest=hit.distance;
+                b.wall=b.point.x<0?"left":"right";
+                b.gate=Mathf.Abs(cx-s.width*.5f)<=56?"wall":"weak";
+            }
+            return;
+        }
         if(!Cast(s,channel,b,.5f,.5f,out var centre) || centre.point.y<0) return;
         b.point=centre.point;
         b.wall=b.point.y>9?"crown":b.point.x<0?"left":"right";
@@ -47,6 +89,15 @@ public static class PatrolWall
             if(Cast(s,channel,b,u,v,out var edge) && Vector3.Distance(centre.point,edge.point)<1.5f) supported++;
         }
         if(supported<3) { b.gate="poor-support"; return; }
-        b.gate=b.score<.55f?"weak":"wall";
+        // Oblique side views amplify parallax and aliasing of subpixel details.
+        // Edge views may corroborate an existing stop but cannot start a new one.
+        bool sideYolo=ThreeDayReplay.Long && channel!=0 && b.method=="yolo";
+        bool peripheral=(sideYolo || b.method=="fine-line" || b.method=="stain") &&
+            Mathf.Abs(b.x+b.w*.5f-s.width*.5f)>s.width/6f;
+        // TTD masks have already passed class-specific thresholds and area checks.
+        // A one- or two-row speck cannot independently justify a vehicle stop.
+        if(b.method=="ttd-sim" && b.h<4){ b.gate="insufficient-pixels";return; }
+        // Photo candidates may corroborate a stationary wall hit only.
+        b.gate=b.method=="v2-strict" || (b.method!="ttd-sim" && b.score<.55f) || peripheral?"weak":"wall";
     }
 }

@@ -13,6 +13,7 @@ public sealed class WallLedger
         public Box box;
         public bool confirmed;
         [NonSerialized] public Vector3 centre;
+        public Vector3 lower,upper;
     }
     readonly List<Hit> saved=new List<Hit>();
     public int Count => saved.Count;
@@ -30,6 +31,13 @@ public sealed class WallLedger
         if(h.day!=s.day || PatrolArchive.Group(h.box.label)!=PatrolArchive.Group(b.label) || h.box.wall!=b.wall) return false;
         float dist=Vector3.Distance(h.centre,b.point);
         if(dist<=.20f) return true;
+        if(RandomMonth.Active && b.method=="wall-change" && h.box.method==b.method &&
+            Mathf.Abs(h.box.point.z-b.point.z)<.35f && Mathf.Abs(h.box.point.y-b.point.y)<.43f) return true;
+        if(ThreeDayReplay.Long && h.box.label=="crack" && b.label=="crack" &&
+           (h.box.method=="v2-strict" || b.method=="v2-strict") &&
+           Mathf.Abs(h.box.point.z-b.point.z)<.18f && dist<.55f &&
+           PatrolWall.Span(s,channel,b,out var lo,out var hi) &&
+           PatrolWall.SharedSpan(h.lower,h.upper,lo,hi)) return true;
         return dist<=.30f && channel==h.channel && s.frame>=h.frame &&
             s.frame-h.frame<=3 && Overlap(h.box,b)>=.5f;
     }
@@ -55,7 +63,10 @@ public sealed class WallLedger
                 repeats++;
                 continue;
             }
-            batch.Add(new Hit{day=s.day,frame=s.frame,channel=feed.channel,box=b,
+            Vector3 lower=default,upper=default;
+            if(ThreeDayReplay.Long && b.label=="crack")
+                PatrolWall.Span(s,feed.channel,b,out lower,out upper);
+            batch.Add(new Hit{lower=lower,upper=upper,day=s.day,frame=s.frame,channel=feed.channel,box=b,
                 centre=b.point,id=Guid.NewGuid().ToString("N"),confirmed=stationary});
         }
         return repeats;

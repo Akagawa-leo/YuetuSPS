@@ -41,7 +41,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     public string LastExportDirectory { get; private set; } = "";
     string storeExperiment;
     readonly Dictionary<string, string> archiveIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
-    readonly Dictionary<int, string> completedTasksByDay = new Dictionary<int, string>();
+    readonly Dictionary<string, PatrolTaskRecord> completed = new Dictionary<string, PatrolTaskRecord>();
     readonly Vector3[] quadCorners = new Vector3[4];
 
     public string StoreBase => Path.Combine(detector.Root, "Inspection");
@@ -100,6 +100,13 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     {
         if (!CrackLabView || !CrackLabEnabled) return;
         double mapped = Math.Clamp(simulationSeconds / ReplayGrowth.End, 0.0, 1.0) * crackDuration;
+        if(ThreeDayReplay.Long)
+        {
+            float p=MonthEvolution.At(simulationSeconds).progress;
+            mapped=p*crackDuration;
+            float size=CrackLabPatchM*(1+.10f*(p-.34f));
+            CrackLabView.transform.localScale=new Vector3(size,size,1);
+        }
         CrackLabView.FollowClock(mapped);
     }
 
@@ -123,13 +130,26 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             InspectionStore.Root.StartsWith(StoreBase, StringComparison.OrdinalIgnoreCase))
             return InspectionStore;
         storeExperiment = safeExp;
+        completed.Clear();
+        string tasks=Path.Combine(detector.Root,"tasks");
+        if(Directory.Exists(tasks))
+        foreach(string path in Directory.GetFiles(tasks,"T*.json"))
+        {
+            try
+            {
+                var entry=JsonUtility.FromJson<PatrolTaskRecord>(File.ReadAllText(path));
+                if(entry!=null && entry.experiment==experimentKey && entry.day>=2 &&
+                   entry.taskId==Path.GetFileNameWithoutExtension(path)) completed[entry.taskId]=entry;
+            }
+            catch(ArgumentException e){ Debug.LogWarning("Invalid task "+path+" "+e.Message); }
+        }
         archiveIdMap.Clear();
         InspectionStore = new Archive(StoreBase, safeExp);
         // Rebuild C-archive -> B-archive mapping from any previously committed rows.
         foreach (var existing in InspectionStore.All())
         {
             if (string.IsNullOrEmpty(existing.archive)) continue;
-            string cKey = existing.category == "water" ? "W-" + existing.id : "C-" + existing.id;
+            string cKey = PatrolArchive.Group(existing.category) == "water" ? "W-" + existing.id : "C-" + existing.id;
             if (!archiveIdMap.ContainsKey(cKey)) archiveIdMap[cKey] = existing.archive;
         }
         return InspectionStore;
@@ -137,7 +157,6 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
 
     public void ResetSession(string experimentKey)
     {
-        completedTasksByDay.Clear();
         LastReportStatus = "";
         CloseArchiveComparison();
         EnsureStore(experimentKey);
@@ -213,16 +232,28 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
                 missingReason = missingReason
             };
 
-            var saved = store.Save(bObs, png);
+            var saved = SaveEvidence(store,bObs,png);
             if (!string.IsNullOrEmpty(row.archive) && !string.IsNullOrEmpty(saved.archive))
                 archiveIdMap[row.archive] = saved.archive;
         }
     }
 
+    // B deduplicates by archive/day. Keep a second task's different observation
+    // as review evidence instead of silently attributing the earlier task's ID.
+    public static Yuetu.Inspection.Observation SaveEvidence(Archive store,Yuetu.Inspection.Observation row,byte[] png)
+    {
+        var saved=store.Save(row,png);
+        if(saved.id==row.id) return saved;
+        row.decision=Decision.Review;
+        row.archive=null;
+        return store.Save(row,png);
+    }
+
     public void RecordTaskCompleted(PatrolTaskRecord task)
     {
         if (task == null) return;
-        completedTasksByDay[task.day] = SanitizeKey(task.taskId, "day" + task.day);
+        EnsureStore(task.experiment);
+        completed[task.taskId]=task;
         ExportInspectionReports();
     }
 
@@ -230,9 +261,9 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     /// Post-hoc evaluation only (never supplies ground truth to AI).
     /// Produces B's observations.csv, evaluation.csv, and summary.csv.
     /// </summary>
-    public string ExportInspectionReports()
+    public string ExportInspectionReports(string experimentKey=null)
     {
-        var store = EnsureStore(placement ? placement.PatrolKey : "draft");
+        var store = EnsureStore(experimentKey ?? (placement ? placement.PatrolKey : "draft"));
         var savedRows = store.All().Where(r => r.source == Source.Inference).ToList();
         var opportunities = new List<Opportunity>();
 
@@ -241,25 +272,29 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         {
             task = "day1-not-run",
             day = VirtualDay(1),
-            target = "C001",
+            target = RandomMonth.Active?"random-baseline":"C001",
             executed = false,
             source = Source.Inference,
             onsetSec = 0
         });
 
-        foreach (int day in completedTasksByDay.Keys.OrderBy(d => d))
+        foreach (var entry in completed.Values.OrderBy(t=>t.day).ThenBy(t=>t.taskId))
         {
+            int day=entry.day;
             string dayStr = VirtualDay(day);
-            string taskId = completedTasksByDay[day];
+            string taskId = entry.taskId;
             var dayObs = savedRows.Where(r => r.task == taskId && r.day == dayStr).ToList();
             var used = new HashSet<string>(StringComparer.Ordinal);
 
-            void AddTarget(string targetId, string category, float zMetres, double onsetSec)
+            void AddTarget(string targetId, string category, float zMetres, double onsetSec, RandomMonth.Site site=null)
             {
                 var match = dayObs.FirstOrDefault(o =>
                     !used.Contains(o.id) &&
-                    o.category == category &&
-                    o.zM.HasValue && Math.Abs(o.zM.Value - zMetres) <= 1.5 &&
+                    PatrolArchive.Group(o.category) == category &&
+                    o.zM.HasValue && Math.Abs(o.zM.Value - zMetres) <= (site==null?1.5:.5) &&
+                    (site==null || (o.xM.HasValue && o.yM.HasValue &&
+                        (site.wall=="left"?o.xM.Value<0:o.xM.Value>0) &&
+                        Math.Abs(o.yM.Value-site.height)<site.size*.5+.15)) &&
                     o.capturedSec >= onsetSec);
                 if (match != null) used.Add(match.id);
                 opportunities.Add(new Opportunity
@@ -274,15 +309,23 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
                 });
             }
 
+            if(replay.Month!=null)
+            {
+                foreach(var site in replay.Month.sites)
+                    if(site.onset<(day-1)*ReplayGrowth.Day)
+                        AddTarget(site.id,site.category,site.z,site.onset,site);
+                continue;
+            }
             // Built-in three-day fixture ground truth (post-hoc audit only).
             AddTarget("C001", "crack", 16f, 0);
-            if (day >= 3) AddTarget("W001", "water", 30f, 2 * ReplayGrowth.Day);
+            if (day >= 3) AddTarget("W001", "water", 30f, ThreeDayReplay.Long ? MonthEvolution.Onset : 2 * ReplayGrowth.Day);
 
-            if (CrackLabEnabled && CrackLabView && CrackLabView.DisplayedEdges > 0)
+            if (entry.targetsRecorded ? entry.crackLabVisible :
+                CrackLabEnabled && CrackLabView && CrackLabView.DisplayedEdges > 0)
                 AddTarget("CL-001", "crack", CrackLabMileageM, 0);
         }
 
-        Report.Export(store, opportunities);
+        Report.Export(store, opportunities, includeUnfinished:true);
         LastExportDirectory = store.Root;
         LastReportStatus = "已导出 B 核验 CSV（observations / evaluation / summary）";
         return store.Root;
@@ -311,7 +354,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         ArchiveComparison.archive = multiDay != null ? multiDay.Key : "A-none";
         ArchiveComparison.earlier = VirtualDay(2);
         ArchiveComparison.later = VirtualDay(3);
-        ArchiveComparison.completedDays = completedTasksByDay.Keys.OrderBy(d => d).Select(VirtualDay).ToArray();
+        ArchiveComparison.completedDays = completed.Values.Select(t=>t.day).Distinct().OrderBy(d=>d).Select(VirtualDay).ToArray();
         ArchiveComparison.onClose = CloseArchiveComparison;
         ArchiveComparison.visible = true;
         ArchiveComparison.Refresh();
@@ -330,6 +373,12 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     {
         LastRenderedAnnotationCount = 0;
         if (!ShowAnnotations || !activeCamera || Event.current.type != EventType.Repaint) return;
+        if(replay.Month!=null)
+        {
+            foreach(var s in replay.Month.sites)
+                if(s.surface.enabled) DrawRendererAnnotation(activeCamera,s.surface,$"{s.id} · {s.category} · {s.z:F1} m",Color.yellow);
+            return;
+        }
         DrawRendererAnnotation(activeCamera, replay.crack, "裂缝 · C001 · 16 m", new Color(1f, 0.81f, 0.30f));
         DrawRendererAnnotation(activeCamera, replay.water, "渗水 · W001 · 30 m", new Color(0.34f, 0.87f, 1f));
         if (CrackLabEnabled && CrackLabView)

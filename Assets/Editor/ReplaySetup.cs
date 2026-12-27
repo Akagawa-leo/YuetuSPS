@@ -96,6 +96,30 @@ public static class ReplaySetup
             try
             {
                 var replay = Object.FindFirstObjectByType<ThreeDayReplay>();
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captureCalibration") >= 0)
+                {
+                    CalibrationCapture.Run(replay);
+                    SessionState.SetBool(CheckKey,false);
+                    EditorApplication.Exit(0);
+                    return;
+                }
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-verifyModes") >= 0)
+                {
+                    if(ThreeDayReplay.Soak) UnifiedIntegrationCheck.VerifySaved(replay.Rig.Detector.Root);
+                    StageModeCheck.Run(replay);
+                    SessionState.SetBool(CheckKey,false);
+                    EditorApplication.Exit(0);
+                    return;
+                }
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-rebuildReports") >= 0)
+                {
+                    replay.Show(2,0);
+                    foreach(var dir in Directory.GetDirectories(replay.Bridge.StoreBase,"exp-*"))
+                        Debug.Log("REBUILT "+replay.Bridge.ExportInspectionReports(Path.GetFileName(dir).Substring(4)));
+                    SessionState.SetBool(CheckKey,false);
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkUnified") >= 0)
                 {
                     if (!UnifiedIntegrationCheck.Tick(replay)) return;

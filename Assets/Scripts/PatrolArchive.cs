@@ -12,6 +12,7 @@ public sealed class PatrolArchive
     [Serializable] public class Observation
     {
         public string experiment,stop,observation,archive,decision,wall,label,group,photo;
+        public string method;
         public string[] candidates;
         public int day,channel,frame;
         public double seconds;
@@ -42,6 +43,8 @@ public sealed class PatrolArchive
     static bool Match(Observation a,Observation b)
     {
         if(Vector3.Distance(a.point,b.point)<=.20f) return true;
+        if(RandomMonth.Active && a.method=="wall-change" && b.method==a.method &&
+            Mathf.Abs(a.point.z-b.point.z)<.35f && Mathf.Abs(a.point.y-b.point.y)<.43f) return true;
         // Growing cracks can shift the box centre. Require both a stable base
         // and substantial overlap of the projected vertical spans.
         if(a.group!="crack" || !a.span || !b.span || a.wall=="crown" ||
@@ -83,7 +86,7 @@ public sealed class PatrolArchive
             var source=h.frame==entry.triggerFrame?trigger:stopped;
             var o=new Observation{experiment=entry.experiment,stop=entry.id,day=entry.day,
                 observation=h.id,channel=h.channel,frame=h.frame,wall=h.box.wall,label=h.box.label,
-                point=h.box.point,confidence=h.box.score,confirmed=h.confirmed,
+                point=h.box.point,confidence=h.box.score,confirmed=h.confirmed,method=h.box.method,
                 seconds=source.seconds,vehicleMetres=source.metres,
                 photo=(source==trigger?"trigger-":"stopped-")+source.poses[h.channel].camera+".png"};
             o.span=PatrolWall.Span(source,h.channel,h.box,out o.lower,out o.upper);

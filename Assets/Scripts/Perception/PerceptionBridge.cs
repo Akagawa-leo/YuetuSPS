@@ -460,7 +460,11 @@ public sealed class PerceptionBridge : MonoBehaviour
     private void RefreshDisplayCamera()
     {
         Camera cam = ResolveSelectedCamera();
-        cachedCameraId = EffectiveCameraId(cam);
+        string selected = EffectiveCameraId(cam);
+        if (cachedCameraId == selected) return;
+        cachedCameraId = selected;
+        latest = null;
+        ClearOverlay("camera changed");
     }
 
     private bool TryCaptureJpeg(Camera cam, out byte[] jpeg, out int width, out int height, out string error)
@@ -1010,8 +1014,13 @@ public sealed class PerceptionBridge : MonoBehaviour
             }
             else
             {
+                RefreshDisplayCamera();
+                string requestedCamera = cachedCameraId;
+                string requestedRun = runId;
                 string url = BuildUrl(serviceBaseUrl, "/perception/latest",
-                    new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("run_id", runId) });
+                    new List<KeyValuePair<string, string>> {
+                        new KeyValuePair<string, string>("run_id", requestedRun),
+                        new KeyValuePair<string, string>("camera_id", requestedCamera) });
                 using (UnityWebRequest req = UnityWebRequest.Get(url))
                 {
                     req.timeout = 2;
@@ -1021,7 +1030,21 @@ public sealed class PerceptionBridge : MonoBehaviour
                         try
                         {
                             Dictionary<string, object> parsed = PerceptionJson.AsObject(PerceptionJson.Deserialize(req.downloadHandler.text));
-                            if (parsed != null)
+                            RefreshDisplayCamera();
+                            if (requestedCamera != cachedCameraId || requestedRun != runId)
+                            {
+                                latestStatus = "waiting for selected camera";
+                            }
+                            else if (parsed != null && !string.IsNullOrEmpty(PerceptionJson.GetString(parsed, "sample_id")) &&
+                                (PerceptionJson.GetString(parsed, "camera_id") != requestedCamera ||
+                                 PerceptionJson.GetString(parsed, "run_id") != requestedRun))
+                            {
+                                latest = null;
+                                ClearOverlay("stream mismatch");
+                                latestStatus = "stream mismatch";
+                                latestStatusIsError = true;
+                            }
+                            else if (parsed != null)
                             {
                                 latest = parsed;
                                 latestError = "";
@@ -1109,7 +1132,7 @@ public sealed class PerceptionBridge : MonoBehaviour
         string run = PerceptionJson.GetString(envelope, "run_id");
         if (string.IsNullOrEmpty(run)) run = runId;
         overlayInFlight = true;
-        StartCoroutine(FetchOverlay(sampleId, run));
+        StartCoroutine(FetchOverlay(sampleId, run, cachedCameraId));
     }
 
     private void ClearOverlay(string reason)
@@ -1123,17 +1146,25 @@ public sealed class PerceptionBridge : MonoBehaviour
         overlayStatus = reason;
     }
 
-    private IEnumerator FetchOverlay(string sampleId, string run)
+    private IEnumerator FetchOverlay(string sampleId, string run, string camera)
     {
         string url = BuildUrl(serviceBaseUrl, "/perception/overlay", new List<KeyValuePair<string, string>>
         {
             new KeyValuePair<string, string>("run_id", run),
+            new KeyValuePair<string, string>("camera_id", camera),
             new KeyValuePair<string, string>("sample_id", sampleId)
         });
         using (UnityWebRequest req = UnityWebRequest.Get(url))
         {
             req.timeout = 2;
             yield return req.SendWebRequest();
+            RefreshDisplayCamera();
+            if (run != runId || camera != cachedCameraId || latest == null ||
+                PerceptionJson.GetString(latest, "sample_id") != sampleId)
+            {
+                overlayInFlight = false;
+                yield break;
+            }
             if (req.result == UnityWebRequest.Result.Success && req.responseCode == 200)
             {
                 byte[] data = req.downloadHandler != null ? req.downloadHandler.data : null;

@@ -1,0 +1,50 @@
+{
+  "inputs": {
+    "ttd_best.onnx": "b65703d9b4db4e969ce8284a1a9012ca59ee4c12a47f627b9d4bc953c30a2a4c",
+    "ttd_residual.onnx": "547c436886021b50d36c20f093df429f14f910c0d748825c903b02a00f6e36e6",
+    "crack.xml.gz": "023037e53e3beef2ac03a018af9420d5d1bbcb5fde1f80108a14fbda58def0da",
+    "seepage.xml.gz": "33f3e7f603982c122cc3971b55c2eaca637a9c6fada5e05f58e07d2971f0ed4a"
+  },
+  "rules": {
+    "crack": {
+      "weight": 1.0,
+      "tag_power": 0.0,
+      "texture_power": 0.5,
+      "threshold": 0.35,
+      "area": 96,
+      "texture_min": 0.0
+    },
+    "seepage": {
+      "weight": 1.0,
+      "tag_power": 1.0,
+      "texture_power": 0.0,
+      "threshold": 0.25,
+      "area": 24,
+      "texture_min": 0.0
+    }
+  },
+  "val": {
+    "crack": {
+      "tp": 77,
+      "fp": 8,
+      "fn": 48,
+      "tn": 440,
+      "precision": 0.9058823529411765,
+      "recall": 0.616,
+      "F1": 0.7333333333333333,
+      "dice": 0.6881078872088271,
+      "iou": 0.5245156065042677
+    },
+    "seepage": {
+      "tp": 21,
+      "fp": 4,
+      "fn": 7,
+      "tn": 541,
+      "precision": 0.84,
+      "recall": 0.75,
+      "F1": 0.7924528301886793,
+      "dice": 0.6585475576516526,
+      "iou": 0.4909212856616809
+    }
+  }
+}

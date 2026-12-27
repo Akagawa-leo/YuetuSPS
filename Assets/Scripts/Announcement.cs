@@ -73,6 +73,7 @@ public sealed class AnnouncementBus
 public sealed class PatrolTaskRecord
 {
     public string taskId,experiment;
+    public bool targetsRecorded, crackLabVisible;
     public int day,confirmed;
     public List<string> stops=new List<string>();
 

@@ -4,6 +4,8 @@ import json
 import logging
 import math
 import os
+from collections import OrderedDict
+from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 from time import monotonic
@@ -46,7 +48,7 @@ def compose_overlay(image, water, water_result, crack, crack_result):
 
 
 class PerceptionState:
-    def __init__(self, water, light, audio, *, crack=None, stale_s=5.0, now=monotonic):
+    def __init__(self, water, light, audio, *, crack=None, stale_s=5.0, now=monotonic, joint=None, overlays=True):
         if not isinstance(stale_s, (float, int)) or not math.isfinite(stale_s) or stale_s <= 0:
             raise ValueError('stale_s must be finite and positive')
         self.water, self.light, self.audio = water, light, audio
@@ -54,6 +56,9 @@ class PerceptionState:
         self.stale_s, self.now = stale_s, now
         self.vision_lock, self.audio_lock, self.state_lock = Lock(), Lock(), Lock()
         self.frames = self.sounds = self.overlay = None
+        self.joint, self.overlays = joint, overlays
+        self.streams = OrderedDict()
+        self.lights = {}
         self.audio_stream = None
         self.audio_key = None
         self.audio_received = None
@@ -62,12 +67,18 @@ class PerceptionState:
     def frame(self, image, meta):
         with self.vision_lock:
             with self.state_lock:
-                previous_frame = self.frames
+                key = (meta['run_id'], meta.get('camera_id'))
+                previous_frame = self.streams.get(key, (None, None))[0]
+            if key not in self.lights:
+                self.lights[key] = self.light if not self.lights else deepcopy(self.light)
+                if self.lights[key] is not self.light:
+                    self.lights[key].analyze(None, meta)
+            light = self.lights[key]
             received = self.now()
             if previous_frame:
                 previous_at, previous, _, _ = previous_frame
                 if received - previous_at > self.stale_s:
-                    observe('light', lambda: self.light.analyze(None, meta))
+                    observe('light', lambda: light.analyze(None, meta))
                 elif (all(meta[k] == previous[k] for k in ('run_id', 'clock_type', 'camera_id'))
                       and meta['timestamp_s'] <= previous['timestamp_s']):
                     return False
@@ -76,14 +87,21 @@ class PerceptionState:
                 values = [result(kind, 'invalid_input', reason='image_decode_failed') for kind in ('water', 'light')]
                 crack_result = result('crack', 'invalid_input', reason='image_decode_failed')
                 # Let lighting reset its consecutive-frame rule on an invalid observation.
-                observe('light', lambda: self.light.analyze(None, meta))
+                observe('light', lambda: light.analyze(None, meta))
             else:
-                water = observe('water', lambda: self.water.analyze(image))
-                values = [water, observe('light', lambda: self.light.analyze(image, meta))]
-                crack_result = observe('crack', lambda: self.crack.analyze(image))
+                if self.joint:
+                    try:
+                        water, crack_result = self.joint.analyze(image,self.water,self.crack)
+                    except Exception:
+                        LOG.exception('joint inference failed')
+                        water, crack_result = [result(k,'error',reason='joint_failed') for k in ('water','crack')]
+                else:
+                    water = observe('water', lambda: self.water.analyze(image))
+                    crack_result = observe('crack', lambda: self.crack.analyze(image))
+                values = [water, observe('light', lambda: light.analyze(image, meta))]
                 try:
                     candidate = compose_overlay(image, self.water, water, self.crack, crack_result)
-                    if candidate is not None:
+                    if self.overlays and candidate is not None:
                         ok, encoded = cv2.imencode('.png', candidate)
                         if ok:
                             overlay = encoded.tobytes()
@@ -92,6 +110,10 @@ class PerceptionState:
             with self.state_lock:
                 self.frames = (received, meta, values, crack_result)
                 self.overlay = overlay
+                self.streams[key] = (self.frames, overlay)
+                self.streams.move_to_end(key)
+                while len(self.streams)>12:
+                    self.lights.pop(self.streams.popitem(last=False)[0], None)
         return True
 
     def pcm(self, samples, rate, meta):
@@ -125,10 +147,19 @@ class PerceptionState:
                     self.sounds = (received, meta['run_id'], windows[-1])
         return True
 
-    def latest(self, run_id=None):
+    def _select(self, run_id, camera_id=None, sample_id=None):
+        for frame, overlay in reversed(self.streams.values()):
+            meta=frame[1]
+            if ((run_id is None or meta['run_id']==run_id) and
+                (camera_id is None or meta.get('camera_id')==camera_id) and
+                (sample_id is None or meta['sample_id']==sample_id)):
+                return frame,overlay
+        return None,None
+
+    def latest(self, run_id=None, camera_id=None, sample_id=None):
         with self.state_lock:
             now = self.now()
-            frame = self.frames
+            frame,_ = self._select(run_id,camera_id,sample_id)
             sound = self.sounds
             if not frame or now - frame[0] > self.stale_s or (run_id and frame[1]['run_id'] != run_id):
                 meta, values = None, [result(k, 'no_input', reason='no_recent_frame') for k in ('water', 'light')]
@@ -145,12 +176,13 @@ class PerceptionState:
 
     def visual_overlay(self, identity):
         with self.state_lock:
-            if not self.frames or self.now() - self.frames[0] > self.stale_s:
+            frame,overlay=self._select(identity.get('run_id'),identity.get('camera_id'),identity.get('sample_id'))
+            if not frame or self.now() - frame[0] > self.stale_s:
                 return None
-            meta = self.frames[1]
+            meta = frame[1]
             if any(identity.get(key) != meta[key] for key in ('run_id', 'sample_id')):
                 return None
-            return self.overlay
+            return overlay
 
 
 def _query(query):
@@ -185,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
         if route.path == '/health':
             self.reply(200, {'status': 'ok', 'schema_version': SCHEMA_VERSION})
         elif route.path == '/perception/latest':
-            self.reply(200, self.server.state.latest(query.get('run_id')))
+            self.reply(200, self.server.state.latest(query.get('run_id'),query.get('camera_id'),query.get('sample_id')))
         elif route.path in ('/perception/overlay', '/perception/water-overlay'):
             overlay = self.server.state.visual_overlay(query)
             if overlay is None:
@@ -267,6 +299,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def build_state(config):
+    if config.get('profile')=='v2':
+        from .joint import make_state
+        return make_state(config)
     light_config = dict(config.get('light', {}))
     reference = light_config.pop('reference_file', None)
     light = LightDetector(**light_config)

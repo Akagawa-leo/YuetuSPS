@@ -224,8 +224,10 @@ public sealed class InspectionRig : MonoBehaviour
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
         if(GUILayout.Button("退出巡检")) Leave();
-        if(GUILayout.Button("第 2 天")) { Detector.CancelPatrolTask(); replay.Seek(ReplayGrowth.Day); }
-        if(GUILayout.Button("第 3 天")) { Detector.CancelPatrolTask(); replay.Seek(2*ReplayGrowth.Day); }
+        if(ThreeDayReplay.Long && GUILayout.Button("前一天")) { Detector.CancelPatrolTask(); replay.Seek(Math.Max(1,replay.Day-2)*ReplayGrowth.Day); }
+        if(ThreeDayReplay.Long && GUILayout.Button("后一天")) { Detector.CancelPatrolTask(); replay.Seek(Math.Min(29,replay.Day)*ReplayGrowth.Day); }
+        if(!ThreeDayReplay.Long && GUILayout.Button("第 2 天")) { Detector.CancelPatrolTask(); replay.Seek(ReplayGrowth.Day); }
+        if(!ThreeDayReplay.Long && GUILayout.Button("第 3 天")) { Detector.CancelPatrolTask(); replay.Seek(2*ReplayGrowth.Day); }
         if(GUILayout.Button(replay.Playing?"暂停":Elapsed>=Duration?"再跑一次":"出发 / 继续"))
         {
             if(replay.Playing) { if(Detector.Running) Detector.StopAndSave(); else replay.Pause(); }

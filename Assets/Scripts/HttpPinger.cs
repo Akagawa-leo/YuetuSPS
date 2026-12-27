@@ -11,25 +11,27 @@ public class HttpPinger : MonoBehaviour
 
     private Coroutine pingRoutine;
 
-    private void Start()
+    [SerializeField] private bool enablePolling;
+    private void OnEnable()
     {
-        // Stop the default offline demo loop so it does not spam connection errors while Play Mode runs.
-        // Re-enable from the Inspector if the local data service is actually available.
-        enabled = false;
+        // Offline by default. Opt in on this component when a service is configured.
+        if (!enablePolling || !connectStatus || !show) return;
+        pingRoutine = StartCoroutine(SendRequestLoop());
     }
 
     private void OnDisable()
     {
         if (pingRoutine != null)
-            StopCoroutine(pingRoutine);
+            StopAllCoroutines();
+        pingRoutine = null;
     }
 
     IEnumerator SendRequestLoop()
     {
         while (true)
         {
-            yield return StartCoroutine(SendRequest());
-            yield return new WaitForSeconds(Config.Instance.interval);
+            yield return SendRequest();
+            yield return new WaitForSeconds(Mathf.Max(.1f,Config.Instance.interval));
         }
     }
 
@@ -42,13 +44,13 @@ public class HttpPinger : MonoBehaviour
             if (www.result == UnityWebRequest.Result.ConnectionError ||
                 www.result == UnityWebRequest.Result.ProtocolError)
             {
-                connectStatus.text = "����ʧ��";
+                connectStatus.text = "连接失败";
                 connectStatus.color = Color.red;
                 //Debug.LogError("HTTP Error: " + www.error);
             }
             else
             {
-                connectStatus.text = "������";
+                connectStatus.text = "已连接";
                 connectStatus.color = Color.green;
                 show.text = www.downloadHandler.text;
                 //Debug.Log("HTTP Response: " + www.downloadHandler.text);

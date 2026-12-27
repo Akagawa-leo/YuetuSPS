@@ -7,14 +7,16 @@ using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 
 public sealed partial class PatrolDetection : MonoBehaviour
 {
+    public static bool Joint => Array.IndexOf(Environment.GetCommandLineArgs(),"-jointV2")>=0;
+    public static bool Calibrated => Joint || Array.IndexOf(Environment.GetCommandLineArgs(),"-ttdModel")>=0;
     [Serializable] public class Box
     {
-        public string label,gate,wall;
+        public string label,gate,wall,method,support;
         public float score;
         public int x,y,w,h;
         public Vector3 point;
     }
-    [Serializable] public class FeedResult { public int channel; public Box[] boxes; }
+    [Serializable] public class FeedResult { public int channel,tiles; public bool cached,registered; public string camera,sample; public Box[] boxes; }
     [Serializable] public class Result
     {
         public int frame;
@@ -35,7 +37,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         public double capturedAt,detectedAt;
         public float metres;
         public bool returning;
-        public string model="YOLOv8 best.onnx / crack",origin="top-left / xywh pixels";
+        public string model=Joint?"Perception V1 + YOLO + V2 strict + TTD sim":Calibrated?"YOLOv8 + TTD Unity transfer":"YOLOv8 best.onnx + side-view fine-line/stain rules",origin="top-left / xywh pixels";
         public Pose[] poses=new Pose[3];
         public Result result;
         [NonSerialized] public byte[][] rgb=new byte[3][];
@@ -60,13 +62,19 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public string LastFolder {get;private set;}
     public bool Saving => stopping;
     public string Root => Path.GetFullPath(Path.Combine(Application.dataPath,Application.isBatchMode?
-        (Array.IndexOf(Environment.GetCommandLineArgs(),"-checkUnified")>=0?"../LocalData/验证记录/Unified":
+        (RandomMonth.Active?"../LocalData/验证记录/"+RandomMonth.Key:ThreeDayReplay.Long?"../LocalData/验证记录/Long30":Joint?"../LocalData/验证记录/JointV2":
+        Calibrated && ThreeDayReplay.Soak?"../LocalData/验证记录/TTD30v2":
+        Calibrated?"../LocalData/验证记录/TTD巡检":
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-rebuildReports")>=0?"../LocalData/验证记录/History":
+        ThreeDayReplay.Soak?"../LocalData/验证记录/Standard30":
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-checkUnified")>=0?"../LocalData/验证记录/Unified":
         Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC08")>=0?
             (Array.IndexOf(Environment.GetCommandLineArgs(),"-faultTest")>=0?"../LocalData/验证记录/C08重试":"../LocalData/验证记录/C08"):
         Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC07")>=0?"../LocalData/验证记录/C07":
         Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC06")>=0?"../LocalData/验证记录/C06":
         Array.IndexOf(Environment.GetCommandLineArgs(),"-faultTest")>=0?"../LocalData/验证记录/C05重试":
-        Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC05")>=0?"../LocalData/验证记录/C05":"../LocalData/验证记录/C04"):"../LocalData/检测记录"));
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC05")>=0?"../LocalData/验证记录/C05":"../LocalData/验证记录/C04"):
+        RandomMonth.Active?"../LocalData/随机巡检/"+RandomMonth.Key:ThreeDayReplay.Long?"../LocalData/30天动态联合记录":Joint?"../LocalData/联合感知记录":Calibrated?"../LocalData/标定版检测记录":"../LocalData/检测记录"));
     void Awake()
     {
         replay=GetComponent<ThreeDayReplay>();
@@ -119,7 +127,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
             var python=ResolvePython(folder);
             if(string.IsNullOrEmpty(python)||!File.Exists(Path.Combine(folder,"best.onnx"))||!File.Exists(Path.Combine(folder,"yolo_worker.py")))
                 throw new FileNotFoundException("缺少 Python 环境（请配置 .venv 或 YUETU_PYTHON）或 Detection/best.onnx");
-            var start=new ProcessStartInfo(python,"-B -u yolo_worker.py"){
+            var start=new ProcessStartInfo(python,"-B -u yolo_worker.py"+(Joint?(RandomMonth.Active?" --joint --memo --wall-reference":ThreeDayReplay.Long?" --joint --memo":" --joint"):Calibrated?" --ttd":"")){
                 WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true
             };
@@ -182,6 +190,8 @@ public sealed partial class PatrolDetection : MonoBehaviour
         if(stopping) return current;
         var last=pending??Latest;
         if(last==null || last.frame<0) return current;
+        if(RandomMonth.Active && Application.isBatchMode==false && replay.Playing)
+            return Math.Max(current,last.seconds+Interval);
         return Math.Max(current,Math.Min(target,last.seconds+Interval));
     }
     void Submit()
@@ -237,10 +247,25 @@ public sealed partial class PatrolDetection : MonoBehaviour
                     for(int i=0;i<3;i++)
                     {
                         if(result.feeds[i].channel!=i || result.feeds[i].boxes==null) throw new IOException("Wrong channel");
-                        foreach(var box in result.feeds[i].boxes) PatrolWall.Classify(pending,i,box);
+                        var f=result.feeds[i];
+                        if(Joint && (f.camera!=Names[i] || f.sample!=Names[i]+"-"+pending.frame || f.tiles!=1))
+                            throw new IOException("Missing or mismatched V2 sample");
+                        foreach(var box in result.feeds[i].boxes)
+                        {
+                            PatrolWall.Classify(pending,i,box);
+                            // Registered changes arbitrate stops. Preserve all network candidates in the log.
+                            if(RandomMonth.Active && (i==0 || f.registered))
+                            {
+                                if(box.method!="wall-change" && (box.gate=="wall" || box.gate=="weak"))
+                                    box.gate="candidate";
+                            }
+                            else if(ThreeDayReplay.Long && !stopping && PatrolWall.RepeatedCrack(Latest,pending,i,box))
+                                box.gate="wall";
+                        }
                         previews[i].LoadRawTextureData(pending.rgb[i]);
                         previews[i].Apply(false);
                     }
+                    if(Joint && Application.isBatchMode) Debug.Log("JOINT_FRAME "+JsonUtility.ToJson(result));
                     pending.result=result;
                     pending.detectedAt=Time.realtimeSinceStartupAsDouble;
                     Latest=pending;
@@ -289,8 +314,9 @@ public sealed partial class PatrolDetection : MonoBehaviour
         else
         {
             var r=Latest.result;
-            GUILayout.Label($"裂缝候选  前 {r.feeds[0].boxes.Length}  左 {r.feeds[1].boxes.Length}  右 {r.feeds[2].boxes.Length}   ·   {r.ms:F0} ms");
-            GUILayout.Label(stopping || (notice!="" && !replay.Playing)?notice:$"检测帧 #{r.frame}    {Latest.metres:F2} m    阈值 {r.threshold:F2}");
+            GUILayout.Label($"病害候选  前 {r.feeds[0].boxes.Length}  左 {r.feeds[1].boxes.Length}  右 {r.feeds[2].boxes.Length}   ·   {r.ms:F0} ms");
+            GUILayout.Label(stopping || (notice!="" && !replay.Playing)?notice:
+                $"帧 #{r.frame}   {Latest.metres:F2} m   YOLO {r.threshold:F2}"+(Joint?" + V2 复核 + TTD":Calibrated?" + TTD 分割":""));
         }
     }
     public void Draw(Rect rect,int i)
@@ -309,7 +335,10 @@ public sealed partial class PatrolDetection : MonoBehaviour
             GUI.DrawTexture(new Rect(x,y+h-2,w,2),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x,y,2,h),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x+w-2,y,2,h),Texture2D.whiteTexture);
-            GUI.Label(new Rect(Mathf.Min(x,rect.xMax-44),Mathf.Max(y-19,rect.y),44,21),box.score.ToString("F2"));
+            string kind=box.label=="seepage"?"疑似渗水":box.method=="fine-line"?"细线":"裂缝";
+            if(box.method=="ttd-sim") kind="TTD "+kind;
+            if(box.method=="v2-strict") kind="V2 "+kind;
+            GUI.Label(new Rect(Mathf.Min(x,rect.xMax-105),Mathf.Max(y-19,rect.y),105,21),kind+" "+box.score.ToString("F2"));
         }
         GUI.color=old;
     }
