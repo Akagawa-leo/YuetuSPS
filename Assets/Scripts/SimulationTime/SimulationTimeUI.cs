@@ -92,22 +92,15 @@ namespace Yuetu.SimulationTime
         private void OnGUI()
         {
             if (Scheduler == null) return;
-            float width = Mathf.Min(340, Screen.width - 16);
-            // Keep the expandable panel inside the top-left quadrant so it remains visible at 2x Game zoom.
-            float height = expanded ? Mathf.Min(190, Screen.height - 16) : 31;
-            GUILayout.BeginArea(new Rect(8, 8, width, height), GUI.skin.box);
+            // Small bottom-left panel: the collapsed pill does not cover the main top-left controls.
+            float width = expanded ? Mathf.Min(420, Screen.width - 16) : 96;
+            float height = expanded ? Mathf.Min(300, Screen.height - 16) : 27;
+            GUILayout.BeginArea(new Rect(8, Screen.height - height - 8, width, height), GUI.skin.box);
             bool showControls = expanded;
-            if (GUILayout.Button(showControls ? "Time controls ▾" : "Time controls ▸")) expanded = !expanded;
+            if (GUILayout.Button(showControls ? "Time ▾" : "Time ▸")) expanded = !expanded;
             if (showControls)
             {
                 controlsScroll = GUILayout.BeginScrollView(controlsScroll);
-                GUILayout.BeginHorizontal();
-                for (int i = 0; i < CrackHistoryView.SamplePressures.Length; ++i)
-                {
-                    double choice = CrackHistoryView.SamplePressures[i];
-                    if (GUILayout.Button($"{choice:0.00} MPa")) Try(() => PlaySample(choice));
-                }
-                GUILayout.EndHorizontal();
                 var clock = Scheduler.Clock;
                 string running = target.HasValue ? "Advancing to target" : clock.Paused ? "Paused" : "Running";
                 GUILayout.Label($"t = {clock.ElapsedSeconds:0.000} s | {running} | {clock.Rate:0.###}x");
@@ -135,7 +128,6 @@ namespace Yuetu.SimulationTime
                 if (GUILayout.Button("Load snapshot")) Try(() => { RestoreStateJson(File.ReadAllText(SavePath)); status = "Snapshot loaded"; });
                 GUILayout.EndHorizontal();
                 GUILayout.Label(status);
-                crackHistory.DrawControls(clock.ElapsedSeconds);
                 GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
