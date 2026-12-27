@@ -1,0 +1,15 @@
+{
+  "format": "v43-local-pattern-unet/1",
+  "class_key": "tack_tunnel_data:200",
+  "model_version": "local-pattern-unet-tack_tunnel_data-200-seed43",
+  "base_channels": 24,
+  "weights": "renderer.npz",
+  "approved": false,
+  "metadata": {
+    "epoch": 10,
+    "dataset": "tack_tunnel_data",
+    "class_id": 200,
+    "class_name": "Leaching",
+    "split": "official"
+  }
+}

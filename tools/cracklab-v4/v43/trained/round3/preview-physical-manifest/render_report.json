@@ -1,0 +1,174 @@
+{
+  "tiles": [
+    {
+      "index": 0,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 1,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 2,
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 243,
+            "visible_pixels": 243,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 243,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      },
+      "nonzero_alpha_pixels": 243
+    },
+    {
+      "index": 3,
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 30,
+            "visible_pixels": 30,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 30,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      },
+      "nonzero_alpha_pixels": 30
+    },
+    {
+      "index": 4,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 5,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 6,
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 44,
+            "visible_pixels": 44,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 44,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      },
+      "nonzero_alpha_pixels": 44
+    },
+    {
+      "index": 7,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 8,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 9,
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 8,
+            "visible_pixels": 8,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 8,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      },
+      "nonzero_alpha_pixels": 8
+    },
+    {
+      "index": 10,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 11,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 12,
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 167,
+            "visible_pixels": 167,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 167,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      },
+      "nonzero_alpha_pixels": 167
+    },
+    {
+      "index": 13,
+      "classes": {
+        "tack_tunnel_data:40": {
+          "renderer": "learned",
+          "modelVersion": "local-pattern-unet-tack_tunnel_data-40-seed43",
+          "validation": {
+            "support_pixels": 8,
+            "visible_pixels": 8,
+            "accepted": true,
+            "reason": "accepted",
+            "covered_support_pixels": 8,
+            "coverage": 1.0,
+            "precision": 1.0,
+            "extra_pixels": 0
+          }
+        }
+      },
+      "nonzero_alpha_pixels": 8
+    },
+    {
+      "index": 14,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    },
+    {
+      "index": 15,
+      "classes": {},
+      "nonzero_alpha_pixels": 0
+    }
+  ]
+}

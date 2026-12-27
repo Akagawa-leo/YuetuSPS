@@ -1,0 +1,37 @@
+{
+  "format": "v43-local-pattern-unet/1",
+  "class_key": "tack_tunnel_data:160",
+  "model_version": "local-pattern-unet-tack_tunnel_data-160-seed43",
+  "base_channels": 24,
+  "weights": "renderer.npz",
+  "approved": true,
+  "metadata": {
+    "epoch": 24,
+    "dataset": "tack_tunnel_data",
+    "class_id": 160,
+    "class_name": "Water",
+    "split": "official",
+    "validation": {
+      "samples": 64,
+      "seconds": 0.33582553699670825,
+      "bce": 0.14462501741945744,
+      "dice": 0.06729482859373093,
+      "rgb_l1": 0.07084844750352204,
+      "mask_iou_mean": 0.9861714869317124,
+      "acceptance_rate": 1.0,
+      "coverage_mean": 0.9984308784462286,
+      "precision_mean": 0.987720149144868
+    },
+    "test": {
+      "samples": 24,
+      "seconds": 0.2099351829965599,
+      "bce": 0.14487692217032114,
+      "dice": 0.07204041878382365,
+      "rgb_l1": 0.06104544922709465,
+      "mask_iou_mean": 0.9872538959507091,
+      "acceptance_rate": 1.0,
+      "coverage_mean": 0.997254306988289,
+      "precision_mean": 0.9899683227164827
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "format": "v43-local-pattern-unet/1",
+  "class_key": "tack_tunnel_data:40",
+  "model_version": "local-pattern-unet-tack_tunnel_data-40-seed43",
+  "base_channels": 24,
+  "weights": "renderer.npz",
+  "approved": true,
+  "metadata": {
+    "epoch": 15,
+    "dataset": "tack_tunnel_data",
+    "class_id": 40,
+    "class_name": "Crack",
+    "split": "official",
+    "validation": {
+      "samples": 584,
+      "seconds": 1.3302665980008896,
+      "bce": 0.010332160948278152,
+      "dice": 0.0038546772852335893,
+      "rgb_l1": 0.10265324014711054,
+      "mask_iou_mean": 0.999747419280192,
+      "acceptance_rate": 1.0,
+      "coverage_mean": 0.9999492470329285,
+      "precision_mean": 0.9997981697174735
+    },
+    "test": {
+      "samples": 307,
+      "seconds": 0.8463458280020859,
+      "bce": 0.01026999181385246,
+      "dice": 0.0039225286691895525,
+      "rgb_l1": 0.09998956693985563,
+      "mask_iou_mean": 0.9997463336312986,
+      "acceptance_rate": 1.0,
+      "coverage_mean": 0.9999326692034812,
+      "precision_mean": 0.9998136644278173
+    }
+  }
+}
