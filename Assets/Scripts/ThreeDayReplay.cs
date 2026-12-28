@@ -157,6 +157,7 @@ public class ThreeDayReplay : MonoBehaviour
     }
     public void PlayAt(int index, bool slowAtEvents)
     {
+        if(Rig && Rig.Detector.Saving) return;
         speed=index; adaptive=slowAtEvents;
         if(Seconds>=EndTime) Seek(0);
         timeline.Clock.Resume();

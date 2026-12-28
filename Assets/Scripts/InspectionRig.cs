@@ -36,6 +36,9 @@ public sealed class InspectionRig : MonoBehaviour
     readonly RenderTexture[] pair = new RenderTexture[2];
     bool comparing;
     float comparedAt;
+    Texture2D alertPhoto;
+    string shownHit,shownStop;
+    int alertIndex;
 
     void Awake()
     {
@@ -109,7 +112,7 @@ public sealed class InspectionRig : MonoBehaviour
     }
     public void Leave()
     {
-        if(!Active) return;
+        if(!Active || Detector.Saving) return;
         replay.Pause();
         Active=comparing=false;
         if (replay.Bridge) replay.Bridge.CloseArchiveComparison();
@@ -181,6 +184,47 @@ public sealed class InspectionRig : MonoBehaviour
         }
         finally { cam.targetTexture=live; replay.Seek(saved); }
     }
+    void AlertPanel()
+    {
+        var stop=Detector.ActiveAlert;
+        int count=stop.observations.Count;
+        if(shownStop!=stop.id) { shownStop=stop.id; alertIndex=0; }
+        var hit=stop.observations[alertIndex];
+        var box=hit.box;
+        var sample=Detector.AlertFrame(hit);
+        if(!alertPhoto) alertPhoto=new Texture2D(sample.width,sample.height,TextureFormat.RGB24,false);
+        if(shownHit!=hit.id)
+        {
+            alertPhoto.LoadRawTextureData(sample.rgb[hit.channel]);
+            alertPhoto.Apply(false);
+            shownHit=hit.id;
+        }
+        string kind=PatrolArchive.Group(box.label)=="water"?"渗水":box.label=="crack"?"裂缝":"病害";
+        string wall=box.wall=="left"?"左墙":box.wall=="right"?"右墙":"顶部";
+        var color=GUI.color;
+        GUI.color=new Color(.74f,.12f,.07f,.98f);
+        GUI.DrawTexture(new Rect(0,0,336,36),Texture2D.whiteTexture);
+        GUI.color=color;
+        GUILayout.Label($"  巡检预警    疑似{kind}    ·    {wall} {box.point.z:F1} m",GUILayout.Height(32));
+        GUILayout.BeginHorizontal();
+        GUILayout.Label($"{views[hit.channel]}镜头   #{sample.frame}    目标 {alertIndex+1}/{count}");
+        if(count>1 && GUILayout.Button("下一处")) alertIndex=(alertIndex+1)%count;
+        GUILayout.EndHorizontal();
+        Rect image=GUILayoutUtility.GetRect(320,180);
+        GUI.DrawTexture(image,alertPhoto);
+        float sx=image.width/sample.width, sy=image.height/sample.height;
+        float x=image.x+box.x*sx, y=image.y+box.y*sy, w=box.w*sx, h=box.h*sy;
+        GUI.color=new Color(1,.72f,.1f);
+        GUI.DrawTexture(new Rect(x,y,w,2),Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x,y+h-2,w,2),Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x,y,2,h),Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x+w-2,y,2,h),Texture2D.whiteTexture);
+        GUI.color=color;
+        GUILayout.Label($"已停车  {stop.stationaryMetres:F1} m    ·    {Detector.Status}");
+        int selected=GUILayout.Toolbar((int)Current,views);
+        if(selected!=(int)Current) Switch((View)selected);
+        if(Detector.Held && GUILayout.Button("处理故障后重试",GUILayout.Height(36))) Detector.RetryHeld();
+    }
     public void Panel()
     {
         if(replay.Bridge && replay.Bridge.ViewingArchiveComparison) return;
@@ -215,6 +259,14 @@ public sealed class InspectionRig : MonoBehaviour
         var originalMatrix=GUI.matrix;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         GUILayout.BeginArea(new Rect(10,10,336,compact && !Detector.Saving?65:465),GUI.skin.box);
+        if(Detector.ActiveAlert!=null) AlertPanel();
+        else PatrolControls();
+        GUILayout.EndArea();
+        GUI.matrix=originalMatrix;
+        if(showFeeds) DrawFeeds();
+    }
+    void PatrolControls()
+    {
         bool previousEnabled=GUI.enabled;
         if(Detector.Held && GUILayout.Button("保持停车 · 处理故障后点击重试")) Detector.RetryHeld();
         GUI.enabled=!Detector.Saving;
@@ -266,9 +318,9 @@ public sealed class InspectionRig : MonoBehaviour
         Detector.Controls();
         }
         GUI.enabled=previousEnabled;
-        GUILayout.EndArea();
-        GUI.matrix=originalMatrix;
-        if(!showFeeds) return;
+    }
+    void DrawFeeds()
+    {
         float w=Mathf.Min(280,Screen.width*.235f,Mathf.Max(0,Screen.height-106)*16/27);
         if(w<65) return;
         for(int i=0;i<3;i++)
@@ -282,6 +334,7 @@ public sealed class InspectionRig : MonoBehaviour
     }
     void OnDestroy()
     {
+        if(alertPhoto) Destroy(alertPhoto);
         foreach(var cam in cams) if(cam)
         {
             var rt=cam.targetTexture;

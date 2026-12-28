@@ -2,13 +2,19 @@
 
 ## 运行
 
-推荐 Unity 6000.7.1f1，Node.js 24，Python 3.12。Windows PowerShell 在仓库根目录执行。配置 `YUETU_PYTHON` 指向含有 Detection/requirements.txt 依赖的 Python 解释器。脚本默认使用 E 盘的 Unity，可用 `-Editor` 指定 Unity.exe。运行前关闭同一副本的编辑器。联合模式走本地进程管道，不需要另启 HTTP 服务。
+推荐 Unity 6000.7.1f1，Node.js 24，64 位 Python 3.12。Windows PowerShell 在仓库根目录执行。配置 `YUETU_PYTHON` 指向含有 Detection/requirements.txt 依赖的 Python 解释器，或在项目根目录安装到 .venv。模型使用 ONNX 算子集 22，纹理检测依赖 OpenCV 4 的 cv2.ml。脚本默认使用 E 盘的 Unity，可用 `-Editor` 指定 Unity.exe。运行前关闭同一副本的编辑器。联合模式走本地进程管道，不需要另启 HTTP 服务。
 
 ```powershell
 ./tools/Stage1.ps1 -Mode Demo
 ```
 
 选“虚拟小车巡检”，从第 2 天出发。交互记录在 LocalData/联合感知记录。第 1 天只演化，内置样例第 2 天检查两处裂缝，第 3 天再增加一处渗水。
+
+### 自动停车与预警
+
+保持 YOLO 和“发现病害自动停车”开启。首次有效检出时，小车和仿真时钟暂停，左侧显示红色预警、墙面位置、镜头和带框的触发图。多处目标可点“下一处”，仍可切换视角。每次保存触发与停稳两组三路原图，共 6 张 PNG。stop.json 中的 taskId 对应本次往返，resume.json 记录恢复时间。交互预警从触发起至少显示 2 秒，保存成功后至少留出半秒再自动行驶。已返回起点则结束任务。复核或保存失败自动重试一次，再次失败保持停车，排障后点“处理故障后重试”。手动停车依旧由操作员恢复。
+
+同次往返中，同类同墙目标按墙面定位去重。去程已保存的裂缝在返程不会再次停车，同处新增渗水仍触发预警。当天点“再跑一次”会重新预警并保存独立证据，同日同档案的第二条观测按既有规则进入待复核。使用 Unity 批处理参数 `-batchmode -executeMethod ReplaySetup.CheckPlayback -checkC05 -checkRepeatTrip` 可对第 2 天基础样例连续跑两趟，成功日志含 `REPEAT_TRIP_OK`。
 
 以下命令每次只启动一个批处理。使用同一个 Python 环境运行复查。每次生成独立日志，脚本输出其路径。演示入口不会自动运行验收。
 
@@ -47,7 +53,7 @@ $log = ./tools/Stage1.ps1 -Mode Joint3
 | 时间与演化 | A 的 SimulationScheduler 推进，C 的 ThreeDayReplay 选择时刻和显示映射 | 参数和标注分支已集成。FullTunnel 的 Node 求解演示按需开启，不同时驱动巡检时钟。 |
 | 模型与画面 | A 的 PerceptionState 配合 C 的 yolo_worker，每帧按 run_id、camera_id、sample_id 查结果 | 三路同时采图，按采集位姿投影。原 HTTP 面板保留给独立调试，按运行和相机查询最新结果，叠加图还核对样本号。V4.3 的 19 类渲染器用于生成外观，DaclReview 直接导入同一份算法。 |
 | 控车 | B 的 Trip 和 InspectionVehicle 管理运动，C 的 InspectionRig 提供镜头、停车和恢复 | 不同时启动 B 的 InspectionDemo 或旧 AGV 控制器。CameraSwitch 的 Camera3 跳转属于全隧道演示，不接管三摄。 |
-| 去重与匹配 | C 的 WallLedger 对当天已保存的墙面点去重，PatrolArchive 处理跨日匹配和待审 | 单帧框去重、当天停车去重与跨日匹配使用不同范围。任务、观测和档案编号分别保留。 |
+| 去重与匹配 | C 的 WallLedger 对本次往返已保存的墙面点去重，PatrolArchive 处理跨日匹配和待审 | 单帧框去重、单次往返停车去重与跨日匹配使用不同范围。任务、观测和档案编号分别保留。 |
 | 档案与报表 | C 保存触发、停稳三摄原图与任务记录，UnifiedPatrolBridge 将观测和选中照片同步给 B 的 Archive | 保留 B 的单日去重。遇到不同观测号指向同档案同日，另存为待审，不用旧编号覆盖本次证据。相同编号重试幂等。Report.Export 两参数接口保留，三参数模式可导出 incomplete。 |
 | 统计 | B 的 Report 导出 observations、evaluation 和 summary，C 的检查脚本独立复查 | 渲染目标只用于事后统计。未出车、未完成、有命中和无命中分开。语音只输出接口事件。 |
 

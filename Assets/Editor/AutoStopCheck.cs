@@ -10,6 +10,7 @@ public static class AutoStopCheck
     static int stage,raw,accepted,front,frontAccepted,received;
     static double start;
     static string folder;
+    static string firstTask;
     static readonly StringBuilder rows=new StringBuilder("day,frame,metres,returning,channel,score,gate,wall,x,y,z\n");
     static void Assert(bool ok,string why)
     {
@@ -44,6 +45,16 @@ public static class AutoStopCheck
         Assert(hits.Count==1 && hits[0].box.point.z==7,"return A ignored B accepted");
         log.Commit(hits);
         Assert(log.CountDay(2)==2,"two distinct daily observations");
+        var wet=A(4);
+        wet.label="seepage";
+        s.result.feeds[1].boxes=new[]{wet};
+        hits=new List<WallLedger.Hit>();
+        log.Collect(s,hits,false);
+        Assert(hits.Count==1 && hits[0].box==wet,"water beside a known crack still triggers");
+        log.Commit(hits);
+        hits=new List<WallLedger.Hit>();
+        log.Collect(s,hits,false);
+        Assert(hits.Count==0,"repeat water and crack ignored together");
     }
     public static bool Tick(ThreeDayReplay r)
     {
@@ -62,7 +73,8 @@ public static class AutoStopCheck
         if(ai.Held) throw new Exception("C05 unexpected hold");
         if(ai.Saving)
         {
-            if(r.Playing) throw new Exception("C05 moved during stop");
+            if(r.Playing || ai.ActiveAlert==null || ai.ActiveAlert.observations.Count==0)
+                throw new Exception("C05 missing alert or moved during stop");
             return false;
         }
         r.Advance(1);
@@ -71,11 +83,30 @@ public static class AutoStopCheck
         var recent=ai.Recent;
         File.WriteAllText(Path.Combine(folder,"route.csv"),rows.ToString());
         Debug.Log($"C05 day={r.Day} total={ai.StopCount} repeats={ai.DuplicateCount} raw={raw} accepted={accepted} front={front} frontAccepted={frontAccepted} batches={received}");
-        Assert(ai.StopCount==stage && ai.Today==1 && recent.day==r.Day,"one automatic stop day "+r.Day);
+        bool repeat=Array.IndexOf(Environment.GetCommandLineArgs(),"-checkRepeatTrip")>=0;
+        Assert(ai.StopCount==stage && ai.TaskTargets==1 && ai.Today==(repeat?stage:1) && recent.day==r.Day,
+            "one automatic stop per trip on day "+r.Day);
         Assert(recent.requestedAt>=recent.detectedAt && recent.stationaryAt>recent.requestedAt &&
             recent.checkedAt>=recent.stationaryAt && recent.savedAt>=recent.checkedAt &&
             recent.resumedAt>=recent.savedAt && !r.Playing,"stop order and arrival");
         Assert(Directory.GetFiles(ai.LastFolder,"*.png").Length==6 && File.Exists(Path.Combine(ai.LastFolder,"resume.json")),"paired frames and resume");
+        if(repeat)
+        {
+            if(stage==1)
+            {
+                firstTask=recent.taskId;
+                stage++;
+                rig.Scrub(0);
+                r.ResumePatrol();
+                Assert(ai.TaskTargets==0,"same-day restart clears only stop suppression");
+                return false;
+            }
+            Assert(!string.IsNullOrEmpty(firstTask) && firstTask!=recent.taskId && ai.DuplicateCount>0,
+                "fresh task and automatic warning on same-day rerun");
+            rig.Leave();
+            Debug.Log("REPEAT_TRIP_OK");
+            return true;
+        }
         if(stage==1){stage++;r.Seek(172800);r.ResumePatrol();return false;}
         Assert(front>0 && frontAccepted==0 && ai.DuplicateCount>0,"front false positives excluded, repeats skipped");
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-checkC06")>=0)

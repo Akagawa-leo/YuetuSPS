@@ -13,6 +13,10 @@ public sealed partial class PatrolDetection
         if(!Running || !rig.Active || !rig.Scheduled || ViewingArchive || rig.Elapsed>=InspectionRig.Duration) return;
         if(taskRecord!=null && taskRecord.day==replay.Day) return;
         arriving=detectionRetried=false;
+        // A pause/resume retains the same task. A second trip on the same day starts clean.
+        ledger=new WallLedger();
+        processed=-1;
+        Status="";
         taskRecord=new PatrolTaskRecord{taskId="T"+Guid.NewGuid().ToString("N"),experiment=session,day=replay.Day};
         Announcements.Send(taskRecord.Event("started","patrol_started",$"第 {replay.Day} 天巡检开始。"));
     }
@@ -24,7 +28,11 @@ public sealed partial class PatrolDetection
     public void Arrived()
     {
         arriving=taskRecord!=null;
-        if(arriving && Latest!=null && Latest.seconds==replay.Seconds) FinishPatrolTask();
+        if(arriving && Latest!=null && Latest.seconds==replay.Seconds)
+        {
+            Evaluate(Latest);
+            if(!stopping) FinishPatrolTask();
+        }
     }
     void FinishPatrolTask()
     {

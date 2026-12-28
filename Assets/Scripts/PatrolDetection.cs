@@ -62,6 +62,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public string LastFolder {get;private set;}
     public bool Saving => stopping;
     public string Root => Path.GetFullPath(Path.Combine(Application.dataPath,Application.isBatchMode?
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-checkRepeatTrip")>=0?"../LocalData/验证记录/RepeatTrip":
         (RandomMonth.Active?"../LocalData/验证记录/"+RandomMonth.Key:ThreeDayReplay.Long?"../LocalData/验证记录/Long30":Joint?"../LocalData/验证记录/JointV2":
         Calibrated && ThreeDayReplay.Soak?"../LocalData/验证记录/TTD30v2":
         Calibrated?"../LocalData/验证记录/TTD巡检":
@@ -144,6 +145,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         CancelPatrolTask();
         stopping=false;phase=Phase.Idle;
         trigger=Latest=stationary=null;
+        record=null;
         ReleaseWorker();
     }
     void ReleaseWorker()
@@ -273,13 +275,17 @@ public sealed partial class PatrolDetection : MonoBehaviour
                     pending=null;
                     Classified?.Invoke(Latest);
                     if(stopping){FinishCheck(Latest);return;}
-                    if(arriving && Latest.seconds==replay.Seconds) FinishPatrolTask();
                 }
                 pending=null;
             }
             if(!rig.Active) return;
             if(!stopping && Latest!=null) Evaluate(Latest);
             if(stopping) return;
+            if(arriving && Latest!=null && Latest.seconds==replay.Seconds)
+            {
+                FinishPatrolTask();
+                return;
+            }
             if(Latest==null || replay.Seconds-Latest.seconds>=Interval-.000002 ||
                (!replay.Playing && Math.Abs(replay.Seconds-Latest.seconds)>.000002)) Submit();
         }

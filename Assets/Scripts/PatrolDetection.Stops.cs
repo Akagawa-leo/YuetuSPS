@@ -7,7 +7,7 @@ public sealed partial class PatrolDetection
 {
     [Serializable] public class StopRecord
     {
-        public string id,experiment;
+        public string id,experiment,taskId;
         public int day,triggerFrame,stationaryFrame,checkRetries,saveRetries;
         public bool automatic,returning;
         public double capturedAt,detectedAt,requestedAt,stationaryAt,checkedAt,savedAt,resumedAt;
@@ -29,9 +29,12 @@ public sealed partial class PatrolDetection
     public int StopCount {get;private set;}
     public int DuplicateCount {get;private set;}
     public bool Held => phase==Phase.Hold;
+    public StopRecord ActiveAlert => stopping && record != null && record.automatic ? record : null;
+    internal Sample AlertFrame(WallLedger.Hit hit) => hit.frame==trigger.frame ? trigger : stationary;
     public StopRecord Recent {get;private set;}
     public string Status {get;private set;}="";
-    public int Today => ledger.CountDay(replay.Day);
+    public int Today => Archive == null ? 0 : System.Linq.Enumerable.Count(Archive.Rows, o=>o.day==replay.Day);
+    public int TaskTargets => ledger.Count;
     public event Action<Sample> Classified;
 #if UNITY_EDITOR
     public int TestWriteFailures,TestCheckFailures;
@@ -51,12 +54,14 @@ public sealed partial class PatrolDetection
         if(replay.Bridge) replay.Bridge.ResetSession(key);
         // A locked configuration can be reopened in another Play session.
         if(!GetComponent<WallPlacement>().Locked || !Directory.Exists(Root)) return;
-        Archive.Restore(Root,entry=>{ledger.Commit(entry.observations);StopCount++;});
+        Archive.Restore(Root,entry=>StopCount++);
     }
 
     void Evaluate(Sample s)
     {
-        if(!Automatic || !replay.Playing || stopping || s.frame==processed || !rig.Scheduled) return;
+        if(!Automatic || (!replay.Playing && !arriving) || stopping || s.frame==processed || !rig.Scheduled) return;
+        if(taskRecord==null) StartPatrolTask();
+        if(taskRecord==null) return;
         processed=s.frame;
         var hits=new List<WallLedger.Hit>();
         DuplicateCount+=ledger.Collect(s,hits,false);
@@ -72,7 +77,7 @@ public sealed partial class PatrolDetection
         brakeFrame=Time.frameCount;
         trigger=source; stationary=null; stopping=true;
         if(pending!=null) pending.frame=-1;
-        record=new StopRecord{automatic=auto,experiment=session,day=replay.Day,observations=hits,
+        record=new StopRecord{automatic=auto,experiment=session,taskId=taskRecord?.taskId,day=replay.Day,observations=hits,
             id=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,8),
             requestedAt=issued,returning=rig.Returning,stationaryMetres=brakeZ};
         destination=Path.Combine(Root,record.id);
@@ -126,33 +131,38 @@ public sealed partial class PatrolDetection
         PatrolArchive.Stage(batch,staging);
         record.savedAt=Now;
         File.WriteAllText(Path.Combine(staging,"stop.json"),JsonUtility.ToJson(record,true));
-        if(replay.Bridge) replay.Bridge.SyncStop(record,batch,staging,taskRecord?.taskId);
+        if(replay.Bridge) replay.Bridge.SyncStop(record,batch,staging,record.taskId);
         Directory.Move(staging,destination);
         Archive.Publish(batch,destination);
         LastFolder=destination;
         if(record.automatic){ledger.Commit(record.observations);StopCount++;}
         Recent=record;
         notice="三路照片与框已保存";
-        Status=record.automatic?"已保存 · 准备恢复行驶":"手动停车 · 已保存";
+        Status=!record.automatic?"手动停车 · 已保存":arriving?"照片已保存 · 本次巡检结束":"照片已保存 · 即将自动继续";
+        // Keep the alert readable even when inference and disk writes finish immediately.
         resumeAfter=Now+.5;
+        if(record.automatic && !Application.isBatchMode)
+            resumeAfter=Math.Max(resumeAfter,record.requestedAt+2);
         phase=Phase.Saved;
         var message=taskRecord?.Confirm(record);
         if(message!=null) Announcements.Send(message);
     }
     void ContinueAfterSave()
     {
-        if(record.automatic && rig.Elapsed<InspectionRig.Duration)
+        if(record.automatic)
         {
-            record.resumedAt=Now;
+            bool atEnd=rig.Elapsed>=InspectionRig.Duration;
+            if(!atEnd) record.resumedAt=Now;
             File.WriteAllText(Path.Combine(destination,"resume.json"),JsonUtility.ToJson(record,true));
             stopping=false;
-            replay.ResumePatrol();
-            Status=System.Linq.Enumerable.Any(Archive.Rows,o=>o.stop==record.id && o.decision=="review")?"已恢复 · 有目标待复核":"已归档并恢复行驶";
+            if(!atEnd) replay.ResumePatrol();
+            Status=atEnd?"已返回起点":System.Linq.Enumerable.Any(Archive.Rows,o=>o.stop==record.id && o.decision=="review")?"已恢复 · 有目标待复核":"已归档并恢复行驶";
         }
         else stopping=false;
         phase=Phase.Idle;
         trigger=stationary=null;
         record=null;
+        if(arriving) FinishPatrolTask();
     }
     void StopTick()
     {
@@ -191,12 +201,12 @@ public sealed partial class PatrolDetection
     public void RetryHeld()
     {
         if(!Held) return;
-        if(arriving){FinishPatrolTask();return;}
+        if(arriving && record==null){FinishPatrolTask();return;}
         phase=failedPhase;retried=true;Status="人工重试中";
     }
     public void StopPanel()
     {
-        Automatic=GUILayout.Toggle(Automatic,"自动停车 · 当日去重");
-        GUILayout.Label($"今日已存 {Today} 处   /   {Status}");
+        Automatic=GUILayout.Toggle(Automatic,"发现病害自动停车 · 本次往返去重");
+        GUILayout.Label($"本次已存 {TaskTargets} 处   /   {Status}");
     }
 }
