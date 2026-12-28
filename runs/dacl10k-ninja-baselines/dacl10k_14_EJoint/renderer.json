@@ -1,0 +1,35 @@
+{
+  "format": "v43-local-pattern-unet/1",
+  "class_key": "dacl10k:14",
+  "model_version": "local-pattern-unet-dacl10k-14-seed43",
+  "base_channels": 24,
+  "weights": "renderer.npz",
+  "approved": false,
+  "metadata": {
+    "epoch": 10,
+    "dataset": "dacl10k",
+    "class_id": 14,
+    "class_name": "EJoint",
+    "data_provenance": {
+      "class_key": "dacl10k:14",
+      "class_id": 14,
+      "class_name": "EJoint",
+      "dataset": "dacl10k",
+      "source": "DatasetNinja converted dacl10k tar (CC BY-NC 4.0)",
+      "official_test_annotations": "empty in archive; not used",
+      "split_policy": "train and validation retain archive membership; validation selects checkpoint",
+      "attribution": "https://github.com/phiyodr/dacl10k-toolkit",
+      "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "mask_policy": "independent class polygons; keep cross-class overlaps",
+      "counts": {
+        "train": 320,
+        "val": 102,
+        "test": 0
+      },
+      "patch_size": 128,
+      "seed": 43,
+      "max_train_images": 160,
+      "max_val_images": 80
+    }
+  }
+}

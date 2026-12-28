@@ -1,0 +1,288 @@
+{
+  "class_key": "dacl10k:1",
+  "dataset_name": "dacl10k",
+  "class_id": 1,
+  "class_name": "ACrack",
+  "data_counts": {
+    "train": {
+      "patches": 320,
+      "images": 160,
+      "groups": 160
+    },
+    "val": {
+      "patches": 84,
+      "images": 42,
+      "groups": 42
+    },
+    "test": {
+      "patches": 0,
+      "images": 0,
+      "groups": 0
+    }
+  },
+  "data_provenance": {
+    "class_key": "dacl10k:1",
+    "class_id": 1,
+    "class_name": "ACrack",
+    "dataset": "dacl10k",
+    "source": "DatasetNinja converted dacl10k tar (CC BY-NC 4.0)",
+    "official_test_annotations": "empty in archive; not used",
+    "split_policy": "train and validation retain archive membership; validation selects checkpoint",
+    "attribution": "https://github.com/phiyodr/dacl10k-toolkit",
+    "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "mask_policy": "independent class polygons; keep cross-class overlaps",
+    "counts": {
+      "train": 320,
+      "val": 84,
+      "test": 0
+    },
+    "patch_size": 128,
+    "seed": 43,
+    "max_train_images": 160,
+    "max_val_images": 80
+  },
+  "seed": 43,
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "seconds_total": 9.567740499973297,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train": {
+        "samples": 320,
+        "seconds": 1.0809851998928934,
+        "bce": 0.446832537651062,
+        "dice": 0.1832157254219055,
+        "rgb_l1": 0.16260216608643532
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.1506186998449266,
+        "bce": 0.3661175483749026,
+        "dice": 0.13669238204047793,
+        "rgb_l1": 0.13695523071856724,
+        "mask_iou_mean": 0.9657483228710768,
+        "acceptance_rate": 0.9642857142857143,
+        "coverage_mean": 0.9999576585467794,
+        "precision_mean": 0.9712201263162725
+      },
+      "score": 0.9822846622694106
+    },
+    {
+      "epoch": 2,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6881225001998246,
+        "bce": 0.327534607052803,
+        "dice": 0.1263016790151596,
+        "rgb_l1": 0.1533287726342678
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.13204350019805133,
+        "bce": 0.293736321585519,
+        "dice": 0.1180528203646342,
+        "rgb_l1": 0.13322067899363382,
+        "mask_iou_mean": 0.9719853859151489,
+        "acceptance_rate": 0.9761904761904762,
+        "coverage_mean": 0.9990455551287661,
+        "precision_mean": 0.9765333027043317
+      },
+      "score": 0.8856454477423714
+    },
+    {
+      "epoch": 3,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6859497001860291,
+        "bce": 0.27316363602876664,
+        "dice": 0.11540158092975616,
+        "rgb_l1": 0.1524243362247944
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.1279558001551777,
+        "bce": 0.25157627037593294,
+        "dice": 0.11060539597556704,
+        "rgb_l1": 0.1323398238136655,
+        "mask_iou_mean": 0.9863543398542004,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.9997908874890806,
+        "precision_mean": 0.9865602911052782
+      },
+      "score": 0.8362382636183785
+    },
+    {
+      "epoch": 4,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6955329000484198,
+        "bce": 0.24095270037651062,
+        "dice": 0.10713658928871155,
+        "rgb_l1": 0.1519007720053196
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.1294917999766767,
+        "bce": 0.23091232421852292,
+        "dice": 0.10309387672515143,
+        "rgb_l1": 0.13202968594573794,
+        "mask_iou_mean": 0.9917712147360666,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.999792654489139,
+        "precision_mean": 0.9919718082417632
+      },
+      "score": 0.8105780063640504
+    },
+    {
+      "epoch": 5,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6887439000420272,
+        "bce": 0.22331328988075255,
+        "dice": 0.10052865445613861,
+        "rgb_l1": 0.1515450533479452
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.13095339993014932,
+        "bce": 0.21831549278327397,
+        "dice": 0.09635528780165173,
+        "rgb_l1": 0.13228290066832588,
+        "mask_iou_mean": 0.9894000552600544,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.9998529693835652,
+        "precision_mean": 0.9895405283072825
+      },
+      "score": 0.7956247393574034
+    },
+    {
+      "epoch": 6,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6978456999640912,
+        "bce": 0.20841942280530928,
+        "dice": 0.09422291815280914,
+        "rgb_l1": 0.15201054327189922
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.13211530004628003,
+        "bce": 0.20360307750247775,
+        "dice": 0.09170677832194737,
+        "rgb_l1": 0.13151965893450238,
+        "mask_iou_mean": 0.9923678865734923,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.999850354856954,
+        "precision_mean": 0.9925113507235278
+      },
+      "score": 0.775535102401461
+    },
+    {
+      "epoch": 7,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6895768002141267,
+        "bce": 0.1973408006131649,
+        "dice": 0.08852646946907043,
+        "rgb_l1": 0.15075872614979743
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.1284119999036193,
+        "bce": 0.18975710726919628,
+        "dice": 0.08461983147121611,
+        "rgb_l1": 0.13162275581132798,
+        "mask_iou_mean": 0.9944604167527243,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.9997415938034263,
+        "precision_mean": 0.9947120425324302
+      },
+      "score": 0.7585580462501162
+    },
+    {
+      "epoch": 8,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6939354999922216,
+        "bce": 0.18485551774501802,
+        "dice": 0.08282501101493836,
+        "rgb_l1": 0.15062287785112857
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.12495959992520511,
+        "bce": 0.18010826550778888,
+        "dice": 0.08027586766651698,
+        "rgb_l1": 0.13177226412863957,
+        "mask_iou_mean": 0.9959658772763005,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.9996352384240685,
+        "precision_mean": 0.9963227737232032
+      },
+      "score": 0.7473352558556057
+    },
+    {
+      "epoch": 9,
+      "train": {
+        "samples": 320,
+        "seconds": 0.690053200116381,
+        "bce": 0.174942047894001,
+        "dice": 0.0780267745256424,
+        "rgb_l1": 0.1510290939360857
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.13154120021499693,
+        "bce": 0.17014390939757937,
+        "dice": 0.07629091399056571,
+        "rgb_l1": 0.13139469070093973,
+        "mask_iou_mean": 0.9968915349694756,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.9996138319262476,
+        "precision_mean": 0.9972720351284499
+      },
+      "score": 0.7338681291966211
+    },
+    {
+      "epoch": 10,
+      "train": {
+        "samples": 320,
+        "seconds": 0.6937644998542964,
+        "bce": 0.16521047428250313,
+        "dice": 0.07343030273914337,
+        "rgb_l1": 0.15146391838788986
+      },
+      "val": {
+        "samples": 84,
+        "seconds": 0.13205649983137846,
+        "bce": 0.1625134845574697,
+        "dice": 0.07149555285771687,
+        "rgb_l1": 0.13149766482058026,
+        "mask_iou_mean": 0.9964621602824683,
+        "acceptance_rate": 1.0,
+        "coverage_mean": 0.9997412205362082,
+        "precision_mean": 0.9967155655189237
+      },
+      "score": 0.7242519202686492
+    }
+  ],
+  "validation": {
+    "samples": 84,
+    "seconds": 0.11492639989592135,
+    "bce": 0.1625134845574697,
+    "dice": 0.07149555285771687,
+    "rgb_l1": 0.13149766482058026,
+    "mask_iou_mean": 0.9964621602824683,
+    "acceptance_rate": 1.0,
+    "coverage_mean": 0.9997412205362082,
+    "precision_mean": 0.9967155655189237
+  },
+  "test": null,
+  "best_score": 0.7242519202686492,
+  "approved_for_display": false,
+  "threshold_ok": false,
+  "approval_rule": "val/test composite_patch acceptance >=0.95/0.90, val mask IoU >=0.5, val/test RGB L1 <=0.12; mask overlap + colour L1 are only baseline guards, visual realism still needs review",
+  "model_version": "local-pattern-unet-dacl10k-1-seed43",
+  "unresolved": "The same class mask is both control and mask target. Validation selects the checkpoint; these metrics do not establish realism or generalization to solver-derived controls."
+}

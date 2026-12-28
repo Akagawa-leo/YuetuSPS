@@ -1,5 +1,7 @@
 # YuetuSPS · 三方统一巡检
 
+**个人训练成果**　[19 类训练汇总](runs/dacl10k-ninja-baselines/SUMMARY.md) · [19 套权重](runs/dacl10k-ninja-baselines) · [V2 检测模型](Detection) · [PyTorch 检查点及使用说明](training/README.md)
+
 使用 Unity 6000.7.1f1。正式联调从 PowerShell 运行 `./tools/Stage1.ps1 -Mode Demo`，载入三路 YOLO、V2 和侧摄分割。详见[三方接口与验收](docs/stage1-merge.md)。Unity 菜单 **Demo → Play Unified Patrol (A+B+C)** 保留[无启动参数的基础流程](docs/patrol-replay.md)。
 
 ## 全隧道演化演示
