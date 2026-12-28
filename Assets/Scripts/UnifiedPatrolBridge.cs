@@ -32,6 +32,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     public int LastRenderedAnnotationCount { get; private set; }
     FullTunnelLodBridge fullTunnel;
     double crackDuration = 180.0;
+    public int FirstCrackSecond { get; private set; } = -1;
 
     // B: Yuetu.Inspection local archive, comparison panel, and post-hoc report.
     public Archive InspectionStore { get; private set; }
@@ -70,6 +71,8 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         var parsed = CrackHistory.Parse(demo.text);
         double activeSpan = parsed.Count > 0 ? parsed[parsed.Count - 1].Seconds : parsed.Duration;
         crackDuration = activeSpan > 0 ? activeSpan : (parsed.Duration > 0 ? parsed.Duration : 180.0);
+        if (parsed.Count > 0)
+            FirstCrackSecond = ReplayPlan.FirstVisible(parsed[0].Seconds, crackDuration, ThreeDayReplay.Long);
         // Default ON in interactive mode and unified integration check; OFF during legacy C05-only batch tests
         // so legacy C05 strict single-stop assertions remain deterministic.
         SetCrackLabEnabled(!Application.isBatchMode || IsUnifiedBatch);
@@ -99,15 +102,14 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     public void SyncTime(double simulationSeconds)
     {
         if (!CrackLabView || !CrackLabEnabled) return;
-        double mapped = Math.Clamp(simulationSeconds / ReplayGrowth.End, 0.0, 1.0) * crackDuration;
+        double progress = ReplayPlan.CrackProgress(simulationSeconds, ThreeDayReplay.Long);
         if(ThreeDayReplay.Long)
         {
-            float p=MonthEvolution.At(simulationSeconds).progress;
-            mapped=p*crackDuration;
+            float p=(float)progress;
             float size=CrackLabPatchM*(1+.10f*(p-.34f));
             CrackLabView.transform.localScale=new Vector3(size,size,1);
         }
-        CrackLabView.FollowClock(mapped);
+        CrackLabView.FollowClock(progress * crackDuration);
     }
 
     public static string VirtualDay(int dayNumber)

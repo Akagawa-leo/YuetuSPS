@@ -33,7 +33,7 @@ public sealed partial class WallPlacement : MonoBehaviour
     public string PatrolKey => Locked?config.experiment:draftKey;
     public void Select(bool water, int day)
     {
-        if (Locked || day < 1 || day > 3) return;
+        if (Locked || day < 1 || day > PlanDays) return;
         kind = water ? 1 : 0;
         first = day;
         PreviewDay(day);
@@ -41,11 +41,10 @@ public sealed partial class WallPlacement : MonoBehaviour
     public string DirectoryPath => Path.GetFullPath(Path.Combine(Application.dataPath, "../LocalData/病害配置"));
     static readonly string[] sides = {"右墙", "左墙", "顶部"};
     static readonly string[] types = {"裂缝", "渗水"};
-    static readonly string[] days = {"第 1 天", "第 2 天", "第 3 天"};
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     int side, kind, first = 1;
     bool picking, confirming;
-    string z = "18", offset = "3.2", message = "选择点选模式，或输入坐标后添加";
+    string z = "18", offset = "3.2", message = InitialHint;
     Vector2 scroll;
     float end;
 
@@ -191,7 +190,7 @@ public sealed partial class WallPlacement : MonoBehaviour
             using (var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write)))
                 writer.Write(JsonUtility.ToJson(config,true));
             picking = confirming = false;
-            message = "已保存到 LocalData / 病害配置";
+            message = "手动方案已保存";
             return true;
         }
         catch (Exception ex)
@@ -215,7 +214,7 @@ public sealed partial class WallPlacement : MonoBehaviour
             foreach (var item in loaded.items)
             {
                 int index = Array.IndexOf(sides,item.wall);
-                if (index < 0 || Array.IndexOf(types,item.type) < 0 || item.firstDay < 1 || item.firstDay > 3 ||
+                if (index < 0 || Array.IndexOf(types,item.type) < 0 || item.firstDay < 1 || item.firstDay > PlanDays ||
                     !Resolve((Surface)index,item.metres,item.heightOrX,out var hit) ||
                     Vector3.Distance(hit.point,item.position) > .02f)
                     return Fail("配置与当前隧道不匹配");
@@ -237,95 +236,6 @@ public sealed partial class WallPlacement : MonoBehaviour
         catch (Exception ex) { return Fail("读取失败 · " + ex.Message); }
     }
 
-    void OnGUI()
-    {
-        if (!Open) return;
-        var layout = PatrolLayout.Current(640);
-        var panel = layout.Pixels;
-        replay.ActivePanelRect = panel;
-        var e = Event.current;
-        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
-        { picking = confirming = false; e.Use(); }
-        if (picking && !Locked && e.type == EventType.MouseDown && e.button == 0 && !panel.Contains(e.mousePosition))
-        {
-            var p = e.mousePosition;
-            Click(replay.lens.ScreenPointToRay(new Vector3(p.x, Screen.height - p.y, 0)));
-            e.Use();
-        }
-        replay.Interface.Begin(layout, replay.labelFont, "病害配置", Locked ? "已锁定" : "草稿");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("隧道概览")) replay.ShowOverview();
-        if (GUILayout.Button("返回回放")) { Open = picking = confirming = false; }
-        GUILayout.EndHorizontal();
-        GUILayout.Label("右键拖拽转视角 · WASD/QE 移动 · 滚轮前后");
-        scroll = GUILayout.BeginScrollView(scroll);
-        if (!Locked && !confirming)
-        {
-            replay.Interface.Section("类型与时间");
-            kind = GUILayout.Toolbar(kind, types);
-            if (kind == 0) delayed = GUILayout.Toggle(delayed,"示意演化 · 起裂 12 小时后出现渗水");
-            GUILayout.Label("首次出现日期");
-            int d = GUILayout.Toolbar(first-1, days)+1;
-            if (d != first) Select(kind==1,d);
-            if (GUILayout.Button(picking ? "正在点选 · 点此结束或按 Esc" : "开启鼠标点选 · 点击墙面直接添加"))
-            {
-                picking = !picking;
-                message = picking ? "点击面板外的墙面，可连续添加" : "已结束点选";
-            }
-            replay.Interface.Section("坐标定位");
-            int next = GUILayout.Toolbar(side, sides);
-            if (next != side) { side = next; offset = side == 2 ? "0" : "3.2"; }
-            z = Field("里程 Z (m)", z);
-            offset = Field(side == 2 ? "横向 X (m)" : "高度 Y (m)", offset);
-            GUILayout.Label("里程 0–" + F(end) + " m　" + (side == 2 ? "横向 −6 至 6 m" : "高度 0–10 m"));
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("定位预览")) Coordinates((Surface)side,z,offset,true);
-            if (GUILayout.Button("按坐标添加") && Coordinates((Surface)side,z,offset))
-            {
-                var last = config.items[Count-1];
-                Focus(last.position,(Surface)side);
-            }
-            GUILayout.EndHorizontal();
-            if (GUILayout.Button("确认实验并锁定")) { confirming = true; picking = false; }
-            if (Count == 0 && GUILayout.Button("读取最近一次已确认的配置")) LoadLatest(DirectoryPath);
-        }
-        else if (confirming)
-        {
-            GUILayout.Label("确认后本次实验不可增删病害，配置会另存为 JSON。");
-            if (GUILayout.Button("确认保存并锁定")) Confirm(DirectoryPath);
-            if (GUILayout.Button("继续编辑")) confirming = false;
-        }
-        else
-        {
-            GUILayout.Label(config.experiment);
-            if (GUILayout.Button("复制为新实验草稿"))
-            {
-                config.experiment = null;
-                draftKey=Guid.NewGuid().ToString("N");
-                message = "已复制，原配置保留";
-            }
-        }
-        GUILayout.Label(message);
-        if (Count > 0) GUILayout.Label("手动病害  /  " + Count + " 处");
-        for (int i = Count-1; i >= 0; i--)
-        {
-            var r = config.items[i];
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(r.id+" "+r.type+" "+r.wall+" · 第"+r.firstDay+"天"))
-            {
-                replay.Show(r.firstDay, 2);
-                side = Array.IndexOf(sides,r.wall);
-                Focus(r.position,(Surface)side);
-                z = F(r.metres); offset = F(r.heightOrX);
-            }
-            if (!Locked && !confirming && GUILayout.Button("移除",GUILayout.Width(54))) Remove(i);
-            GUILayout.EndHorizontal();
-            GUILayout.Label("Z "+F(r.metres)+" m    "+(r.wall==sides[2]?"X ":"Y ")+F(r.heightOrX)+" m");
-            GUILayout.Label(Describe(r,replay.Seconds));
-        }
-        GUILayout.EndScrollView();
-        replay.Interface.End();
-    }
     static string Field(string title,string value)
     {
         GUILayout.BeginHorizontal();

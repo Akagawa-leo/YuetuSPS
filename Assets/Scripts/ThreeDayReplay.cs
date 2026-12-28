@@ -3,7 +3,7 @@ using System.IO;
 using UnityEngine;
 using Yuetu.SimulationTime;
 
-public class ThreeDayReplay : MonoBehaviour
+public partial class ThreeDayReplay : MonoBehaviour
 {
     [Serializable] public class Site { public string id; public float metres, height; }
     [Serializable] public class Snapshot { public int day; public bool scheduled, seepage; public float visibleFraction; }
@@ -89,21 +89,6 @@ public class ThreeDayReplay : MonoBehaviour
             throw new InvalidDataException("Invalid replay state");
         Seek((number-1)*ReplayGrowth.Day);
         Look(station);
-    }
-    int focusSite=-1;
-    void FocusNext(string category)
-    {
-        if(Month==null) { Look(category=="water"?1:0); return; }
-        for(int i=0;i<Month.sites.Count;i++)
-        {
-            focusSite=(focusSite+1)%Month.sites.Count;
-            var s=Month.sites[focusSite];
-            if(s.category!=category) continue;
-            Vector3 target=s.surface.enabled?s.surface.bounds.center:s.centre;
-            int sign=s.wall=="left"?-1:1;
-            lens.transform.SetPositionAndRotation(new Vector3(sign*3,target.y,target.z),Quaternion.Euler(0,sign*90,0));
-            return;
-        }
     }
     void Look(int station)
     {
@@ -259,74 +244,7 @@ public class ThreeDayReplay : MonoBehaviour
         }
         placement.Markers();
         if (Bridge) Bridge.DrawOperatorOverlay(lens);
-        var layout = PatrolLayout.Current((Month == null ? 535 : 565) + Mathf.Min(placement.Count, 4) * 36);
-        ActivePanelRect = layout.Pixels;
-        Interface.Begin(layout, labelFont, "隧道巡检", Month == null ? "三天回放" : "长期演化");
-        scroll=GUILayout.BeginScrollView(scroll);
-        if (GUILayout.Button("进入小车巡检", Interface.Primary)) Rig.Enter();
-        if (Month==null && GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
-        {
-            timeline.Clock.Pause();
-            placement.Open = true;
-        }
-        Interface.Section("模拟时间");
-        var time = TimeSpan.FromSeconds(Seconds);
-        GUILayout.Label($"第 {day} 天   {time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}     ·    {(Playing ? "播放中" : "已暂停")}");
-        float slider = GUILayout.HorizontalSlider((float)Seconds,0,EndTime);
-        if (slider != (float)Seconds) Seek(Math.Round(slider));
-        GUILayout.BeginHorizontal();
-        for (int i = 1; i <= 3; i++)
-            if (GUILayout.Button("第 " + i + " 天")) Seek((i-1)*ReplayGrowth.Day);
-        if (GUILayout.Button(Playing ? "暂停" : "播放"))
-        {
-            if (Playing) timeline.Clock.Pause(); else PlayAt(speed,adaptive);
-        }
-        GUILayout.EndHorizontal();
-        speed = GUILayout.Toolbar(speed,captions);
-        adaptive = GUILayout.Toggle(adaptive,"病害出现前后自动减速");
-        Interface.Section("病害与视角");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button(Month==null?data.crack.id+" 裂缝":"下一处裂缝")) FocusNext("crack");
-        if (GUILayout.Button(Month==null?data.water.id+" 渗水点":"下一处渗水")) FocusNext("water");
-        if (GUILayout.Button("隧道概览")) Look(2);
-        GUILayout.EndHorizontal();
-        GUILayout.Label("右键拖拽转视角 · WASD/QE 移动 · 滚轮前后");
-        var s = data.days[Math.Min(day,3)-1];
-        if(Month!=null)
-        {
-            GUILayout.Label($"种子 {Month.seed}  ·  已出现 {Month.sites.FindAll(d=>d.surface.enabled).Count}/{Month.sites.Count}");
-            if(focusSite>=0)
-            {
-                var f=Month.sites[focusSite];
-                GUILayout.Label($"{f.id}  {(f.wall=="left"?"左墙":"右墙")}  {f.z:F2} m  {(f.surface.enabled?"已出现":"尚未出现")}");
-            }
-            Bridge.ShowAnnotations=GUILayout.Toggle(Bridge.ShowAnnotations,"病害位置标注");
-        }
-        else GUILayout.Label("C001 显示 " + Mathf.RoundToInt(fraction * 100) + "%    W001 " + (water.enabled ? "已出现" : "未出现"));
-        if (Month==null && Bridge && Bridge.CrackLabView)
-        {
-            GUILayout.BeginHorizontal();
-            bool clOn = GUILayout.Toggle(Bridge.CrackLabEnabled, $"CrackLab(A) · {Bridge.CrackLabView.DisplayedEdges}段");
-            if (clOn != Bridge.CrackLabEnabled) Bridge.SetCrackLabEnabled(clOn);
-            Bridge.ShowAnnotations = GUILayout.Toggle(Bridge.ShowAnnotations, "辅助标注(A)");
-            GUILayout.EndHorizontal();
-            if (GUILayout.Button(Bridge.FullTunnelActive ? "关闭全隧道求解(A)" : "开启全隧道求解(A · Node)"))
-                Bridge.ToggleFullTunnel();
-        }
-        placement.ListAt(Seconds);
-        if (placement.Count>0 && GUILayout.Button("离线导出手动病害演化 · 每小时"))
-        {
-            try { placement.Offline(Path.Combine(Output,"../演化记录")); status="已保存至 LocalData / 演化记录"; }
-            catch(Exception e) { Debug.LogException(e); status="导出失败"; }
-        }
-        if (GUILayout.Button("导出原始三天样图（不含手动病害）"))
-        {
-            try { Export(); status = "已导出至 LocalData / 采图结果"; }
-            catch (Exception e) { Debug.LogException(e); status = "导出失败，请查看控制台"; }
-        }
-        GUILayout.Label(status);
-        GUILayout.EndScrollView();
-        Interface.End();
+        DrawTimeline();
         GUI.skin.font = previous;
     }
 

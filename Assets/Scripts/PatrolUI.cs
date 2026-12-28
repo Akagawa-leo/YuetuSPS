@@ -53,10 +53,14 @@ public sealed class PatrolUI
     Matrix4x4 matrix;
     GUIStyle heading, badge, section, primary, feedLabel;
     readonly System.Collections.Generic.List<Texture2D> textures = new System.Collections.Generic.List<Texture2D>();
-    static readonly Color Ink = new Color32(9, 27, 39, 255);
-    static readonly Color Mint = new Color32(87, 226, 202, 255);
+    static readonly Color Ink = new Color32(11, 24, 48, 255);
+    static readonly Color Ice = new Color32(156, 197, 255, 255);
     static readonly Color Text = new Color32(235, 245, 251, 255);
     static readonly Color Muted = new Color32(181, 205, 220, 255);
+    public GUIStyle Clock { get; private set; }
+    public GUIStyle Caption { get; private set; }
+    public GUIStyle Value { get; private set; }
+    public GUIStyle Card { get; private set; }
     public GUIStyle Primary => primary;
 
     Texture2D Tile(Color color, int radius = 5)
@@ -91,9 +95,9 @@ public sealed class PatrolUI
             Color c = Color.clear;
             if (r <= 7.5f)
             {
-                c = enabled ? Mint : r >= 6 ? Muted : Ink;
+                c = enabled ? new Color32(29, 78, 167, 255) : r >= 6 ? Muted : Ink;
                 float line = x <= 6 ? 14 - x : x + 2;
-                if (enabled && x >= 3 && x <= 12 && Mathf.Abs(y-line) <= 1) c = Ink;
+                if (enabled && x >= 3 && x <= 12 && Mathf.Abs(y-line) <= 1) c = Color.white;
             }
             tex.SetPixel(x, y, c);
         }
@@ -121,10 +125,10 @@ public sealed class PatrolUI
         skin = Object.Instantiate(GUI.skin);
         skin.hideFlags = HideFlags.HideAndDontSave;
         skin.font = font;
-        var soft = Tile(new Color32(38, 61, 79, 255));
-        var hover = Tile(new Color32(54, 83, 103, 255));
-        var accent = Tile(Mint);
-        var bright = Tile(new Color32(141, 245, 218, 255));
+        var soft = Tile(new Color32(37, 54, 81, 255));
+        var hover = Tile(new Color32(49, 77, 120, 255));
+        var accent = Tile(new Color32(25, 71, 153, 255));
+        var bright = Tile(new Color32(35, 90, 177, 255));
         var button = skin.button;
         button.border = new RectOffset(6,6,6,6);
         button.margin = new RectOffset(3,3,3,3);
@@ -135,18 +139,18 @@ public sealed class PatrolUI
         Paint(button.normal, soft, Text);
         Paint(button.hover, hover, Color.white);
         Paint(button.focused, hover, Text);
-        Paint(button.active, bright, Ink);
-        Paint(button.onNormal, accent, Ink);
-        Paint(button.onHover, bright, Ink);
-        Paint(button.onActive, bright, Ink);
-        Paint(button.onFocused, accent, Ink);
+        Paint(button.active, bright, Color.white);
+        Paint(button.onNormal, accent, Color.white);
+        Paint(button.onHover, bright, Color.white);
+        Paint(button.onActive, bright, Color.white);
+        Paint(button.onFocused, accent, Color.white);
         primary = new GUIStyle(button) {fontStyle = FontStyle.Bold, fixedHeight = 31};
-        Paint(primary.normal, accent, Ink);
-        Paint(primary.hover, bright, Ink);
-        Paint(primary.focused, bright, Ink);
+        Paint(primary.normal, accent, Color.white);
+        Paint(primary.hover, bright, Color.white);
+        Paint(primary.focused, bright, Color.white);
         skin.box = new GUIStyle {
             border = new RectOffset(7,7,7,7), padding = new RectOffset(12,12,10,10),
-            normal = {background = Tile(new Color32(12, 28, 42, 246), 7)}
+            normal = {background = Tile(new Color32(12, 23, 43, 249), 7)}
         };
         skin.label = Label(14, Text, TextAnchor.MiddleLeft);
         skin.label.wordWrap = true;
@@ -161,7 +165,7 @@ public sealed class PatrolUI
         Paint(skin.toggle.hover, off, Text);
         Paint(skin.toggle.active, off, Text);
         Paint(skin.toggle.focused, off, Text);
-        Paint(skin.toggle.onNormal, on, Mint);
+        Paint(skin.toggle.onNormal, on, Ice);
         Paint(skin.toggle.onHover, on, Text);
         Paint(skin.toggle.onFocused, on, Text);
         Paint(skin.toggle.onActive, on, Text);
@@ -174,12 +178,21 @@ public sealed class PatrolUI
         skin.textField.border = new RectOffset(6,6,6,6);
         Paint(skin.textField.normal, soft, Text);
         Paint(skin.textField.focused, hover, Color.white);
-        skin.horizontalSlider.normal.background = Tile(new Color32(72, 102, 120, 255), 2);
-        skin.horizontalSliderThumb.normal.background = accent;
+        skin.horizontalSlider.normal.background = Tile(new Color32(64, 90, 134, 255), 2);
+        skin.horizontalSliderThumb.normal.background = Tile(Ice);
+        Clock = Label(22, Text, TextAnchor.MiddleLeft);
+        Clock.fontStyle = FontStyle.Bold;
+        Caption = Label(13, Muted, TextAnchor.MiddleLeft);
+        Caption.wordWrap = true;
+        Value = Label(13, Ice, TextAnchor.MiddleRight);
+        Card = new GUIStyle(skin.box) {
+            normal = {background = Tile(new Color32(21, 38, 65, 255))},
+            padding = new RectOffset(9,9,6,6), margin = new RectOffset(3,3,3,3)
+        };
         heading = Label(19, Text, TextAnchor.MiddleLeft);
         heading.fontStyle = FontStyle.Bold;
-        badge = Label(13, Mint, TextAnchor.MiddleRight);
-        section = Label(13, Mint, TextAnchor.MiddleLeft);
+        badge = Label(13, Ice, TextAnchor.MiddleRight);
+        section = Label(13, Ice, TextAnchor.MiddleLeft);
         section.fixedHeight = 26;
         section.margin = new RectOffset(3,3,5,1);
         feedLabel = Label(14, Text, TextAnchor.MiddleLeft);
@@ -216,12 +229,12 @@ public sealed class PatrolUI
         var saved = GUI.color;
         GUI.color = Ink;
         GUI.DrawTexture(rect, Texture2D.whiteTexture);
-        GUI.color = selected ? Mint : new Color32(76, 128, 158, 255);
+        GUI.color = selected ? Ice : new Color32(65, 105, 173, 255);
         GUI.DrawTexture(new Rect(rect.x,rect.y,4 * scale,rect.height),Texture2D.whiteTexture);
         GUI.color = saved;
         rect.xMin += 12 * scale;
         feedLabel.fontSize = Mathf.RoundToInt(14 * scale);
-        feedLabel.normal.textColor = selected ? Mint : Text;
+        feedLabel.normal.textColor = selected ? Ice : Text;
         GUI.Label(rect, $"0{index+1}    {name}镜头", feedLabel);
     }
 

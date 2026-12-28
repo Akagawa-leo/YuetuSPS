@@ -47,14 +47,6 @@ public sealed partial class WallPlacement
         if (w>0) value += " · 湿区 "+w.ToString("P0",Inv);
         return value;
     }
-    public void ListAt(double t)
-    {
-        if (Count==0) return;
-        labels = GUILayout.Toggle(labels,"显示手动病害编号框 · 比例为示意值");
-        foreach (var r in config.items)
-            if (GUILayout.Button(r.id+"  "+r.wall+"  "+F(r.metres)+"m  "+Describe(r,t)))
-                Focus(r.position,(Surface)Array.IndexOf(sides,r.wall));
-    }
     public void Markers()
     {
         if (!labels || Event.current.type != EventType.Repaint) return;
@@ -103,12 +95,13 @@ public sealed partial class WallPlacement
     public string Offline(string folder)
     {
         var result = new Report { experiment = config.experiment ?? "draft" };
-        var times = new SortedSet<int>{End};
-        for(int t=0;t<=End;t+=3600) times.Add(t);
+        int last = ThreeDayReplay.EndTime;
+        var times = new SortedSet<int>{last};
+        for(int t=0;t<=last;t+=3600) times.Add(t);
         foreach(var r in config.items)
         {
-            foreach(var key in r.growth) if(key.second<=End) times.Add(key.second);
-            if(r.seepage!=null) foreach(var key in r.seepage) if(key.second<=End) times.Add(key.second);
+            foreach(var key in r.growth) if(key.second<=last) times.Add(key.second);
+            if(r.seepage!=null) foreach(var key in r.seepage) if(key.second<=last) times.Add(key.second);
         }
         foreach(int t in times)
             foreach(var r in config.items)
