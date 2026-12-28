@@ -14,7 +14,7 @@ public partial class ThreeDayReplay
         int total = EndTime / ReplayPlan.Day + 1;
         var layout = PatrolLayout.Current(624);
         ActivePanelRect = layout.Pixels;
-        string mode = SolverLab ? "全隧道实验" : Month != null ? $"预生成方案  ·  {Month.seed}" : $"固定方案  /  {total} 天";
+        string mode = Bridge.FullTunnelActive ? "全隧道实验" : Month != null ? $"预生成方案  ·  {Month.seed}" : $"固定方案  /  {total} 天";
         Interface.Begin(layout, labelFont, "病害回放", mode);
         bool draft = placement.Count > 0 && !placement.Locked;
         GUILayout.BeginHorizontal();
@@ -66,11 +66,11 @@ public partial class ThreeDayReplay
         DrawPlan(false);
         Bridge.ShowAnnotations = GUILayout.Toggle(Bridge.ShowAnnotations, "显示病害位置标注");
         if (placement.Count > 0) placement.DrawMarkerToggle();
-        if (SolverLab && Month == null)
+        if (Month == null)
         {
             if (GUILayout.Button(Bridge.FullTunnelActive ? "停止全隧道求解" : "启动全隧道求解"))
                 Bridge.ToggleFullTunnel();
-            GUILayout.Label("实验模式可能新增裂缝，不计入固定方案。", Interface.Caption);
+            GUILayout.Label("开启后独立计时，可能新增裂缝。关闭后可巡检。", Interface.Caption);
         }
         if ((!Long || placement.Count > 0) && GUILayout.Button(moreTools ? "收起导出选项" : "导出数据与样图")) moreTools = !moreTools;
         if (moreTools) ExportTools();

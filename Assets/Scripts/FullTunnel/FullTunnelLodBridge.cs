@@ -291,10 +291,15 @@ public sealed class FullTunnelLodBridge : MonoBehaviour
             Request("{\"cmd\":\"tick\"}");
     }
 
+    public bool DockRight { get; set; }
+    public bool Ready => current != null && current.ok;
+
     private void OnGUI()
     {
         float width = Mathf.Min(430, Screen.width - 16);
-        GUILayout.BeginArea(new Rect(8, 44, expanded ? width : 205, expanded ? 215 : 27), GUI.skin.box);
+        float panelWidth = expanded ? width : 205;
+        float left = DockRight ? Screen.width - panelWidth - 8 : 8;
+        GUILayout.BeginArea(new Rect(left, 44, panelWidth, expanded ? 215 : 27), GUI.skin.box);
         bool showControls = expanded;
         string time = current == null ? "" : " · " + (current.time / 3600f).ToString("0.00") + " h";
         if (GUILayout.Button((showControls ? "▾" : "▸") + " 全隧道时间" + time)) expanded = !expanded;

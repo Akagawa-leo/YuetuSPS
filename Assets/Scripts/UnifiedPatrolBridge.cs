@@ -95,6 +95,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             return;
         }
         fullTunnel = new GameObject("Full Tunnel LOD (A)").AddComponent<FullTunnelLodBridge>();
+        fullTunnel.DockRight = true;
     }
 
     public bool FullTunnelActive => fullTunnel != null;

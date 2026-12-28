@@ -114,6 +114,23 @@ public static class UI01Review
         {
             replay.Show(1,0);
             yield return Capture("Day1");
+            if (replay.Bridge.FullTunnelActive) { EditorApplication.Exit(2); yield break; }
+            replay.Bridge.ToggleFullTunnel();
+            var solver = Object.FindAnyObjectByType<FullTunnelLodBridge>();
+            float until = Time.realtimeSinceStartup + 20;
+            while (solver && !solver.Ready && Time.realtimeSinceStartup < until) yield return null;
+            yield return Capture("Solver");
+            bool solved = solver && solver.Ready && solver.DockRight;
+            replay.Bridge.ToggleFullTunnel();
+            yield return null;
+            yield return null;
+            if (!solved || solver || replay.Bridge.FullTunnelActive)
+            {
+                Debug.LogError("Full tunnel start or shutdown failed");
+                EditorApplication.Exit(2);
+                yield break;
+            }
+            Debug.Log("UI02_SOLVER_OK");
         }
         replay.Show(3,0);
         yield return Capture("Replay");
