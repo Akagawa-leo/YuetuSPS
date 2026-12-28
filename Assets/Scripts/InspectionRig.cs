@@ -18,6 +18,7 @@ public sealed class InspectionRig : MonoBehaviour
     public bool Returning => Elapsed >= Duration/2 && Elapsed < Duration;
     public Camera Feed(int index) => cams[index];
     public PatrolDetection Detector { get; private set; }
+    public AgvWheelLink Wheels { get; private set; }
     public void InvalidateDetection() { if(Active && Detector) Detector.Invalidate(); }
     public int Rate => rates[rateIndex];
     readonly Camera[] cams = new Camera[3];
@@ -44,6 +45,7 @@ public sealed class InspectionRig : MonoBehaviour
     {
         replay = GetComponent<ThreeDayReplay>();
         Detector=gameObject.AddComponent<PatrolDetection>();
+        Wheels=gameObject.AddComponent<AgvWheelLink>();
         observer = replay.lens;
         var host = new GameObject("UnifiedInspectionVehicle");
         Vehicle = host.AddComponent<InspectionVehicle>();
@@ -114,6 +116,7 @@ public sealed class InspectionRig : MonoBehaviour
     {
         if(!Active || Detector.Saving) return;
         replay.Pause();
+        Wheels.Disconnect();
         Active=comparing=false;
         if (replay.Bridge) replay.Bridge.CloseArchiveComparison();
         Detector.CloseHistory();
@@ -264,6 +267,7 @@ public sealed class InspectionRig : MonoBehaviour
         GUILayout.EndArea();
         GUI.matrix=originalMatrix;
         if(showFeeds) DrawFeeds();
+        Wheels.Panel();
     }
     void PatrolControls()
     {

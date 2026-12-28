@@ -3,7 +3,8 @@ param(
     [string]$Mode='Demo',
     [string]$Editor='E:\unity\Editors\6000.7.1f1\Editor\Unity.exe',
     [int]$Seed=82631,
-    [ValidateRange(4,20)][int]$Count=12
+    [ValidateRange(4,20)][int]$Count=12,
+    [switch]$AgvMock
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -24,6 +25,7 @@ if($Mode -in 'RandomDemo','Random30'){
     }
 }
 $options=@('-projectPath', ('"'+$root+'"'))
+if ($AgvMock) { $options+='-agvMock' }
 if (!$interactive){ $options+='-batchmode' }
 if ($Mode -eq 'EditMode'){
     $options+=@('-runTests','-testPlatform','EditMode','-testResults',('"'+$logs+'\EditMode.xml"'))

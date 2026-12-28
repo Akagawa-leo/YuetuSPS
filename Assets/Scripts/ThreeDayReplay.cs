@@ -50,11 +50,12 @@ public class ThreeDayReplay : MonoBehaviour
     public void Pause()
     {
         timeline.Clock.Pause();
+        if(Rig && Rig.Wheels) Rig.Wheels.StopWheels();
         if (Rig && Rig.Vehicle && Rig.Vehicle.State != null) Rig.Vehicle.Stop();
     }
     public void ResumePatrol()
     {
-        if(Rig && Rig.Detector.Saving) return;
+        if(Rig && (Rig.Detector.Saving || (Rig.Active && !Rig.Wheels.Ready))) return;
         if(Rig && Rig.Active) Rig.Detector.StartPatrolTask();
         if(Rig && Rig.Vehicle && Rig.Vehicle.State != null) Rig.Vehicle.Resume();
         timeline.Clock.Resume();
@@ -121,7 +122,7 @@ public class ThreeDayReplay : MonoBehaviour
     {
         if(Rig && Rig.Detector.Saving) return;
         if(Rig) Rig.InvalidateDetection();
-        timeline.Clock.Pause();
+        Pause();
         second = Math.Clamp(second,0,EndTime);
         if (second < Seconds) timeline.Reset();
         timeline.AdvanceTo(second);
@@ -169,8 +170,24 @@ public class ThreeDayReplay : MonoBehaviour
         {
             timeline.Clock.SetRate(Rig.Rate);
             double arrival=(day-1)*ReplayGrowth.Day+InspectionRig.Duration;
-            timeline.AdvanceTo(Rig.Detector.Limit(Seconds,Math.Min(arrival,Seconds+delta*Rig.Rate)));
+            double target=Rig.Detector.Limit(Seconds,Math.Min(arrival,Seconds+delta*Rig.Rate));
+            if(Rig.Wheels.Linked)
+            {
+                // Seeking and comparisons never pass through this live motion gate.
+                if(!Rig.Scheduled || target<=Seconds)
+                {
+                    Rig.Wheels.StopWheels();
+                    return;
+                }
+                double turn=arrival-InspectionRig.Duration/2;
+                if(Seconds<turn) target=Math.Min(target,turn);
+                target=Math.Min(target,arrival);
+                if(!Rig.Wheels.AllowStep(Seconds<turn?1:-1)) return;
+            }
+            timeline.AdvanceTo(target);
             RenderTime();
+            if(Rig.Wheels.Linked && Seconds==arrival-InspectionRig.Duration/2)
+                Rig.Wheels.StopWheels();
             if (Seconds>=arrival) { Pause(); Rig.Detector.Arrived(); }
             return;
         }

@@ -138,7 +138,8 @@ public sealed partial class PatrolDetection
         if(record.automatic){ledger.Commit(record.observations);StopCount++;}
         Recent=record;
         notice="三路照片与框已保存";
-        Status=!record.automatic?"手动停车 · 已保存":arriving?"照片已保存 · 本次巡检结束":"照片已保存 · 即将自动继续";
+        Status=!record.automatic?"手动停车 · 已保存":arriving?"照片已保存 · 本次巡检结束":
+            rig.Wheels.Ready?"照片已保存 · 即将自动继续":"已保存 · 联动中断，保持停车";
         // Keep the alert readable even when inference and disk writes finish immediately.
         resumeAfter=Now+.5;
         if(record.automatic && !Application.isBatchMode)
@@ -152,11 +153,13 @@ public sealed partial class PatrolDetection
         if(record.automatic)
         {
             bool atEnd=rig.Elapsed>=InspectionRig.Duration;
-            if(!atEnd) record.resumedAt=Now;
+            bool resume=!atEnd && rig.Wheels.Ready;
+            if(resume) record.resumedAt=Now;
             File.WriteAllText(Path.Combine(destination,"resume.json"),JsonUtility.ToJson(record,true));
             stopping=false;
-            if(!atEnd) replay.ResumePatrol();
-            Status=atEnd?"已返回起点":System.Linq.Enumerable.Any(Archive.Rows,o=>o.stop==record.id && o.decision=="review")?"已恢复 · 有目标待复核":"已归档并恢复行驶";
+            if(resume) replay.ResumePatrol();
+            Status=atEnd?"已返回起点":!resume?"已保存 · 联动中断，保持停车":
+                System.Linq.Enumerable.Any(Archive.Rows,o=>o.stop==record.id && o.decision=="review")?"已恢复 · 有目标待复核":"已归档并恢复行驶";
         }
         else stopping=false;
         phase=Phase.Idle;
@@ -168,6 +171,7 @@ public sealed partial class PatrolDetection
     {
         if(phase==Phase.Braking && Time.frameCount>brakeFrame)
         {
+            if(rig.Wheels.WaitingForStop) return;
             if(replay.Playing || Math.Abs(rig.Cart.position.z-brakeZ)>.0001f)
                 throw new IOException("Vehicle not stationary");
             record.stationaryAt=Now;

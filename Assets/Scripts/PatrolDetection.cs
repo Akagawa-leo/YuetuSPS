@@ -85,7 +85,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         for(int i=0;i<3;i++) previews[i]=Buffer();
     }
     static Texture2D Buffer()=>new Texture2D(960,540,TextureFormat.RGB24,false);
-    static string ResolvePython(string folder)
+    internal static string ResolvePython(string folder)
     {
         var env=Environment.GetEnvironmentVariable("YUETU_PYTHON");
         if(!string.IsNullOrEmpty(env)&&File.Exists(env)) return env;
