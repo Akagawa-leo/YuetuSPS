@@ -92,7 +92,7 @@ public partial class ThreeDayReplay
         }
         if (Month != null)
         {
-            foreach (var site in Month.sites) Check(site.onset + 1, site.id);
+            foreach (var site in Month.sites) Check(site.FirstVisible, site.id);
         }
         else
         {
@@ -112,7 +112,7 @@ public partial class ThreeDayReplay
             {
                 string side = site.wall == "left" ? "左墙" : "右墙";
                 string type = site.category == "water" ? "渗水" : "裂缝";
-                if (PlanCard(site.id + "   " + type, side, site.z, site.onset + 1,
+                if (PlanCard(site.id + "   " + type, side, site.z, site.FirstVisible,
                     site.surface.enabled ? "已出现" : "未出现", managing))
                     FocusSite(site.centre, side == "左墙" ? -1 : 1);
             }

@@ -11,12 +11,6 @@ public static class ReplayGrowth
         public float fraction;
         public Key(int t, float f) { second = t; fraction = f; }
     }
-    public static Key[] Example(int start, bool wet) => new[] {
-        new Key(start, wet ? .24f : .28f),
-        new Key(start + Day/2, wet ? .52f : .47f),
-        new Key(start + Day, wet ? .72f : .68f),
-        new Key(start + 2*Day, 1f)
-    };
     public static bool Valid(Key[] keys, int earliest)
     {
         if (keys == null || keys.Length == 0) return false;

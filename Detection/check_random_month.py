@@ -19,7 +19,12 @@ def audit(key,partial=False):
     log=max(logs,key=lambda p:p.stat().st_mtime_ns) if logs else ROOT.parents[2]/'验证记录'/(key+'.log')
     scenario=read(root/'scenario.json')
     sites={s['id']:s for s in scenario['sites']}
-    assert key==f"Random30-{scenario['seed']}-{len(sites)}"
+    mixed=key.startswith("Mixed5-")
+    label="Mixed5" if mixed else "Random30"
+    last=6 if mixed else 30
+    assert key==f"{label}-{scenario['seed']}-{len(sites)-(4 if mixed else 0)}"
+    if mixed:
+        assert Counter(s['origin'] for s in sites.values())==dict(fixed=2,manual=2,random=len(sites)-4)
     report=max(root.glob('Inspection/exp-*/summary.csv'),key=lambda p:p.stat().st_mtime_ns).parent
     summary=sorted(rows(report/'summary.csv'),key=lambda r:r['day'])
     obs={o['id']:o for o in rows(report/'observations.csv')}
@@ -29,7 +34,9 @@ def audit(key,partial=False):
     for target in sites:
         g=growth[target]
         assert [a for a,b,c in g]==list(range(721))
-        assert g[0][1]==0 and g[-1][1]>g[360][1]>g[144][1]
+        onset=sites[target]['onset'] + (sites[target].get('origin','random')=='random')
+        assert all((v>0)==(h*3600>=onset) for h,v,_ in g)
+        assert g[-1][1]>g[360][1]>g[144][1]
         assert all(b[1]>=a[1] for a,b in zip(g,g[1:]))
     expected_frames={}
     records=[]
@@ -46,7 +53,7 @@ def audit(key,partial=False):
         assert events[0]['type']=='patrol_started' and events[-1]['type']=='patrol_completed'
         assert len({e['eventId'] for e in events})==len(events)
         assert not any(e['type']=='patrol_failed' for e in events)
-        targets={k:s for k,s in sites.items() if s['onset']<(day-1)*86400}
+        targets={k:s for k,s in sites.items() if s['onset']+(s.get('origin','random')=='random')<=(day-1)*86400}
         assert len(targets)==int(row['expected'])
         hit=set()
         seen=set()
@@ -88,7 +95,7 @@ def audit(key,partial=False):
                 box=next(h['box'] for h in stop['observations'] if h['id']==item['observation'])
                 records.append(dict(day=day,id=target,status=status,wall=item['wall'],category=item['group'],
                     z=round(item['point']['z'],3),height=round(item['point']['y'],3),method=item['method'],
-                    support=box.get('support') or '',archive=item['archive'],stop=sid,photo=item['photo']))
+                    support=box.get('support') or '',archive=item['archive'],stop=sid,photo=item['photo'],evidence=o['photo']))
             if repeated:tally['duplicate_stops']+=1
         assert len(seen)==int(row['hits'])
         assert tally.total()-tally['duplicate_stops']-len(seen)==int(row['false_positive'])
@@ -99,14 +106,14 @@ def audit(key,partial=False):
     print(report.name,len(daily),totals)
     print('issues', [r for r in daily if r['miss']+r['unconfirmed']+r['false_positive']+r['duplicate']])
     if partial:return
-    assert len(daily)==29 and len(obs)==len(records)
+    assert len(daily)==last-1 and len(obs)==len(records)
     counts=Counter()
     previous=None
     frame=0
     marks=[]
     with log.open(encoding='utf8',errors='replace') as source:
         for line in source:
-            if line.startswith('RANDOM30_COMPLETE '):assert report.name in line;counts['complete']+=1
+            if line.startswith(label.upper()+'_COMPLETE '):assert report.name in line;counts['complete']+=1
             if line.startswith('DAY '):marks.append(int(line.split()[1]))
             if not line.startswith('JOINT_FRAME '):continue
             f=json.loads(line[12:])
@@ -121,7 +128,7 @@ def audit(key,partial=False):
                 counts['registered']+=int(feed['registered'])
                 for b in feed['boxes']:
                     counts[b['method']]+=1
-    assert not expected_frames and marks==list(range(2,31)) and counts['complete']==1
+    assert not expected_frames and marks==list(range(2,last+1)) and counts['complete']==1
     totals.update(photos=6*totals['stops']+len(records),frames=frame,**counts)
     totals['precision']=totals['confirmed']/max(1,len(records))
     totals['recall']=totals['confirmed']/totals['expected']

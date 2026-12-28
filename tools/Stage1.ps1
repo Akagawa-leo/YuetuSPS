@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Demo','Joint3','Reference','Random30','RandomDemo','Probe','EditMode')]
+    [ValidateSet('Demo','Joint3','Reference','Recheck5','Mixed5','Random30','RandomDemo','Probe','EditMode')]
     [string]$Mode='Demo',
     [string]$Editor='E:\unity\Editors\6000.7.1f1\Editor\Unity.exe',
     [int]$Seed=82631,
@@ -13,8 +13,8 @@ if ($Seed -lt 1) {throw 'Seed must be positive.'}
 $logs=Join-Path $root 'LocalData\MergeChecks'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $interactive=$Mode -in 'Demo','RandomDemo'
-$month=$Mode -in 'Reference','Probe','Random30','RandomDemo'
-if($Mode -in 'RandomDemo','Random30'){
+$month=$Mode -in 'Reference','Probe','Recheck5','Mixed5','Random30','RandomDemo'
+if($Mode -in 'RandomDemo','Mixed5','Random30'){
     foreach($side in 1,2){
         foreach($i in 0..96){
             if(!(Test-Path -LiteralPath "$root\LocalData\WallReference\2-$side-$i.png")){
@@ -33,6 +33,8 @@ if ($Mode -eq 'EditMode'){
     else{$options+=@('ReplaySetup.CheckPlayback','-checkUnified')}
     $options+='-jointV2'
     if ($month){$options+=@('-long30','-soak30','-randomMonth','-scenarioSeed',$Seed,'-defectCount',$Count)}
+    if ($Mode -in 'Mixed5','Recheck5'){$options+='-mixedFive'}
+    if ($Mode -eq 'Recheck5'){$options+='-rebuildReports'}
     if ($Mode -eq 'Reference'){$options+='-referenceOnly'}
     if ($Mode -eq 'Probe'){$options+='-randomProbe'}
 }
@@ -46,6 +48,8 @@ if($interactive){
     $job.WaitForExit()
     if ($job.ExitCode -ne 0){throw "Unity exit $($job.ExitCode), see $log"}
     if ($Mode -eq 'Joint3' -and !(Select-String -LiteralPath $log -Pattern '^UNIFIED_ABC_OK ' -Quiet)){throw 'Missing joint result'}
+    if ($Mode -eq 'Recheck5' -and !(Select-String -LiteralPath $log -Pattern '^MIXED_RECHECK_OK ' -Quiet)){throw 'Missing recheck result'}
+    if ($Mode -eq 'Mixed5' -and !(Select-String -LiteralPath $log -Pattern '^MIXED5_COMPLETE ' -Quiet)){throw 'Missing five-day result'}
     if ($Mode -eq 'Random30' -and !(Select-String -LiteralPath $log -Pattern '^RANDOM30_COMPLETE ' -Quiet)){throw 'Missing monthly result'}
     if ($Mode -in 'Reference','Probe' -and !(Select-String -LiteralPath $log -Pattern '^RANDOM_CAPTURE_OK ' -Quiet)){throw 'Missing capture result'}
 }

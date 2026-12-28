@@ -296,7 +296,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
                     PatrolArchive.Group(o.category) == category &&
                     o.zM.HasValue && Math.Abs(o.zM.Value - zMetres) <= (site==null?1.5:.5) &&
                     (site==null || (o.xM.HasValue && o.yM.HasValue &&
-                        (site.wall=="left"?o.xM.Value<0:o.xM.Value>0) &&
+                        (site.wall=="crown"?o.yM.Value>9:site.wall=="left"?o.xM.Value<0:o.xM.Value>0) &&
                         Math.Abs(o.yM.Value-site.height)<site.size*.5+.15)) &&
                     o.capturedSec >= onsetSec);
                 if (match != null) used.Add(match.id);
@@ -315,13 +315,27 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             if(replay.Month!=null)
             {
                 foreach(var site in replay.Month.sites)
-                    if(site.onset<(day-1)*ReplayGrowth.Day)
-                        AddTarget(site.id,site.category,site.z,site.onset,site);
+                    if(site.FirstVisible<=(day-1)*ReplayGrowth.Day)
+                        AddTarget(site.id,site.category,site.z,site.FirstVisible,site);
                 continue;
+            }
+            // Include locked manual sites only in their own experiment, never in detector inputs.
+            if(placement && placement.Locked && placement.PatrolKey==entry.experiment)
+            foreach(var item in placement.Items)
+            {
+                void Manual(string id,bool wet,ReplayGrowth.Key[] track)
+                {
+                    if(track==null || track.Length==0 || track[0].second>(day-1)*ReplayGrowth.Day) return;
+                    var target=new RandomMonth.Site {wall=item.wall=="左墙"?"left":item.wall=="顶部"?"crown":"right",
+                        height=item.position.y,size=wet?.75f:1f};
+                    AddTarget(id,wet?"water":"crack",item.metres,track[0].second,target);
+                }
+                Manual(item.id,item.type=="渗水",item.growth);
+                Manual(item.id+"-wet",true,item.seepage);
             }
             // Built-in three-day fixture ground truth (post-hoc audit only).
             AddTarget("C001", "crack", 16f, 0);
-            if (day >= 3) AddTarget("W001", "water", 30f, ThreeDayReplay.Long ? MonthEvolution.Onset : 2 * ReplayGrowth.Day);
+            if (day >= 3) AddTarget("W001", "water", 30f, replay.FixedWater[0].second);
 
             if (entry.targetsRecorded ? entry.crackLabVisible :
                 CrackLabEnabled && CrackLabView && CrackLabView.DisplayedEdges > 0)

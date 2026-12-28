@@ -6,7 +6,7 @@ using Yuetu.SimulationTime;
 public partial class ThreeDayReplay : MonoBehaviour
 {
     [Serializable] public class Site { public string id; public float metres, height; }
-    [Serializable] public class Snapshot { public int day; public bool scheduled, seepage; public float visibleFraction; }
+    [Serializable] public class Snapshot { public int day; public bool scheduled, seepage; }
     [Serializable] public class Scenario { public Site crack, water; public Snapshot[] days; }
     [Serializable] class Frame
     {
@@ -64,12 +64,33 @@ public partial class ThreeDayReplay : MonoBehaviour
     public static readonly bool Long = RandomMonth.Active || Array.IndexOf(Environment.GetCommandLineArgs(),"-long30")>=0;
     public static int EndTime => Soak ? ReplayGrowth.Day*30-1 : ReplayGrowth.End;
     Vector3 waterSize;
+    public Vector3 WaterSize => waterSize;
+    public ReplayGrowth.Key[] FixedCrack {get; private set;}
+    public ReplayGrowth.Key[] FixedWater {get; private set;}
     public float VisibleFraction => fraction;
     public static readonly bool Soak = Long ||
         Array.IndexOf(Environment.GetCommandLineArgs(),"-soak30")>=0;
+    string initializationError;
     void Start()
     {
+        try { InitializePlan(); }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex);
+            initializationError="病害演化初始化失败。请检查 Node.js、算法文件与 Unity 控制台。";
+            if(Application.isBatchMode) Application.Quit(2);
+        }
+    }
+
+    void InitializePlan()
+    {
+        data = JsonUtility.FromJson<Scenario>(fixture.text);
         waterSize = water.transform.localScale;
+        if (!RandomMonth.Active || RandomMonth.Five)
+        {
+            FixedCrack=SiteEvolution.Solve(0,data.crack.metres,data.crack.height,0,false);
+            FixedWater=SiteEvolution.Solve(0,data.water.metres,data.water.height,WaterStart,true);
+        }
         placement = gameObject.AddComponent<WallPlacement>();
         Rig = gameObject.AddComponent<InspectionRig>();
         Bridge = gameObject.AddComponent<UnifiedPatrolBridge>();
@@ -118,24 +139,18 @@ public partial class ThreeDayReplay : MonoBehaviour
         day = 1 + (int)(t / ReplayGrowth.Day);
         // Days 3..30 share a patrol schedule.
         var state = data.days[Math.Min(day,3)-1];
-        fraction = Mathf.Lerp(state.visibleFraction,data.days[Math.Min(day,2)].visibleFraction,
-            (float)((t % ReplayGrowth.Day)/ReplayGrowth.Day));
-        if(Long)
+        if (FixedCrack!=null)
         {
-            var model=MonthEvolution.At(t);
-            fraction=model.progress<.34f ? Mathf.Lerp(.35f,.68f,model.progress/.34f)
-                : Mathf.Lerp(.68f,1,(model.progress-.34f)/.66f);
-            water.transform.localScale=new Vector3(waterSize.x*model.water,waterSize.y*model.water,waterSize.z);
+            fraction=ReplayGrowth.At(FixedCrack,t);
+            mask ??= new MaterialPropertyBlock();
+            ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
+            float scale=ReplayGrowth.At(FixedWater,t);
+            water.transform.position=Position(data.water);
+            water.transform.localScale=new Vector3(waterSize.x*scale,waterSize.y*scale,waterSize.z);
+            water.enabled=scale>0;
         }
-        mask ??= new MaterialPropertyBlock();
-        ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
-        water.transform.position = Position(data.water);
-        water.enabled = Long ? t>MonthEvolution.Onset : state.seepage;
-        if(Month!=null)
-        {
-            crack.enabled=water.enabled=false;
-            Month.Display(t);
-        }
+        else crack.enabled=water.enabled=false;
+        Month?.Display(t);
         if (placement) placement.DisplayTime(t);
         if (Bridge) Bridge.SyncTime(t);
         if (Rig) Rig.SetTime(t,state.scheduled);
@@ -168,6 +183,7 @@ public partial class ThreeDayReplay : MonoBehaviour
     }
     void Update()
     {
+        if(initializationError!=null) return;
         Advance(Time.unscaledDeltaTime);
         FreeRoam();
     }
@@ -233,6 +249,12 @@ public partial class ThreeDayReplay : MonoBehaviour
 
     void OnGUI()
     {
+        if(initializationError!=null)
+        {
+            GUI.Box(new Rect(12,12,Mathf.Min(580,Screen.width-24),70), initializationError,
+                new GUIStyle(GUI.skin.box){font=labelFont,wordWrap=true});
+            return;
+        }
         if (!placement || placement.Open) return;
         var previous = GUI.skin.font;
         GUI.skin.font = labelFont;

@@ -48,7 +48,7 @@ public static class GrowthCheck
         Check(!damp.gameObject.activeSelf && !b.gameObject.activeSelf && !c.gameObject.activeSelf,"no early events");
         Shot(replay.lens,Path.Combine(dir,"01-start"));
         replay.PlayAt(1,false); replay.Advance(6);
-        Check(replay.Seconds==21600 && Mathf.Abs(a.localScale.y-.375f)<.0001f,"6h interpolation");
+        Check(replay.Seconds==21600 && Mathf.Abs(a.localScale.y-ReplayGrowth.At(p.Items[0].growth,21600))<.0001f,"6h interpolation");
         replay.Seek(43199); replay.Advance(10);
         Check(!replay.Playing && replay.Seconds==43199 && !damp.gameObject.activeSelf,"paused before leak");
         replay.PlayAt(0,false); replay.Advance(1);
@@ -65,7 +65,7 @@ public static class GrowthCheck
         Check(c.gameObject.activeSelf && Vector3.Distance(start,Base())<.00001f,"day 3 onset and fixed base");
         Shot(replay.lens,Path.Combine(dir,"03-day3"));
         replay.PlayAt(3,false); replay.Advance(3);
-        Check(!replay.Playing && replay.Seconds==ReplayGrowth.End && c.localScale.y>.67f,"growth through last day");
+        Check(!replay.Playing && replay.Seconds==ReplayGrowth.End && c.localScale.y>p.Items[2].growth[0].fraction,"growth through last day");
         replay.Seek(0); replay.PlayAt(3,false); replay.Advance(2);
         Check(Math.Abs(b.localScale.x-size)<.00001f && !c.gameObject.activeSelf,"seek and fast play agreement");
         replay.Seek(0); replay.PlayAt(3,true); replay.Advance(1);

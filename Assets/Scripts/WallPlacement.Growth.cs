@@ -12,8 +12,9 @@ public sealed partial class WallPlacement
     static void SetTracks(Item r, bool leak)
     {
         int t = (r.firstDay-1)*Day;
-        r.growth = Example(t,r.type == types[1]);
-        r.seepage = leak ? Example(t+Day/2,true) : Array.Empty<Key>();
+        int wall = Array.IndexOf(sides,r.wall);
+        r.growth = SiteEvolution.Solve(wall,r.metres,r.heightOrX,t,r.type == types[1]);
+        r.seepage = leak ? SiteEvolution.Solve(wall,r.metres,r.heightOrX,t+Day/2,true) : Array.Empty<Key>();
     }
     void Apply(Item r, double t)
     {

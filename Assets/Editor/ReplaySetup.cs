@@ -96,6 +96,7 @@ public static class ReplaySetup
             try
             {
                 var replay = Object.FindFirstObjectByType<ThreeDayReplay>();
+                if (!replay.Bridge) throw new System.InvalidOperationException("Replay initialization failed");
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captureCalibration") >= 0)
                 {
                     CalibrationCapture.Run(replay);
@@ -114,7 +115,8 @@ public static class ReplaySetup
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-rebuildReports") >= 0)
                 {
                     replay.Show(2,0);
-                    foreach(var dir in Directory.GetDirectories(replay.Bridge.StoreBase,"exp-*"))
+                    if(RandomMonth.Five) RandomMonthCheck.RecheckMixed(replay);
+                    else foreach(var dir in Directory.GetDirectories(replay.Bridge.StoreBase,"exp-*"))
                         Debug.Log("REBUILT "+replay.Bridge.ExportInspectionReports(Path.GetFileName(dir).Substring(4)));
                     SessionState.SetBool(CheckKey,false);
                     EditorApplication.Exit(0);
@@ -162,7 +164,7 @@ public static class ReplaySetup
                 int d = new[] {1, 2, 3, 1}[step];
                 replay.Show(d, 1);
                 if (!replay.labelFont || replay.water.enabled != (d == 3) ||
-                    Mathf.Abs(replay.crack.transform.localScale.y - 1.8f * new[] {.35f,.68f,1f}[d-1]) > .001f)
+                    Mathf.Abs(replay.crack.transform.localScale.y - 1.8f * ReplayGrowth.At(replay.FixedCrack,replay.Seconds)) > .001f)
                     throw new System.Exception("Replay state mismatch");
                 if (++step < 4) return;
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkC01") >= 0)

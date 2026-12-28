@@ -19,7 +19,8 @@ public sealed class RandomMonth
     }
     public static readonly int Seed=Active?Parameter("-scenarioSeed",73127,1,int.MaxValue):0;
     public static readonly int Count=Active?Parameter("-defectCount",12,4,20):0;
-    public static string Key=>"Random30-"+Seed+"-"+Count;
+    public static bool Five => Active && Array.IndexOf(Args,"-mixedFive")>=0;
+    public static string Key=>(Five?"Mixed5-":"Random30-")+Seed+"-"+Count;
     public int seed=Seed;
     public List<Site> sites=new List<Site>();
     [Serializable] public class Site
@@ -28,16 +29,17 @@ public sealed class RandomMonth
         public float z,height,width,size,angle,bend,phase,rate;
         public bool mirror;
         public int onset;
+        public int FirstVisible => track[0].second;
+        public string origin="random";
+        [NonSerialized] public ReplayGrowth.Key[] track;
         [NonSerialized] public Renderer surface;
         [NonSerialized] public Vector3 centre;
         public (float reveal,float width,float height) State(double t)
         {
             bool wet=category=="water";
-            double age=Math.Max(0,t-onset);
-            double solverTime=age*rate+(wet?MonthEvolution.Onset:0);
-            var model=MonthEvolution.At(solverTime);
-            float k=wet?model.water:Mathf.Lerp(.43f,1,model.progress)*Mathf.SmoothStep(0,1,(float)(age/36000));
-            return (t<=onset?0:k,width*(wet?k:1),size*k);
+            float k=ReplayGrowth.At(track,t);
+            float scale=wet && origin=="manual"?Mathf.Sqrt(k):k;
+            return (k,width*(wet?scale:1),size*scale);
         }
     }
 
@@ -57,6 +59,7 @@ public sealed class RandomMonth
                 float z=Range(3,45),height=Range(3.10f,3.94f);
                 // Include a close, same-wall pair in addition to independently sampled sites.
                 if(i==4) z=sites[0].z+(sites[0].z<24?1:-1)*Range(1.35f,1.65f);
+                if(Five && (left ? Mathf.Abs(z-9)<3 || Mathf.Abs(z-36)<3 : Mathf.Abs(z-16)<3 || Mathf.Abs(z-30)<3)) continue;
                 if(sites.Exists(s=>s.wall==wall && Mathf.Abs(s.z-z)<1.3f)) continue;
                 if(!placement.Resolve(left?WallPlacement.Surface.Left:WallPlacement.Surface.Right,z,height,out var hit)) continue;
                 var site=new Site{id="R"+(i+1).ToString("00"),wall=wall,category=wet?"water":"crack",
@@ -65,6 +68,7 @@ public sealed class RandomMonth
                     angle=wet?Range(-38,38):Range(-16,16),bend=Range(-.14f,.14f),phase=Range(0,6.28f),
                     mirror=random.Next(2)==1,rate=Range(.76f,.99f),
                     onset=(i<4?0:random.Next(5)*24+random.Next(4,10))*3600,centre=hit.point+hit.normal*.085f};
+                site.track=SiteEvolution.Solve(left?1:0,z,height,site.onset+1,wet,site.rate);
                 var source=wet?replay.water:replay.crack;
                 var go=new GameObject(site.id);
                 go.transform.SetParent(replay.transform,false);
@@ -108,6 +112,7 @@ public sealed class RandomMonth
     {
         foreach(var site in sites)
         {
+            if(site.origin!="random") continue;
             var state=site.State(seconds);
             var r=site.surface;
             r.enabled=state.reveal>0;

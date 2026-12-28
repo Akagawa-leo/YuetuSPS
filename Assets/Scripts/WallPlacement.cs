@@ -19,10 +19,11 @@ public sealed partial class WallPlacement : MonoBehaviour
     }
     [Serializable] class Config
     {
-        public string experiment;
+        public string experiment, evolution;
         public int nextId = 1;
         public List<Item> items = new List<Item>();
     }
+    public IReadOnlyList<Item> Items => config.items;
     Config config = new Config();
     readonly HashSet<Collider> walls = new HashSet<Collider>();
     ThreeDayReplay replay;
@@ -123,7 +124,8 @@ public sealed partial class WallPlacement : MonoBehaviour
         var item = new Item { id = "M" + config.nextId++.ToString("000"), type = types[kind],
             wall = sides[(int)s], firstDay = first, metres = m, heightOrX = h,
             position = hit.point, normal = hit.normal };
-        SetTracks(item, kind == 0 && delayed);
+        try { SetTracks(item, kind == 0 && delayed); }
+        catch (Exception ex) { Debug.LogException(ex); return Fail("求解失败，请检查 Node 与算法文件"); }
         PreviewDay(first);
         config.items.Add(item);
         draftKey=Guid.NewGuid().ToString("N");
@@ -185,6 +187,7 @@ public sealed partial class WallPlacement : MonoBehaviour
         try
         {
             Directory.CreateDirectory(folder);
+            config.evolution = "site-v1";
             config.experiment = "C01-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0,6);
             string path = Path.Combine(folder, config.experiment + ".json");
             using (var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write)))
@@ -211,6 +214,14 @@ public sealed partial class WallPlacement : MonoBehaviour
             var loaded = JsonUtility.FromJson<Config>(File.ReadAllText(paths[paths.Length-1]));
             if (loaded == null || string.IsNullOrEmpty(loaded.experiment) || loaded.items == null)
                 return Fail("配置格式无效");
+            bool migrate=false;
+            bool Same(ReplayGrowth.Key[] a,ReplayGrowth.Key[] b)
+            {
+                if((a?.Length??0)!=(b?.Length??0)) return false;
+                for(int i=0;i<(a?.Length??0);i++)
+                    if(a[i].second!=b[i].second || a[i].fraction!=b[i].fraction) return false;
+                return true;
+            }
             foreach (var item in loaded.items)
             {
                 int index = Array.IndexOf(sides,item.wall);
@@ -220,17 +231,25 @@ public sealed partial class WallPlacement : MonoBehaviour
                     return Fail("配置与当前隧道不匹配");
                 item.position = hit.point;
                 item.normal = hit.normal;
-                if (item.growth == null || item.growth.Length == 0) SetTracks(item,false);
+                if (loaded.evolution!="site-v1" || item.growth == null || item.growth.Length == 0 ||
+                    item.growth[^1].second < ThreeDayReplay.EndTime)
+                {
+                    var oldGrowth=item.growth;
+                    var oldWater=item.seepage;
+                    SetTracks(item,oldWater!=null && oldWater.Length>0);
+                    migrate |= !Same(oldGrowth,item.growth) || !Same(oldWater,item.seepage);
+                }
                 int start = (item.firstDay-1)*ReplayGrowth.Day;
                 if (!ReplayGrowth.Valid(item.growth,start) || item.growth[0].second != start ||
                     (item.seepage != null && item.seepage.Length > 0 &&
                     (item.type != types[0] || !ReplayGrowth.Valid(item.seepage,start))))
                     return Fail("演化时间或比例无效");
             }
+            if(migrate) loaded.experiment=null;
             config = loaded;
             foreach (var item in config.items) Draw(item);
             picking = confirming = false;
-            message = "已读入最近一次锁定的配置";
+            message = migrate ? "已用新算法重算为草稿，请重新锁定。原文件保留。" : "已读入最近一次锁定的配置";
             return true;
         }
         catch (Exception ex) { return Fail("读取失败 · " + ex.Message); }
