@@ -23,11 +23,13 @@ class Handler(BaseHTTPRequestHandler):
         self.answer(self.path.split("/")[-1])
 
     def answer(self, action):
+        s = self.server
+        prefix = "/prod-api" if s.mode == "stand" else ""
         if (action not in ("heartbeat", "stop", "forward", "backward")
-                or self.path != "/agv/movement/" + action):
+                or self.path != prefix + "/agv/movement/" + action
+                or self.command != ("GET" if action == "heartbeat" else "POST")):
             self.send_error(404)
             return
-        s = self.server
         if action != "heartbeat":
             s.log.append(action)
             if s.demo:
@@ -39,7 +41,10 @@ class Handler(BaseHTTPRequestHandler):
                 code=500 if action == s.reject else 200, data=state))
         else:
             data = dict(connectionMode=s.mode, **state)
-        body = json.dumps(dict(code=200, data=data)).encode()
+        payload = dict(code=200, data=data)
+        if s.mode == "stand":
+            payload = dict(code=500 if action == s.reject else 200, data=state)
+        body = json.dumps(payload).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -67,6 +72,17 @@ class LinkTest(unittest.TestCase):
     def start(self, mode="mock"):
         # Inject only the OS-allocated loopback port. Never use an existing AGV backend.
         code = "import sys,agv_link; agv_link.main(sys.argv[1], int(sys.argv[2]))"
+        if mode in ("stand","sim"):
+            code = """
+import sys, agv_link, os, http.client
+os.environ["YUETU_AGV_HOST"] = "192.168.77.123"
+connection = http.client.HTTPConnection
+def local_only(host, port, timeout):
+    assert sys.argv[1] == "stand" and host == "192.168.77.123" and port == 80
+    return connection("127.0.0.1", int(sys.argv[2]), timeout=timeout)
+http.client.HTTPConnection = local_only
+agv_link.main(sys.argv[1])
+"""
         self.proc = subprocess.Popen([sys.executable,"-B","-u","-c",code,mode,str(self.s.server_port)],
                                      cwd=ROOT/"tools", stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.addCleanup(self.end)
@@ -161,6 +177,39 @@ class LinkTest(unittest.TestCase):
         self.expect("fault vehicle_rejected")
         self.expect("fault stop_unconfirmed")
         self.assertEqual(self.s.log, ["stop"]*4)
+
+    def test_builtin_sim_never_uses_http(self):
+        self.start("sim")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("forward 0")
+        self.proc.stdin.close()
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, [])
+
+    def test_stand_roundtrip_without_java(self):
+        self.s.mode = "stand"
+        self.start("stand")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("forward 0")
+        self.send("2 stop")
+        self.expect("stop 2")
+        self.send("3 backward")
+        self.expect("backward 2")
+        self.proc.stdin.close()
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, ["stop","forward","stop","backward","stop"])
+
+    def test_stand_rejects_motion_error(self):
+        self.s.mode = "stand"
+        self.s.reject = "forward"
+        self.start("stand")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("fault backend_rejected")
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, ["stop","forward","stop"])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,21 @@ public sealed class AgvWheelLink : MonoBehaviour
     double sent, heard;
     bool closing, closedSafely, confirming;
     static double Now => Time.realtimeSinceStartupAsDouble;
-    static bool Mock => Array.IndexOf(Environment.GetCommandLineArgs(),"-agvMock")>=0;
+    static string Mode
+    {
+        get
+        {
+            var args=Environment.GetCommandLineArgs();
+            if(Array.IndexOf(args,"-agvSim")>=0) return "sim";
+            if(Array.IndexOf(args,"-agvMock")>=0) return "mock";
+            if(Array.IndexOf(args,"-agvStand")>=0) return "stand";
+            return "http";
+        }
+    }
+    static readonly string LinkMode=Mode;
+    static bool Mock => LinkMode=="sim" || LinkMode=="mock";
+    static string LinkName => LinkMode=="sim"?"内置模拟车":LinkMode=="mock"?"模拟接口":
+        LinkMode=="stand"?"架空实车":"实车后端";
     public bool Linked => relay!=null;
     public bool Ready => !closing && fault==null && (!Linked ||
         (command=="stop" && confirmed=="stop" && confirmedStop==sequence));
@@ -35,7 +49,7 @@ public sealed class AgvWheelLink : MonoBehaviour
             var python=PatrolDetection.ResolvePython(folder);
             if(string.IsNullOrEmpty(python) || !File.Exists(Path.Combine(folder,"agv_link.py")))
                 throw new FileNotFoundException("请检查 Python 和 tools/agv_link.py");
-            var info=new ProcessStartInfo(python,"-B -u agv_link.py --mode "+(Mock?"mock":"http")){
+            var info=new ProcessStartInfo(python,"-B -u agv_link.py --mode "+LinkMode){
                 WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true
             };
@@ -167,7 +181,7 @@ public sealed class AgvWheelLink : MonoBehaviour
         {
             var state=closing?"正在停车":confirmed=="forward"?"前进":confirmed=="backward"?"后退":
                 Ready?"已停车":"同步中";
-            GUI.Box(rect,(Mock?"模拟接口":"实车联动")+" · "+state);
+            GUI.Box(rect,LinkName+" · "+state);
             if(!closing && GUI.Button(new Rect(rect.x+6,35,200,30),"停车并断开联动")) Fail("已手动断开");
         }
         else if(fault!=null)
@@ -180,11 +194,13 @@ public sealed class AgvWheelLink : MonoBehaviour
         {
             if(!confirming)
             {
-                if(GUI.Button(new Rect(rect.x,10,212,30),Mock?"连接模拟接口":"启用实车联动")) confirming=true;
+                if(GUI.Button(new Rect(rect.x,10,212,30),"连接"+LinkName)) confirming=true;
             }
             else
             {
-                GUI.Box(rect,Mock?"仅连接 mock 后端":"确认车轮架空、实车可急停");
+                GUI.Box(rect,Mock?"仅模拟，不连接实车":"确认车轮架空、实车可急停");
+                if(LinkMode=="stand")
+                    GUI.Box(new Rect(rect.x,74,212,26),"目标 "+Environment.GetEnvironmentVariable("YUETU_AGV_HOST"));
                 if(GUI.Button(new Rect(rect.x+5,35,135,30),"连接并检查停车")) Connect();
                 if(GUI.Button(new Rect(rect.x+144,35,63,30),"取消")) confirming=false;
             }

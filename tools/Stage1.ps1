@@ -4,7 +4,8 @@ param(
     [string]$Editor='E:\unity\Editors\6000.7.1f1\Editor\Unity.exe',
     [int]$Seed=82631,
     [ValidateRange(4,20)][int]$Count=12,
-    [switch]$AgvMock
+    [switch]$AgvMock,
+    [ValidateSet('Gateway','Sim','Stand')][string]$AgvMode='Gateway'
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -26,6 +27,11 @@ if($Mode -in 'RandomDemo','Random30'){
 }
 $options=@('-projectPath', ('"'+$root+'"'))
 if ($AgvMock) { $options+='-agvMock' }
+if ($AgvMode -eq 'Sim') { $options+='-agvSim' }
+if ($AgvMode -eq 'Stand') {
+    if (!$interactive -or $AgvMock -or !$env:YUETU_AGV_HOST) { throw 'Use Start-Patrol.ps1 -Mode Stand.' }
+    $options+='-agvStand'
+}
 if (!$interactive){ $options+='-batchmode' }
 if ($Mode -eq 'EditMode'){
     $options+=@('-runTests','-testPlatform','EditMode','-testResults',('"'+$logs+'\EditMode.xml"'))

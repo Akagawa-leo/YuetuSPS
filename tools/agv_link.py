@@ -1,6 +1,7 @@
-"""Unity owns the pipe. Only the existing local AGV service talks to the vehicle."""
+"""Unity pipe relay for the built-in simulator, wheel stand and legacy AGV service."""
 import argparse
 import http.client
+import ipaddress
 import json
 import os
 import sys
@@ -11,16 +12,38 @@ LEASE = 0.8
 POLL = 0.25
 
 
+def stand_host(value):
+    ip = ipaddress.IPv4Address(value)
+    if not any(ip in ipaddress.ip_network(block) for block in
+               ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+        raise ValueError("private_vehicle_ip_required")
+    return str(ip)
+
+
 class Gateway:
-    def __init__(self, mode, port=8088):
+    def __init__(self, mode, port=None):
         self.mode = mode
-        self.port = port
+        self.host, self.port = "127.0.0.1", port or 8088
+        self.prefix = ""
+        self.simulated = "stop"
+        if mode == "stand":
+            self.host = stand_host(os.environ.get("YUETU_AGV_HOST", ""))
+            self.port = 80
+            self.prefix = "/prod-api"
+        elif mode not in ("sim", "mock", "http"):
+            raise ValueError("unknown_mode")
 
     def request(self, action):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=0.4)
+        if action not in ("heartbeat", "stop", "forward", "backward"):
+            raise ValueError("invalid_action")
+        if self.mode == "sim":
+            if action != "heartbeat":
+                self.simulated = action
+            return dict(isRunning=self.simulated != "stop", direction=self.simulated)
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=0.4)
         try:
             method = "GET" if action == "heartbeat" else "POST"
-            conn.request(method, "/agv/movement/" + action)
+            conn.request(method, self.prefix + "/agv/movement/" + action)
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError("HTTP_" + str(response.status))
@@ -29,6 +52,8 @@ class Gateway:
             conn.close()
         if result.get("code") != 200:
             raise ValueError("backend_rejected")
+        if self.mode == "stand":
+            return result.get("data")
         data = result["data"]
         if data.get("connectionMode") != self.mode:
             raise ValueError("wrong_mode")
@@ -116,7 +141,9 @@ def follow(gateway, commands, report):
 def run(gateway, commands, report):
     # A mock rehearsal must not write to a backend configured for the real car.
     try:
-        gateway.request("heartbeat")
+        initial = gateway.request("heartbeat")
+        if not isinstance(initial, dict) or type(initial.get("isRunning")) is not bool:
+            raise ValueError("invalid_heartbeat")
     except Exception as exc:
         report("fault " + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))
         return
@@ -143,7 +170,7 @@ def send(line):
         pass
 
 
-def main(mode, port=8088):
+def main(mode, port=None):
     mailbox = Commands()
     threading.Thread(target=mailbox.read, daemon=True).start()
     run(Gateway(mode, port), mailbox, send)
@@ -153,5 +180,5 @@ def main(mode, port=8088):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("mock", "http"), required=True)
+    parser.add_argument("--mode", choices=("sim", "stand", "mock", "http"), required=True)
     main(parser.parse_args().mode)
