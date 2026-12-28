@@ -243,6 +243,9 @@ public class ThreeDayReplay : MonoBehaviour
         }
     }
 
+    internal readonly PatrolUI Interface = new PatrolUI();
+    void OnDestroy() => Interface.Release();
+
     void OnGUI()
     {
         if (!placement || placement.Open) return;
@@ -256,18 +259,19 @@ public class ThreeDayReplay : MonoBehaviour
         }
         placement.Markers();
         if (Bridge) Bridge.DrawOperatorOverlay(lens);
-        var panelRect = new Rect(12,12,324,Mathf.Min(Screen.height-24,480+placement.Count*26));
-        ActivePanelRect = panelRect;
-        GUILayout.BeginArea(panelRect, GUI.skin.box);
+        var layout = PatrolLayout.Current((Month == null ? 535 : 565) + Mathf.Min(placement.Count, 4) * 36);
+        ActivePanelRect = layout.Pixels;
+        Interface.Begin(layout, labelFont, "隧道巡检", Month == null ? "三天回放" : "长期演化");
         scroll=GUILayout.BeginScrollView(scroll);
-        if (GUILayout.Button("虚拟小车巡检 · 三路镜头 / 跟随 / 俯视")) Rig.Enter();
+        if (GUILayout.Button("进入小车巡检", Interface.Primary)) Rig.Enter();
         if (Month==null && GUILayout.Button(placement.Locked ? "查看病害配置 · 已锁定" : "添加病害 · 点击墙面或输入坐标"))
         {
             timeline.Clock.Pause();
             placement.Open = true;
         }
+        Interface.Section("模拟时间");
         var time = TimeSpan.FromSeconds(Seconds);
-        GUILayout.Label($"第 {day} 天   {time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}     ·    环境演化示意");
+        GUILayout.Label($"第 {day} 天   {time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}     ·    {(Playing ? "播放中" : "已暂停")}");
         float slider = GUILayout.HorizontalSlider((float)Seconds,0,EndTime);
         if (slider != (float)Seconds) Seek(Math.Round(slider));
         GUILayout.BeginHorizontal();
@@ -280,6 +284,7 @@ public class ThreeDayReplay : MonoBehaviour
         GUILayout.EndHorizontal();
         speed = GUILayout.Toolbar(speed,captions);
         adaptive = GUILayout.Toggle(adaptive,"病害出现前后自动减速");
+        Interface.Section("病害与视角");
         GUILayout.BeginHorizontal();
         if (GUILayout.Button(Month==null?data.crack.id+" 裂缝":"下一处裂缝")) FocusNext("crack");
         if (GUILayout.Button(Month==null?data.water.id+" 渗水点":"下一处渗水")) FocusNext("water");
@@ -321,7 +326,7 @@ public class ThreeDayReplay : MonoBehaviour
         }
         GUILayout.Label(status);
         GUILayout.EndScrollView();
-        GUILayout.EndArea();
+        Interface.End();
         GUI.skin.font = previous;
     }
 

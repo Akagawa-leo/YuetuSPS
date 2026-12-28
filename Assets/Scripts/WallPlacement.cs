@@ -240,7 +240,8 @@ public sealed partial class WallPlacement : MonoBehaviour
     void OnGUI()
     {
         if (!Open) return;
-        var panel = new Rect(10, 10, Mathf.Min(324, Screen.width - 20), Mathf.Min(545, Screen.height - 20));
+        var layout = PatrolLayout.Current(640);
+        var panel = layout.Pixels;
         replay.ActivePanelRect = panel;
         var e = Event.current;
         if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
@@ -251,18 +252,16 @@ public sealed partial class WallPlacement : MonoBehaviour
             Click(replay.lens.ScreenPointToRay(new Vector3(p.x, Screen.height - p.y, 0)));
             e.Use();
         }
-        var old = GUI.skin.font;
-        GUI.skin.font = replay.labelFont;
-        GUILayout.BeginArea(panel, GUI.skin.box);
+        replay.Interface.Begin(layout, replay.labelFont, "病害配置", Locked ? "已锁定" : "草稿");
         GUILayout.BeginHorizontal();
-        GUILayout.Label(Locked ? "病害配置 · 已锁定" : "病害配置 · 草稿");
-        if (GUILayout.Button("隧道概览", GUILayout.Width(72))) replay.ShowOverview();
-        if (GUILayout.Button("返回回放", GUILayout.Width(76))) { Open = picking = confirming = false; }
+        if (GUILayout.Button("隧道概览")) replay.ShowOverview();
+        if (GUILayout.Button("返回回放")) { Open = picking = confirming = false; }
         GUILayout.EndHorizontal();
         GUILayout.Label("右键拖拽转视角 · WASD/QE 移动 · 滚轮前后");
         scroll = GUILayout.BeginScrollView(scroll);
         if (!Locked && !confirming)
         {
+            replay.Interface.Section("类型与时间");
             kind = GUILayout.Toolbar(kind, types);
             if (kind == 0) delayed = GUILayout.Toggle(delayed,"示意演化 · 起裂 12 小时后出现渗水");
             GUILayout.Label("首次出现日期");
@@ -273,7 +272,7 @@ public sealed partial class WallPlacement : MonoBehaviour
                 picking = !picking;
                 message = picking ? "点击面板外的墙面，可连续添加" : "已结束点选";
             }
-            GUILayout.Space(5);
+            replay.Interface.Section("坐标定位");
             int next = GUILayout.Toolbar(side, sides);
             if (next != side) { side = next; offset = side == 2 ? "0" : "3.2"; }
             z = Field("里程 Z (m)", z);
@@ -307,7 +306,7 @@ public sealed partial class WallPlacement : MonoBehaviour
             }
         }
         GUILayout.Label(message);
-        GUILayout.Label("手动病害  /  " + Count + " 处");
+        if (Count > 0) GUILayout.Label("手动病害  /  " + Count + " 处");
         for (int i = Count-1; i >= 0; i--)
         {
             var r = config.items[i];
@@ -325,8 +324,7 @@ public sealed partial class WallPlacement : MonoBehaviour
             GUILayout.Label(Describe(r,replay.Seconds));
         }
         GUILayout.EndScrollView();
-        GUILayout.EndArea();
-        GUI.skin.font = old;
+        replay.Interface.End();
     }
     static string Field(string title,string value)
     {

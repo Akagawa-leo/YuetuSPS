@@ -29,6 +29,7 @@ public sealed class InspectionRig : MonoBehaviour
     ThreeDayReplay replay;
     Camera observer;
     int rateIndex,compareChannel=2;
+    Vector2 panelScroll;
     bool showFeeds=true, compact;
     public bool ShowFeeds { get=>showFeeds; set=>showFeeds=value; }
     Vector3 savedPosition;
@@ -211,15 +212,16 @@ public sealed class InspectionRig : MonoBehaviour
             Detector.Draw(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),(int)Current);
         }
         if(replay.Bridge) replay.Bridge.DrawOperatorOverlay(observer);
-        float scale=Mathf.Clamp(Mathf.Min(Screen.width/980f,Screen.height/510f),.62f,1f);
-        var originalMatrix=GUI.matrix;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-        GUILayout.BeginArea(new Rect(10,10,336,compact && !Detector.Saving?65:465),GUI.skin.box);
+        var ui = replay.Interface;
+        var layout = PatrolLayout.Current(compact && !Detector.Saving ? 136 : 574, showFeeds);
+        string state = Detector.Held ? "等待重试" : Detector.Saving ? "停车留图" :
+            replay.Playing ? "巡检中" : Elapsed >= Duration ? "已返回" : Elapsed > 0 ? "已暂停" : "待出发";
+        ui.Begin(layout, replay.labelFont, "小车巡检", state);
         bool previousEnabled=GUI.enabled;
         if(Detector.Held && GUILayout.Button("保持停车 · 处理故障后点击重试")) Detector.RetryHeld();
         GUI.enabled=!Detector.Saving;
         GUILayout.BeginHorizontal();
-        GUILayout.Label($"巡检  /  第 {replay.Day} 天   ·   {Metres:F1} m   ·   {views[(int)Current]}");
+        GUILayout.Label($"第 {replay.Day} 天   ·   {Metres:F1} m   ·   {views[(int)Current]}");
         if(GUILayout.Button(compact?"展开":"收起",GUILayout.Width(54))) compact=!compact;
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
@@ -228,7 +230,7 @@ public sealed class InspectionRig : MonoBehaviour
         if(ThreeDayReplay.Long && GUILayout.Button("后一天")) { Detector.CancelPatrolTask(); replay.Seek(Math.Min(29,replay.Day)*ReplayGrowth.Day); }
         if(!ThreeDayReplay.Long && GUILayout.Button("第 2 天")) { Detector.CancelPatrolTask(); replay.Seek(ReplayGrowth.Day); }
         if(!ThreeDayReplay.Long && GUILayout.Button("第 3 天")) { Detector.CancelPatrolTask(); replay.Seek(2*ReplayGrowth.Day); }
-        if(GUILayout.Button(replay.Playing?"暂停":Elapsed>=Duration?"再跑一次":"出发 / 继续"))
+        if(GUILayout.Button(replay.Playing?"暂停":Elapsed>=Duration?"再跑一次":"出发 / 继续", ui.Primary))
         {
             if(replay.Playing) { if(Detector.Running) Detector.StopAndSave(); else replay.Pause(); }
             else { if(Elapsed>=Duration) Scrub(0); replay.ResumePatrol(); }
@@ -237,9 +239,11 @@ public sealed class InspectionRig : MonoBehaviour
         var direction=Elapsed>=Duration?"已返回":Returning?"倒车返程":"去程";
         if(!compact || Detector.Saving)
         {
+        panelScroll = GUILayout.BeginScrollView(panelScroll);
         GUILayout.Label($"{direction}    {Elapsed:F1} / {Duration} s    {(replay.Playing?Speed:0):F1} m/s    ·    单程 {Length} m");
         float cursor=GUILayout.HorizontalSlider(Elapsed,0,Duration);
         if(cursor!=Elapsed) Scrub(cursor);
+        ui.Section("视角与回放");
         int selected=GUILayout.Toolbar((int)Current,views);
         if(selected!=(int)Current) Switch((View)selected);
         GUILayout.BeginHorizontal();
@@ -263,19 +267,17 @@ public sealed class InspectionRig : MonoBehaviour
             if(!string.IsNullOrEmpty(replay.Bridge.LastReportStatus))
                 GUILayout.Label(replay.Bridge.LastReportStatus);
         }
+        ui.Section("检测与停车");
         Detector.Controls();
+        GUILayout.EndScrollView();
         }
         GUI.enabled=previousEnabled;
-        GUILayout.EndArea();
-        GUI.matrix=originalMatrix;
-        if(!showFeeds) return;
-        float w=Mathf.Min(280,Screen.width*.235f,Mathf.Max(0,Screen.height-106)*16/27);
-        if(w<65) return;
+        ui.End();
+        if(!showFeeds || layout.FeedWidth < 84) return;
         for(int i=0;i<3;i++)
         {
-            float x=Screen.width-w-12,y=32+i*(w*9/16+33);
-            GUI.Box(new Rect(x-2,y-24,w+4,w*9/16+26),views[i]+"镜头");
-            var rect=new Rect(x,y,w,w*9/16);
+            var rect=layout.Feed(i);
+            ui.FeedHeader(rect,layout.Scale,i,views[i],Current==(View)i);
             Detector.Draw(rect,i);
             if(GUI.Button(rect,GUIContent.none,GUIStyle.none)) Switch((View)i);
         }
