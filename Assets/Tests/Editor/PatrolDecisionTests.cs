@@ -269,4 +269,47 @@ public sealed class PatrolDecisionTests
             Physics.SyncTransforms();
         }
     }
+
+    [Test]
+    public void StandaloneNeuralProjectsThroughForegroundPipeOntoSideWallAndConfirmsWithoutReference()
+    {
+        var leftWall = MakeWall("suizaobi_test_left_a04", new Vector3(-7.0f, 4.0f, 20.0f), new Vector3(0.4f, 12.0f, 40.0f));
+        // Foreground cable pipe directly in front of the Left wall at y=3.2m (same ray as defect centre).
+        var pipe = MakeWall("cable_pipe_blocker", new Vector3(-6.2f, 3.2f, 20.0f), new Vector3(0.18f, 0.18f, 40.0f));
+        Physics.SyncTransforms();
+        try
+        {
+            var tracker = new PatrolConfirmation();
+
+            // Standalone mode (registered = false, no WallReference): ttd-sim detects a crack behind the pipe
+            // across 2 consecutive distinct frames -> must project onto suizaobi_* behind pipe and confirm!
+            var b1 = new Box { label = "crack", method = "ttd-sim", score = 0.94f, x = 515, y = 240, w = 18, h = 65, changePx = -1 };
+            var s1 = MakeSample(2, 40, 86415.0, 19.5f, false,
+                new FeedResult { channel = 0, camera = "Front", registered = false, regStatus = "no_reference", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = false, regStatus = "no_reference", boxes = new[] { b1 } },
+                new FeedResult { channel = 2, camera = "Right", registered = false, regStatus = "no_reference", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(s1, tracker, false);
+            Assert.AreEqual("left", b1.wall);
+            Assert.AreEqual(PatrolWall.StatusPending, b1.status);
+            Assert.AreEqual(1, b1.confirmFrames);
+
+            var b2 = new Box { label = "crack", method = "ttd-sim", score = 0.95f, x = 468, y = 240, w = 18, h = 65, changePx = -1 };
+            var s2 = MakeSample(2, 41, 86415.33, 20.0f, false,
+                new FeedResult { channel = 0, camera = "Front", registered = false, regStatus = "no_reference", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = false, regStatus = "no_reference", boxes = new[] { b2 } },
+                new FeedResult { channel = 2, camera = "Right", registered = false, regStatus = "no_reference", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(s2, tracker, false);
+            Assert.AreEqual("left", b2.wall);
+            Assert.AreEqual(PatrolWall.StatusConfirmed, b2.status);
+            Assert.AreEqual("confirmed-fallback-multiframe", b2.reason);
+            Assert.AreEqual(2, b2.confirmFrames);
+            Assert.Less(b2.point.x, -6.5f, "Projected point must lie on suizaobi_* wall behind the foreground pipe");
+        }
+        finally
+        {
+            Object.DestroyImmediate(pipe);
+            Object.DestroyImmediate(leftWall);
+            Physics.SyncTransforms();
+        }
+    }
 }

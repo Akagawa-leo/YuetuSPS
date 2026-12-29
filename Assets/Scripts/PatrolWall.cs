@@ -22,6 +22,26 @@ public static class PatrolWall
     static bool Cast(Sample s, int channel, Box box, float u, float v, out RaycastHit hit) =>
         Pixel(s, channel, box.x + box.w * u, box.y + box.h * v, out hit);
 
+    static bool PixelThroughPipes(Sample s, int channel, float px, float py, out RaycastHit best)
+    {
+        best = default;
+        var p = s.poses[channel];
+        var ray = RayDirection(s, channel, px, py);
+        float nearest = 14f;
+        bool found = false;
+        foreach (var hit in Physics.RaycastAll(p.position, ray, 14f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (!hit.collider.name.StartsWith("suizaobi_", StringComparison.Ordinal) || hit.distance >= nearest) continue;
+            best = hit;
+            nearest = hit.distance;
+            found = true;
+        }
+        return found;
+    }
+
+    static bool CastThroughPipes(Sample s, int channel, Box box, float u, float v, out RaycastHit hit) =>
+        PixelThroughPipes(s, channel, box.x + box.w * u, box.y + box.h * v, out hit);
+
     public static bool Pixel(Sample s, int channel, float px, float py, out RaycastHit hit)
     {
         var pose = s.poses[channel];
@@ -147,7 +167,12 @@ public static class PatrolWall
             return;
         }
 
-        if (!Cast(s, channel, b, .5f, .5f, out var centre) || centre.point.y < 0) return;
+        bool allowPipeThrough = b.method == "ttd-sim" && channel != 0;
+        RaycastHit centre;
+        bool hitCentre = Cast(s, channel, b, .5f, .5f, out centre);
+        if (!hitCentre && allowPipeThrough)
+            hitCentre = CastThroughPipes(s, channel, b, .5f, .5f, out centre);
+        if (!hitCentre || centre.point.y < 0) return;
         b.point = centre.point;
         b.wall = b.point.y > 9f ? "crown" : b.point.x < 0 ? "left" : "right";
         var pose = s.poses[channel];
@@ -172,7 +197,10 @@ public static class PatrolWall
         {
             float u = k < 2 ? .5f : (k == 2 ? .15f : .85f);
             float v = k >= 2 ? .5f : (k == 0 ? .15f : .85f);
-            if (Cast(s, channel, b, u, v, out var edge) && Vector3.Distance(centre.point, edge.point) < 1.5f) supported++;
+            bool hitEdge = Cast(s, channel, b, u, v, out var edge);
+            if (!hitEdge && allowPipeThrough)
+                hitEdge = CastThroughPipes(s, channel, b, u, v, out edge);
+            if (hitEdge && Vector3.Distance(centre.point, edge.point) < 1.5f) supported++;
         }
         if (supported < 3)
         {
