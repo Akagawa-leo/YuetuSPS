@@ -21,6 +21,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
     {
         public int frame;
         public float threshold,nms,ms;
+        public string device;
         public FeedResult[] feeds;
     }
     [Serializable] public class Pose
@@ -46,7 +47,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
     static readonly string[] Names={"Front","Left","Right"};
     ThreeDayReplay replay;
     InspectionRig rig;
-    readonly Texture2D[] previews=new Texture2D[3];
+
     Texture2D scratch;
     Process worker;
     Task<string> job;
@@ -61,7 +62,9 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public Sample Latest {get;private set;}
     public string LastFolder {get;private set;}
     public bool Saving => stopping;
-    public string Root => Path.GetFullPath(Path.Combine(Application.dataPath,Application.isBatchMode?
+    public string Root => Path.GetFullPath(Path.Combine(Application.dataPath,
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-perfValidation")>=0?"../LocalData/Perf/验证记录/"+RandomMonth.Key:
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-perfReview")>=0?"../LocalData/Perf/Review":Application.isBatchMode?
         (RandomMonth.Active?"../LocalData/验证记录/"+RandomMonth.Key:ThreeDayReplay.Long?"../LocalData/验证记录/Long30":Joint?"../LocalData/验证记录/JointV2":
         Calibrated && ThreeDayReplay.Soak?"../LocalData/验证记录/TTD30v2":
         Calibrated?"../LocalData/验证记录/TTD巡检":
@@ -81,7 +84,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         rig=GetComponent<InspectionRig>();
         Announcements=new AnnouncementBus(Root);
         scratch=Buffer();
-        for(int i=0;i<3;i++) previews[i]=Buffer();
+
     }
     static Texture2D Buffer()=>new Texture2D(960,540,TextureFormat.RGB24,false);
     static string ResolvePython(string folder)
@@ -120,19 +123,27 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public void Begin()
     {
         if(Running) return;
-        Failure=null; notice=""; Latest=null;
+        Failure=null; notice=""; Latest=null; cost=0;
         try
         {
             var folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../Detection"));
             var python=ResolvePython(folder);
             if(string.IsNullOrEmpty(python)||!File.Exists(Path.Combine(folder,"best.onnx"))||!File.Exists(Path.Combine(folder,"yolo_worker.py")))
                 throw new FileNotFoundException("缺少 Python 环境（请配置 .venv 或 YUETU_PYTHON）或 Detection/best.onnx");
-            var start=new ProcessStartInfo(python,"-B -u yolo_worker.py"+(Joint?(RandomMonth.Active?" --joint --memo --wall-reference":ThreeDayReplay.Long?" --joint --memo":" --joint"):Calibrated?" --ttd":"")){
+            string args=Joint?" --joint":Calibrated?" --ttd":"";
+            if(Joint && ThreeDayReplay.Long)args+=" --memo";
+            if(Joint && (RandomMonth.Active || (!Application.isBatchMode && ReferenceReady(folder))))
+                args+=" --wall-reference";
+            var start=new ProcessStartInfo(python,"-B -u yolo_worker.py"+args){
                 WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true
             };
             worker=new Process {StartInfo=start};
-            worker.ErrorDataReceived+=(s,e)=>{if(!string.IsNullOrEmpty(e.Data)) Debug.LogWarning("YOLO: "+e.Data);};
+            worker.ErrorDataReceived+=(s,e)=>{
+                if(string.IsNullOrEmpty(e.Data))return;
+                if(e.Data.StartsWith("PATROL_DEVICE")) Debug.Log("YOLO: "+e.Data);
+                else Debug.LogWarning("YOLO: "+e.Data);
+            };
             worker.Start();
             worker.BeginErrorReadLine();
             Running=true;
@@ -144,6 +155,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         CancelPatrolTask();
         stopping=false;phase=Phase.Idle;
         trigger=Latest=stationary=null;
+        evidenceJob=null;
         ReleaseWorker();
     }
     void ReleaseWorker()
@@ -187,37 +199,29 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public double Limit(double current,double target)
     {
         if(!Running) return target;
-        if(stopping) return current;
+        if(stopping || (!Application.isBatchMode && Latest==null)) return current;
         var last=pending??Latest;
         if(last==null || last.frame<0) return current;
-        if(RandomMonth.Active && Application.isBatchMode==false && replay.Playing)
-            return Math.Max(current,last.seconds+Interval);
+        // No catch-up jumps in interactive playback. Budget for the last complete
+        // three-channel round trip, while keeping a hard 0.5 m sampling limit.
+        if(!Application.isBatchMode && cost>0)
+        {
+            double budget=Interval/(cost*1.12);
+            target=Math.Min(target,current+Time.unscaledDeltaTime*budget);
+        }
         return Math.Max(current,Math.Min(target,last.seconds+Interval));
     }
     void Submit()
     {
         var sample=new Sample {frame=++serial,unityFrame=Time.frameCount,seconds=replay.Seconds,
             day=replay.Day,metres=rig.Metres,returning=rig.Returning,capturedAt=Time.realtimeSinceStartupAsDouble};
-        var active=RenderTexture.active;
-        try
-        {
-            for(int i=0;i<3;i++)
-            {
-                var cam=rig.Feed(i);
-                sample.poses[i]=new Pose {camera=Names[i],position=cam.transform.position,
-                    rotation=cam.transform.rotation,projection=cam.projectionMatrix};
-                cam.Render();
-                RenderTexture.active=cam.targetTexture;
-                scratch.ReadPixels(new Rect(0,0,960,540),0,0,false);
-                sample.rgb[i]=scratch.GetRawTextureData();
-            }
-        }
-        finally { RenderTexture.active=active; }
+        var captured=CaptureFeeds(sample);
         pending=sample;
         started=Time.realtimeSinceStartupAsDouble;
         var p=worker;
         int frame=serial;
-        job=Task.Run(()=>{
+        job=Task.Run(async ()=>{
+            await captured.ConfigureAwait(false);
             var input=p.StandardInput.BaseStream;
             input.Write(BitConverter.GetBytes(frame),0,4);
             foreach(var rgb in sample.rgb) input.Write(rgb,0,rgb.Length);
@@ -227,6 +231,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
     }
     void LateUpdate()
     {
+        TickFps();
         if(Held || (!Running && !stopping)) return;
         try
         {
@@ -262,12 +267,17 @@ public sealed partial class PatrolDetection : MonoBehaviour
                             else if(ThreeDayReplay.Long && !stopping && PatrolWall.RepeatedCrack(Latest,pending,i,box))
                                 box.gate="wall";
                         }
-                        previews[i].LoadRawTextureData(pending.rgb[i]);
-                        previews[i].Apply(false);
+
                     }
                     if(Joint && Application.isBatchMode) Debug.Log("JOINT_FRAME "+JsonUtility.ToJson(result));
                     pending.result=result;
                     pending.detectedAt=Time.realtimeSinceStartupAsDouble;
+                    // Skip cold model loading and intentional stationary rechecks.
+                    if(Latest!=null && !stopping)
+                    {
+                        double duration=Math.Min(2,pending.detectedAt-pending.capturedAt);
+                        cost=cost==0?duration:cost*.72+duration*.28;
+                    }
                     Latest=pending;
                     detectionRetried=false;
                     pending=null;
@@ -278,7 +288,10 @@ public sealed partial class PatrolDetection : MonoBehaviour
                 pending=null;
             }
             if(!rig.Active) return;
-            if(!stopping && Latest!=null) Evaluate(Latest);
+            // Brake on a sampling boundary, just like the deterministic batch route.
+            // Inference finishing early must not shift all future sampling positions.
+            if(!stopping && Latest!=null && (Application.isBatchMode ||
+                replay.Seconds-Latest.seconds>=Interval-.000002)) Evaluate(Latest);
             if(stopping) return;
             if(Latest==null || replay.Seconds-Latest.seconds>=Interval-.000002 ||
                (!replay.Playing && Math.Abs(replay.Seconds-Latest.seconds)>.000002)) Submit();
@@ -321,9 +334,12 @@ public sealed partial class PatrolDetection : MonoBehaviour
     }
     public void Draw(Rect rect,int i)
     {
-        if(!Running || Latest==null) {GUI.DrawTexture(rect,rig.Feed(i).targetTexture);return;}
-        GUI.DrawTexture(rect,previews[i]);
-        if(!Boxes) return;
+        var cam=rig.Feed(i);
+        GUI.DrawTexture(rect,cam.targetTexture);
+        if(!Running || Latest==null || !Boxes) return;
+        var pose=Latest.poses[i];
+        bool moved=(cam.transform.position-pose.position).sqrMagnitude>.000001f;
+        if(moved && (Latest.day!=replay.Day || Math.Abs(Latest.seconds-replay.Seconds)>Interval+.001))return;
         var old=GUI.color;
         GUI.color=new Color(1,.78f,.12f);
         foreach(var box in Latest.result.feeds[i].boxes)
@@ -331,6 +347,16 @@ public sealed partial class PatrolDetection : MonoBehaviour
             GUI.color=box.gate=="wall"?new Color(1,.78f,.12f):new Color(.65f,.74f,.8f,.65f);
             float x=rect.x+box.x*rect.width/960,y=rect.y+box.y*rect.height/540;
             float w=box.w*rect.width/960,h=box.h*rect.height/540;
+            // Project the measured wall point, keeping evidence in capture coordinates.
+            if(moved)
+            {
+                if(box.point==Vector3.zero)continue;
+                var uv=cam.WorldToViewportPoint(box.point);
+                if(uv.z<=0)continue;
+                x=rect.x+uv.x*rect.width-w*.5f;
+                y=rect.y+(1-uv.y)*rect.height-h*.5f;
+                if(x<rect.x || x+w>rect.xMax || y<rect.y || y+h>rect.yMax)continue;
+            }
             GUI.DrawTexture(new Rect(x,y,w,2),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x,y+h-2,w,2),Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(x,y,2,h),Texture2D.whiteTexture);
@@ -347,6 +373,6 @@ public sealed partial class PatrolDetection : MonoBehaviour
     {
         CloseHistory();
         if(scratch) Destroy(scratch);
-        foreach(var t in previews) if(t) Destroy(t);
+
     }
 }

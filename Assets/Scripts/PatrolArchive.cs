@@ -43,7 +43,7 @@ public sealed class PatrolArchive
     static bool Match(Observation a,Observation b)
     {
         if(Vector3.Distance(a.point,b.point)<=.20f) return true;
-        if(RandomMonth.Active && a.method=="wall-change" && b.method==a.method &&
+        if(a.method=="wall-change" && b.method==a.method &&
             Mathf.Abs(a.point.z-b.point.z)<.35f && Mathf.Abs(a.point.y-b.point.y)<.43f) return true;
         // Growing cracks can shift the box centre. Require both a stable base
         // and substantial overlap of the projected vertical spans.

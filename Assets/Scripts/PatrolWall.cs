@@ -53,7 +53,7 @@ public static class PatrolWall
     public static void Classify(Sample s,int channel,Box b)
     {
         b.gate="non-wall";
-        if(RandomMonth.Active && b.method=="wall-change" && channel!=0)
+        if(b.method=="wall-change" && channel!=0)
         {
             // A pipe may hide the centre of a changed region. Project onto the wall
             // behind it only after the image comparison has found visible pixels.

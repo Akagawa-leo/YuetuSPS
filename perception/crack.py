@@ -79,7 +79,7 @@ class CrackDetector:
         if providers is not None:
             if isinstance(providers, (str, bytes)):
                 raise ValueError('providers must be a sequence')
-            providers = [str(name) for name in providers]
+            providers = [name if isinstance(name, tuple) else str(name) for name in providers]
             if not providers:
                 raise ValueError('providers must not be empty')
         self.providers = providers

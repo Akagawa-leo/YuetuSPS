@@ -1,0 +1,79 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+// Measure real-time movement on the same interactive route. Excludes warmup and intentional stops.
+public static class PerfReview
+{
+    const string Gate="PatrolPerf.Pending";
+    static double Now=>Time.realtimeSinceStartupAsDouble;
+    public static void Run()
+    {
+        SessionState.SetBool(Gate,true);
+        ReplaySetup.Launch();
+    }
+    [InitializeOnLoadMethod]
+    static void Hook()
+    {
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-perfReview")<0) return;
+        EditorApplication.playModeStateChanged+=s=>{
+            if(s!=PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Gate,false))return;
+            SessionState.SetBool(Gate,false);
+            Application.runInBackground=true;
+            var replay=UnityEngine.Object.FindAnyObjectByType<ThreeDayReplay>();
+            replay.StartCoroutine(Measure(replay));
+        };
+    }
+    static IEnumerator Measure(ThreeDayReplay replay)
+    {
+        yield return new WaitForSecondsRealtime(1);
+        replay.Show(3,0);
+        var rig=replay.Rig;
+        Debug.Log("PERF_ASYNC "+SystemInfo.supportsAsyncGPUReadback);
+        rig.Enter();
+        rig.Switch(InspectionRig.View.Right);
+        var ai=rig.Detector;
+        double deadline=Now+200;
+        int samples=0;
+        double gap=0,last=-1;
+        ai.Classified+=s=>{
+            samples++;
+            Debug.Log("PERF_FEEDS "+JsonUtility.ToJson(s.result));
+
+            if(last>=0)gap=Math.Max(gap,s.metres-last);
+            last=s.metres;
+            Debug.Log(FormattableString.Invariant($"PERF_SAMPLE {s.frame} {s.metres:F4} {s.result.ms:F2} {(s.detectedAt-s.capturedAt)*1000:F2} {s.result.feeds.Length}"));
+        };
+        while(ai.Latest==null && ai.Failure==null && Now<deadline)yield return null;
+        if(ai.Latest==null){EditorApplication.Exit(2);yield break;}
+        replay.ResumePatrol();
+        double start=Now,prev=start,elapsed=0,idle=0;
+        float z=rig.Metres;
+        var dt=new List<double>();
+        while(Now<deadline && !ai.Held && ai.Failure==null && (last<33.99 || ai.Saving))
+        {
+            bool moving=replay.Playing && !ai.Saving;
+            yield return null;
+            double now=Now;
+            if(moving && replay.Playing && !ai.Saving)
+            {
+                elapsed+=now-prev;
+                dt.Add((now-prev)*1000);
+                if(Math.Abs(rig.Metres-z)<.00001)idle+=now-prev;
+            }
+            prev=now;z=rig.Metres;
+        }
+        dt.Sort();
+        Debug.Log(FormattableString.Invariant($"PERF_RESULT {Screen.width}x{Screen.height} distance={last:F2} wall={Now-start:F2} moving={elapsed:F2} idle={idle:F2} fps={dt.Count/elapsed:F1} p95ms={(dt.Count>0?dt[(int)(dt.Count*.95)]:0):F1} samples={samples} gap={gap:F4} stops={ai.StopCount} root={ai.Root}"));
+        bool ok=last>=33.99 && gap<=.501 && !ai.Saving && !ai.Held && ai.Failure==null;
+        yield return new WaitForEndOfFrame();
+        var image=ScreenCapture.CaptureScreenshotAsTexture();
+        System.IO.Directory.CreateDirectory(ai.Root);
+        System.IO.File.WriteAllBytes(System.IO.Path.Combine(ai.Root,"Dashboard.png"),image.EncodeToPNG());
+        UnityEngine.Object.Destroy(image);
+        rig.Leave();
+        EditorApplication.Exit(ok?0:2);
+    }
+}

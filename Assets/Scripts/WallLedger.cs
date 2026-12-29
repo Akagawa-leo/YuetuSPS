@@ -31,7 +31,7 @@ public sealed class WallLedger
         if(h.day!=s.day || PatrolArchive.Group(h.box.label)!=PatrolArchive.Group(b.label) || h.box.wall!=b.wall) return false;
         float dist=Vector3.Distance(h.centre,b.point);
         if(dist<=.20f) return true;
-        if(RandomMonth.Active && b.method=="wall-change" && h.box.method==b.method &&
+        if(b.method=="wall-change" && h.box.method==b.method &&
             Mathf.Abs(h.box.point.z-b.point.z)<.35f && Mathf.Abs(h.box.point.y-b.point.y)<.43f) return true;
         if(ThreeDayReplay.Long && h.box.label=="crack" && b.label=="crack" &&
            (h.box.method=="v2-strict" || b.method=="v2-strict") &&

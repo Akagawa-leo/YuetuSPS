@@ -4,6 +4,10 @@ from pathlib import Path
 import numpy as np
 import cv2
 import onnxruntime as ort
+if __package__:
+    from .patrol_runtime import providers
+else:
+    from patrol_runtime import providers
 
 HERE=Path(__file__).resolve().parent
 NAMES=("crack","seepage")
@@ -13,7 +17,7 @@ def session(name):
     options=ort.SessionOptions()
     options.intra_op_num_threads=2
     options.inter_op_num_threads=1
-    return ort.InferenceSession(str(HERE/f"ttd_{name}.onnx"),options,providers=["CPUExecutionProvider"])
+    return ort.InferenceSession(str(HERE/f"ttd_{name}.onnx"),options,providers=providers())
 
 
 def forward(model, gray):

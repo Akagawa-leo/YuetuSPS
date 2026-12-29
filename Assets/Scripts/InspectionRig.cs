@@ -213,10 +213,11 @@ public sealed class InspectionRig : MonoBehaviour
         }
         if(replay.Bridge) replay.Bridge.DrawOperatorOverlay(observer);
         var ui = replay.Interface;
-        var layout = PatrolLayout.Current(compact && !Detector.Saving ? 136 : 574, showFeeds);
+        var layout = PatrolLayout.Current(compact && !Detector.Saving ? 160 : 598, showFeeds);
         string state = Detector.Held ? "等待重试" : Detector.Saving ? "停车留图" :
             replay.Playing ? "巡检中" : Elapsed >= Duration ? "已返回" : Elapsed > 0 ? "已暂停" : "待出发";
         ui.Begin(layout, replay.labelFont, "小车巡检", state);
+        GUILayout.Label(Detector.Performance,ui.Caption);
         bool previousEnabled=GUI.enabled;
         if(Detector.Held && GUILayout.Button("保持停车 · 处理故障后点击重试")) Detector.RetryHeld();
         GUI.enabled=!Detector.Saving;

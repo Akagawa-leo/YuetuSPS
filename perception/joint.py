@@ -19,8 +19,9 @@ from inspect_ttd import starts
 
 
 def yolo(path,threshold=.5,iou=.45):
-    detector=CrackDetector(model_path=str(path),conf_threshold=threshold,iou_threshold=iou,
-                           providers=['CPUExecutionProvider'],intra_op_num_threads=2)
+    from patrol_runtime import providers, patrol_model
+    detector=CrackDetector(model_path=str(patrol_model(path)),conf_threshold=threshold,iou_threshold=iou,
+                           providers=providers(),intra_op_num_threads=2)
     s=detector.session
     if s is None or s.get_inputs()[0].shape!=[1,3,640,640] or s.get_outputs()[0].shape!=[1,5,8400]:
         raise ValueError(detector.load_error or 'Unexpected YOLO model')

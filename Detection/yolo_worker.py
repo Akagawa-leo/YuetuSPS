@@ -7,6 +7,10 @@ import json
 import struct
 import sys
 import time
+import os
+import patrol_runtime
+if __name__ == '__main__':
+    os.environ['YUETU_PATROL_CUDA'] = '1' if patrol_runtime.configure() else '0'
 import cv2
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -90,7 +94,30 @@ def detect(model, index, raw, side=None, frame=0, run="legacy"):
 def main():
     joint="--joint" in sys.argv
     run=uuid.uuid4().hex
-    models=[make_state(patrol=True) if joint else load_model() for _ in CHANNELS]
+    def load():
+        models=[make_state(patrol=True) if joint else load_model() for _ in CHANNELS]
+        side=None
+        if joint or "--ttd" in sys.argv:
+            from ttd_side import SideModel
+            side=SideModel()
+        sessions=[(m.crack if joint else m).session for m in models]
+        if side is not None:
+            sessions.append(side.model)
+        if joint:
+            sessions.extend(net for m in models for net in (m.joint.photo.old,m.joint.photo.new) if net is not None)
+        gpu=all(s.get_providers()[0]=="CUDAExecutionProvider" for s in sessions)
+        if not gpu and os.environ.get("YUETU_PATROL_CUDA")=="1":
+            raise RuntimeError("Incomplete CUDA provider initialization")
+        return models,side,"CUDA" if gpu else "CPU",len(sessions)
+    try:
+        models,side,device,total=load()
+    except Exception as exc:
+        if os.environ.get("YUETU_PATROL_CUDA")!="1":
+            raise
+        print("CUDA unavailable; falling back to CPU:",exc,file=sys.stderr,flush=True)
+        os.environ["YUETU_PATROL_CUDA"]="0"
+        models,side,device,total=load()
+    print(f"PATROL_DEVICE {device} sessions={total}",file=sys.stderr,flush=True)
     if joint and "--memo" in sys.argv:
         for model in models:
             model.memo={}
@@ -99,10 +126,6 @@ def main():
         from wall_change import WallReference
         for i in (1,2):
             models[i].wall_reference=WallReference(i)
-    side=None
-    if joint or "--ttd" in sys.argv:
-        from ttd_side import SideModel
-        side=SideModel()
     stream = sys.stdin.buffer
     with ThreadPoolExecutor(max_workers=3) as pool:
         while True:
@@ -116,7 +139,7 @@ def main():
             start = time.perf_counter()
             futures = [pool.submit(detect, models[i], i, memoryview(raw)[i*SIZE:(i+1)*SIZE],side,frame,run) for i in range(3)]
             feeds = [job.result() for job in futures]
-            print(json.dumps(dict(frame=frame, feeds=feeds, threshold=CONF, nms=IOU,
+            print(json.dumps(dict(frame=frame, feeds=feeds, device=device, threshold=CONF, nms=IOU,
                                   ms=round((time.perf_counter()-start)*1000, 2)), allow_nan=False), flush=True)
 
 

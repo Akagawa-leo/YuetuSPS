@@ -113,12 +113,23 @@ public sealed partial class PatrolDetection
     void CommitEvidence()
     {
         string staging=destination+".pending";
-        Directory.CreateDirectory(staging);
-        Save(staging,"trigger",trigger);
+        if(!Application.isBatchMode && !retried)
+        {
+            evidenceJob ??= WriteImages(staging,trigger,stationary);
+            if(!evidenceJob.IsCompleted)return;
+            var completed=evidenceJob;
+            evidenceJob=null;
+            completed.GetAwaiter().GetResult();
+        }
+        else
+        {
+            Directory.CreateDirectory(staging);
+            Save(staging,"trigger",trigger);
 #if UNITY_EDITOR
-        if(TestWriteFailures>0){TestWriteFailures--;throw new IOException("Injected write failure");}
+            if(TestWriteFailures>0){TestWriteFailures--;throw new IOException("Injected write failure");}
 #endif
-        Save(staging,"stopped",stationary);
+            Save(staging,"stopped",stationary);
+        }
         if(Directory.GetFiles(staging,"*.png").Length!=6 ||
            !File.Exists(Path.Combine(staging,"trigger.json")) || !File.Exists(Path.Combine(staging,"stopped.json")))
             throw new IOException("Incomplete evidence");
