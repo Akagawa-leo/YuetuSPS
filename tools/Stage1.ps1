@@ -55,7 +55,7 @@ if ($Mode -eq 'EditMode'){
 }
 $log=Join-Path $logs ("$logLabel-"+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')
 if ($RunFolder) {
-    if ($Mode -notin 'Mixed5','Mixed15') {throw 'RunFolder requires Mixed5 or Mixed15'}
+    if ($Mode -notin 'Mixed5','Mixed15','Random30') {throw 'RunFolder requires Mixed5, Mixed15 or Random30'}
     if ($RunFolder -notmatch '^[A-Za-z0-9_-]+$') {throw 'Use a single folder name under LocalData'}
     $destination=Join-Path $root "LocalData\$RunFolder\$logLabel"
     $log="$destination.log"

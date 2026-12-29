@@ -25,13 +25,13 @@ public sealed partial class PatrolDetection
         }
         catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
         { Debug.LogWarning("未保存任务开始状态 "+ex.Message); }
-        replay.DailyDataChanged();
+        replay.DailyTaskChanged(taskRecord,null);
         Announcements.Send(taskRecord.Event("started","patrol_started",$"第 {replay.Day} 天巡检开始。"));
     }
     public void CancelPatrolTask()
     {
         taskRecord=null;
-        if(replay) replay.DailyDataChanged();
+        if(replay) replay.DailyTaskChanged(null,null);
         arriving=detectionRetried=false;
     }
     public void Arrived()
@@ -63,6 +63,7 @@ public sealed partial class PatrolDetection
                 Announcements.Send(taskRecord.Event("completed","patrol_completed",
                     $"本次巡检完成，共确认并记录 {taskRecord.confirmed} 处病害。"));
                 var finished = taskRecord;
+                replay.DailyTaskChanged(null,finished);
                 CancelPatrolTask();
                 stopping=false;phase=Phase.Idle;
                 TaskCompleted?.Invoke(finished);

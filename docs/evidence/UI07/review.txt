@@ -1,0 +1,33 @@
+UI07_INDEX groups=23 skipped=0 ms=560
+UI07_PASS: UI03/finalReview counts
+UI07_PASS: UI03/finalReview photos and task links
+UI07_PASS: A04/verify/Mixed5-82631-8-joint counts
+UI07_PASS: A04/verify/Mixed5-82631-8-joint photos and task links
+UI07_PASS: A05/mixed-41927 counts
+UI07_PASS: A05/mixed-41927 photos and task links
+UI07_PASS: A05/mixed-59713 counts
+UI07_PASS: A05/mixed-59713 photos and task links
+UI07_PASS: A06/Mixed15-68417-8 counts
+UI07_PASS: A06/Mixed15-68417-8 photos and task links
+UI07_PASS: A06 day 6 R06 stays pending
+UI07_PASS: 29 completed round trips
+UI07_READ_MS 270
+UI07_PASS: daily and empty first day
+UI07_PASS: weekly totals
+UI07_PASS: drill down
+UI07_PASS: partial calendar month
+UI07_PASS: weekly visible lengths
+UI07_PASS: query never started a patrol
+UI07_PASS: select days 2 and 3
+UI07_PASS: detector ready
+UI07_PASS: started live days 2 and 3
+UI07_INCREMENT day=2 observations=1 stops=1
+UI07_INCREMENT day=2 observations=2 stops=2
+UI07_INCREMENT day=3 observations=3 stops=3
+UI07_INCREMENT day=3 observations=4 stops=4
+UI07_INCREMENT day=3 observations=5 stops=5
+UI07_PASS: live table increments and schedule finishes
+UI07_PASS: live data agrees with detector
+UI07_PASS: three feeds and automatic stops
+UI07_LIVE stops=5 observations=5 frames=15660 medianMs=8.07 p95Ms=13.51
+UI07_COMPLETE

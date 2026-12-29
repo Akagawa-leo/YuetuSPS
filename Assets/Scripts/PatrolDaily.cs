@@ -45,6 +45,15 @@ public sealed class PatrolDaily
         if(t>latest) latest=t;
     }
 
+    public void UpdateTask(PatrolTaskRecord current,PatrolTaskRecord finished)
+    {
+        live=current!=null && current.experiment==experiment?current.day:0;
+        if(live>0) started[current.taskId]=current.day;
+        if(finished==null || finished.experiment!=experiment || done.Any(t=>t.taskId==finished.taskId)) return;
+        done.Add(finished);
+        latest=DateTime.Now;
+    }
+
     public void AddStop(PatrolDetection.StopRecord stop,PatrolArchive.Batch batch)
     {
         if(stop.experiment!=experiment || !stop.automatic || stops.ContainsKey(stop.id)) return;
@@ -56,7 +65,8 @@ public sealed class PatrolDaily
 
     public static PatrolDaily Read(string root,string key,PatrolTaskRecord current)
     {
-        var result=new PatrolDaily{experiment=key,live=current?.experiment==key?current.day:0};
+        var result=new PatrolDaily{experiment=key};
+        result.UpdateTask(current,null);
         if(string.IsNullOrEmpty(key) || !Directory.Exists(root)) return result;
         var archive=new PatrolArchive(key);
         archive.Restore(root,s=>{
@@ -100,27 +110,34 @@ public sealed class PatrolDaily
         var first=rows.Where(Known).GroupBy(o=>o.archive).ToDictionary(g=>g.Key,g=>g.Min(o=>o.day));
         var byDay=rows.Where(o=>(wall=="" || o.wall==wall) && (group=="" || o.group==group)).ToLookup(o=>o.day);
         var closed=new HashSet<string>(done.Select(t=>t.taskId));
+        var stopCounts=stops.Values.GroupBy(d=>d).ToDictionary(g=>g.Key,g=>g.Count());
+        var finished=done.ToLookup(t=>t.day,t=>t.taskId);
+        var unfinished=started.Where(x=>!closed.Contains(x.Key)).ToLookup(x=>x.Value,x=>x.Key);
+        var comparable=new Dictionary<(string wall,int channel,string version),Obs>();
         var output=new List<Day>();
         for(int d=1;d<=days;d++)
         {
-            var events=stops.Where(x=>x.Value==d).Select(x=>x.Key).ToArray();
-            var tasks=done.Where(t=>t.day==d).Select(t=>t.taskId).ToArray();
-            var open=started.Where(x=>x.Value==d && !closed.Contains(x.Key)).Select(x=>x.Key).ToArray();
+            stopCounts.TryGetValue(d,out int eventCount);
+            var tasks=finished[d].ToArray();
+            var open=unfinished[d].ToArray();
             var list=byDay[d].ToList();
             var known=list.Where(Known).GroupBy(o=>o.archive).ToList();
             var day=new Day{number=d,rows=list,active=d==live,complete=tasks.Length>0,
                 tasks=tasks.Concat(open).Distinct().ToArray(),
-                incomplete=open.Length>0 || (tasks.Length==0 && (events.Length>0 || list.Count>0)),
-                stops=events.Length,cracks=known.Count(g=>g.First().group=="crack"),
+                incomplete=open.Length>0 || (tasks.Length==0 && (eventCount>0 || list.Count>0)),
+                stops=eventCount,cracks=known.Count(g=>g.First().group=="crack"),
                 water=known.Count(g=>g.First().group=="water"),first=known.Count(g=>first[g.Key]==d),
                 pending=list.Count(o=>!Known(o)),measured=known.Count(g=>g.Any(Measured))};
             // Restore iterates committed stop folders chronologically. Simulation time can rewind.
             var samples=list.Where(o=>Known(o) && o.archive==target && o.group=="crack").ToList();
             day.point=samples.LastOrDefault(Full)??samples.LastOrDefault(Measured)??samples.LastOrDefault();
             if(Full(day.point))
-                day.prior=output.Select(x=>x.point).LastOrDefault(p=>Full(p) && p.wall==day.point.wall &&
-                    p.channel==day.point.channel && p.length.version==day.point.length.version);
-            day.mismatch=Full(day.point) && day.prior==null && output.Any(x=>Full(x.point));
+            {
+                var k=(day.point.wall,day.point.channel,day.point.length.version);
+                comparable.TryGetValue(k,out day.prior);
+                day.mismatch=day.prior==null && comparable.Count>0;
+                comparable[k]=day.point;
+            }
             output.Add(day);
         }
         return output;

@@ -9,7 +9,7 @@ using Day = PatrolDaily.Day;
 public partial class ThreeDayReplay
 {
     DailyPanel dailyPanel;
-    public void DailyDataChanged() { if(dailyPanel!=null) dailyPanel.dirty=true; }
+    public void DailyDataChanged() { if(dailyPanel!=null && dailyPanel.CurrentSource) dailyPanel.dirty=true; }
     public void DailyStopSaved(PatrolDetection.StopRecord record,PatrolArchive.Batch batch)
     {
         dailyPanel?.OnStop(record,batch);
@@ -34,11 +34,11 @@ public partial class ThreeDayReplay
     }
 #endif
 
-    sealed class DailyPanel
+    sealed partial class DailyPanel
     {
         readonly ThreeDayReplay owner;
-        readonly string root,key;
-        readonly int total;
+        string root,key;
+        int total;
         readonly string[] walls={"","left","right","crown"}, groups={"","crack","water"};
         readonly string[] sides={"全部墙面","左墙","右墙","顶部"}, kinds={"全部类别","裂缝","渗水"};
         readonly Color card=new Color32(20,42,75,255), alt=new Color32(26,53,91,255),
@@ -50,6 +50,7 @@ public partial class ThreeDayReplay
         string target="",error="";
         Vector2 scroll,photos;
         public bool dirty=true;
+        public bool CurrentSource => IsCurrent;
         bool newStop;
         Obs selected,other;
         Texture2D photoA,photoB;
@@ -68,7 +69,7 @@ public partial class ThreeDayReplay
         }
         public void OnStop(PatrolDetection.StopRecord record,PatrolArchive.Batch batch)
         {
-            if(data==null || dirty) return;
+            if(data==null || dirty || !IsCurrent) return;
             data.AddStop(record,batch);
             newStop=true;
         }
@@ -76,7 +77,7 @@ public partial class ThreeDayReplay
         {
             dirty=false;
             error="";
-            try { data=PatrolDaily.Read(root,key,owner.Rig.Detector.ActiveTask); }
+            try { data=PatrolDaily.Read(root,key,IsCurrent?owner.Rig.Detector.ActiveTask:null); }
             catch(Exception ex)
             {
                 error="档案读取失败，请检查文件后刷新。"+ex.Message;
@@ -91,7 +92,8 @@ public partial class ThreeDayReplay
                 .GroupBy(o=>o.archive).Select(g=>g.First()).OrderBy(o=>o.point.z).ToList();
             if(!targets.Any(o=>o.archive==target)) target="";
             days=data.Build(total,walls[wall],groups[kind],target);
-            if(!preserve){ scroll=Vector2.zero; details=0; }
+            Aggregate();
+            if(!preserve){ scroll=Vector2.zero; details=0; status=exportDir=""; }
         }
         static string Side(Obs o) => o.wall=="right"?"右墙":o.wall=="left"?"左墙":o.wall=="crown"?"顶部":"未知位置";
         static string Name(Obs o) => $"{Side(o)} {o.point.z:F1} 米 · {(o.group=="water"?"渗水":"裂缝")}";
@@ -140,16 +142,18 @@ public partial class ThreeDayReplay
         }
         void Back()
         {
-            if(selected!=null) Release();
+            if(history) history=false;
+            else if(selected!=null) Release();
             else if(details!=0) details=0;
+            else if(drilled) Up();
             else owner.CloseDaily();
         }
         public void Draw()
         {
             if(Event.current.type==EventType.KeyDown && Event.current.keyCode==KeyCode.Escape)
             { Event.current.Use(); Back(); return; }
-            if(dirty && selected==null) Refresh();
-            else if(newStop) Filter(true);
+            if(data==null || (dirty && selected==null && !history)) Refresh();
+            else if(newStop && data!=null) Filter(true);
             newStop=false;
             var ui=owner.Interface;
             ui.BeginSheet(owner.labelFont);
@@ -171,12 +175,15 @@ public partial class ThreeDayReplay
                     button=new GUIStyle(GUI.skin.button){fixedHeight=0};
                     primary=new GUIStyle(ui.Primary){fixedHeight=0};
                 }
-                GUI.Label(new Rect(0,0,195,36),selected==null?"检测数据":"实拍记录",heading);
-                string saved=data.latest==default?"暂无保存记录":"最近保存  "+data.latest.ToString("MM-dd HH:mm:ss");
-                GUI.Label(new Rect(160,0,w-400,36),$"{(key==owner.placement.PatrolKey?owner.ExperimentName:"历史档案 · "+total+" 天")}   /   {key}     ·     {saved}",muted);
-                if(selected==null && GUI.Button(new Rect(w-222,2,76,32),"刷新",button)) dirty=true;
-                if(GUI.Button(new Rect(w-138,2,138,32),selected!=null?"返回数据  Esc":details>0?"收起明细  Esc":owner.Rig.Active?"返回巡检  Esc":"返回操作台  Esc",primary))
+                GUI.Label(new Rect(0,0,195,36),history?"历史查询":selected==null?"检测数据":"实拍记录",heading);
+                string saved=data==null || data.latest==default?"暂无保存记录":"最近保存  "+data.latest.ToString("MM-dd HH:mm:ss");
+                string title=IsCurrent?owner.ExperimentName:displayName??"历史档案 · "+total+" 天";
+                string activity=owner.Rig.Active && owner.Playing?"    ·    巡检中":"";
+                GUI.Label(new Rect(143,0,w-620,36),new GUIContent(title+"    /    "+saved+activity,key+"   "+Source),muted);
+                HeaderActions(w);
+                if(GUI.Button(new Rect(w-138,2,138,32),history || selected!=null?"返回数据  Esc":details>0?"收起明细  Esc":drilled?"返回汇总  Esc":owner.Rig.Active?"返回巡检  Esc":"返回操作台  Esc",primary))
                 { Back(); return; }
+                if(history) {Browse(w,h);return;}
                 if(error!="") {GUI.Label(new Rect(0,60,w,40),error,label);return;}
                 if(selected!=null) Pictures(w,h);
                 else Dashboard(w,h);
@@ -185,15 +192,17 @@ public partial class ThreeDayReplay
         }
         void Dashboard(float w,float h)
         {
-            if(GUI.Button(new Rect(0,48,130,32),sides[wall]+"  ›",button)) {wall=(wall+1)%walls.Length; Filter();}
-            if(GUI.Button(new Rect(140,48,130,32),kinds[kind]+"  ›",button)) {kind=(kind+1)%kinds.Length; Filter();}
-            int a=Picker(300,"从",start,1,end), b=Picker(508,"至",end,a,total);
-            if(a!=start || b!=end){start=a;end=b;scroll=Vector2.zero;details=0;}
-            if(GUI.Button(new Rect(710,48,90,32),"全部日期",button)){start=1;end=total;scroll=Vector2.zero;}
-            GUI.Label(new Rect(816,48,w-816,32),data.errors>0?$"{data.errors} 份任务文件读取失败":owner.Rig.Active && owner.Playing?"巡检中 · 保存后自动更新":"当前实验 · 按模拟日统计",muted);
+            if(GUI.Button(new Rect(0,48,108,32),sides[wall]+"  ›",button)) {wall=(wall+1)%walls.Length; Filter();}
+            if(GUI.Button(new Rect(116,48,108,32),kinds[kind]+"  ›",button)) {kind=(kind+1)%kinds.Length; Filter();}
+            DateFields();
+            if(GUI.Button(new Rect(602,48,90,32),"全部日期",button)){drilled=false;Range(1,total,requested);}
+            for(int i=0;i<units.Length;i++)
+                if(GUI.Button(new Rect(w-292+i*75,48,67,32),units[i],(int)requested==i?primary:button))
+                {drilled=false;Range(start,end,(TrendUnit)i);}
+            if(w>1200) GUI.Label(new Rect(710,48,w-1010,32),$"第 {start} – {end} 天   /   共 {total} 天",muted);
 
             PatrolUI.Fill(new Rect(0,94,227,235),card);
-            if(GUI.Button(new Rect(10,104,207,32),"每日确认病害数",target==""?primary:button)){target=""; Filter();}
+            if(GUI.Button(new Rect(10,104,207,32),"确认病害数量",target==""?primary:button)){target=""; Filter();}
             GUI.Label(new Rect(12,141,204,26),"选择裂缝查看可见长度",muted);
             if(targets.Count==0) GUI.Label(new Rect(12,176,202,34),"当前范围暂无确认裂缝",muted);
             photos=GUI.BeginScrollView(new Rect(8,169,216,152),photos,new Rect(0,0,192,targets.Count*38));
@@ -205,31 +214,25 @@ public partial class ThreeDayReplay
             }
             GUI.EndScrollView();
             Plot(240,94,w-240,235);
+            if(view.unit!=TrendUnit.Daily)
+            {
+                GUI.Label(new Rect(0,335,w,32),target==""?
+                    "周期汇总    /    按档案去重。非整期表示查询日期只覆盖部分自然周或自然月。点击行或图上点查看每日记录。":
+                    "周期汇总    /    取末次完整可见长度。极值只含同镜头、同墙面、同测量版本的完整观测。点击查看每日记录。",label);
+                PeriodTable(w,h);return;
+            }
             GUI.Label(new Rect(0,335,w,32),target==""?
                 "每日巡检表    /    首次发现按实验全期计算，停车为当天全部实际自动停车。点击明细查看任务和照片。":
                 "单条裂缝    /    点行看原图，明细看各趟任务。变化量对照同镜头、同墙面、同测量版本的上次完整观测。",label);
             Table(w,h);
         }
-        int Picker(float x,string title,int n,int lo,int hi)
-        {
-            GUI.Label(new Rect(x,48,30,32),title,muted);
-            if(GUI.Button(new Rect(x+30,48,30,32),"−",button)) n--;
-            GUI.Label(new Rect(x+69,48,78,32),$"第 {n} 天",label);
-            if(GUI.Button(new Rect(x+145,48,30,32),"+",button)) n++;
-            return Mathf.Clamp(n,lo,hi);
-        }
-        double? Y(Day d)
-        {
-            if(target!="") return PatrolDaily.Measured(d.point)?PatrolDaily.Mm(d.point):null;
-            return d.HasData ? d.cracks+d.water : (double?)null;
-        }
         void Plot(float x,float y,float w,float h)
         {
             PatrolUI.Fill(new Rect(x,y,w,h),card);
-            GUI.Label(new Rect(x+18,y+7,w-30,28),target==""?"每日确认病害数（处）   ·   按档案去重":
-                Name(targets.First(t=>t.archive==target))+"    /    可见长度（mm）    ·    实心为完整，空心为部分可见",label);
-            var range=days.GetRange(start-1,end-start+1);
-            double peak=range.Max(Y)??0;
+            GUI.Label(new Rect(x+18,y+7,w-30,28),target==""?"按"+view.Label+"统计  /  确认病害数（处）   ·   按档案去重":
+                Name(targets.First(t=>t.archive==target))+"    /    "+(view.unit==TrendUnit.Daily?"可见长度（mm）    ·    实心为完整，空心为部分可见":"按"+view.Label+"末次完整可见长度（mm）"),label);
+            var range=view.periods;
+            double peak=range.Max(p=>p.value)??0;
             double tick=target==""?1:Math.Pow(10,Math.Floor(Math.Log10(Math.Max(1,peak)/4)));
             double top=4*tick*Math.Max(1,Math.Ceiling(peak/(4*tick)));
             float left=x+80,right=x+w-48,bottom=y+h-36;
@@ -241,19 +244,21 @@ public partial class ThreeDayReplay
                 GUI.Label(new Rect(x+10,yy-13,68,26),(top*i/4).ToString("0.#"),muted);
             }
             Vector2? prev=null;
-            bool onePoint=range.Count(r=>Y(r).HasValue)==1;
+            bool onePoint=range.Count(r=>r.value.HasValue)==1;
             float step=(right-left)/Math.Max(1,range.Count-1);
             int stride=Mathf.Max(1,Mathf.CeilToInt(64/step));
-            foreach(var d in range)
+            var mode=view.unit;
+            for(int j=0;j<range.Count;j++)
             {
-                float px=range.Count==1?(left+right)/2:left+(d.number-start)*step;
-                if((d.number-start)%stride==0)
-                    GUI.Label(new Rect(px-24,bottom+4,78,28),$"第{d.number}天",muted);
-                double? val=Y(d);
+                var d=range[j];
+                float px=range.Count==1?(left+right)/2:left+j*step;
+                if(j%stride==0)
+                    GUI.Label(new Rect(px-24,bottom+4,78,28),d.axis,muted);
+                double? val=d.value;
                 if(!val.HasValue) {prev=null;continue;}
                 var p=new Vector2(px,bottom-132*(float)(val.Value/top));
                 bool partial=target!="" && !PatrolDaily.Full(d.point);
-                bool join=!partial && (target=="" || d.prior==days[Math.Max(0,d.number-2)].point);
+                bool join=!partial && (target=="" || (j>0 && PatrolTrends.Comparable(d.point,range[j-1].point)));
                 if(prev.HasValue && join) Line(prev.Value,p,blue,3);
                 prev=partial?null:p;
                 PatrolUI.Fill(new Rect(px-5,p.y-5,10,10),partial?gold:blue);
@@ -262,14 +267,15 @@ public partial class ThreeDayReplay
                     GUI.Label(new Rect(px-20,p.y-27,90,26),val.Value.ToString("0.#"),label);
                 var hit=new Rect(px-10,p.y-10,20,20);
                 if(step<76 && hit.Contains(Event.current.mousePosition))
-                    GUI.Label(new Rect(x+w-163,y+6,160,28),$"第 {d.number} 天  {val:0.#}"+(target==""?" 处":" mm"),label);
+                    GUI.Label(new Rect(x+w-163,y+6,160,28), $"{d.axis}  {val:0.#}"+(target==""?" 处":" mm"),label);
                 if(GUI.Button(hit,"",GUIStyle.none))
                 {
-                    if(target==""){details=d.number;scroll.y=(details-start)*40;}
+                    if(mode!=TrendUnit.Daily){Drill(d);return;}
+                    if(target==""){details=d.from;scroll.y=(details-start)*40;}
                     else Select(d.point);
                 }
             }
-            if(!range.Any(r=>Y(r).HasValue))
+            if(!range.Any(r=>r.value.HasValue))
                 GUI.Label(new Rect(left+18,y+91,w-124,44),target==""?"暂无观测。开启检测和自动停车，完成巡检后查看记录。":"所选日期没有可测数据，请扩大日期范围或查看明细。",label);
         }
         void Table(float w,float h)
@@ -284,7 +290,8 @@ public partial class ThreeDayReplay
             for(int i=0;i<headers.Length;i++)
                 GUI.Label(new Rect(Col(i),370,140,34),headers[i],muted);
             var expanded=details>0?days[details-1]:null;
-            int extras=expanded==null?0:expanded.rows.Count+expanded.tasks.Length+1;
+            var detailRows=expanded?.rows.Where(view.Includes).ToList();
+            int extras=expanded==null?0:detailRows.Count+expanded.tasks.Length+1;
             scroll=GUI.BeginScrollView(new Rect(0,406,w,h-440),scroll,new Rect(0,0,width,40*(end-start+1)+36*extras));
             float y=0;
             for(int n=start;n<=end;n++)
@@ -299,23 +306,23 @@ public partial class ThreeDayReplay
                 if(GUI.Button(new Rect(0,y,Col(values.Length)-4,38),"",GUIStyle.none))
                 { if(single && d.point!=null) Select(d.point); else details=details==n?0:n; }
                 y+=40;
-                if(details!=n) continue;
+                if(expanded!=d) continue;
                 GUI.Label(new Rect(18,y,width-24,34),UnifiedPatrolBridge.VirtualDay(n)+"    /    "+
-                    (d.rows.Count==0?"当前筛选下暂无观测":$"{d.rows.Count} 条观测    ·    点击查看原图及中心线"),muted);
+                    (detailRows.Count==0?"当前筛选下暂无观测":$"{detailRows.Count} 条观测    ·    点击查看原图及中心线"),muted);
                 y+=36;
                 foreach(string t in d.tasks)
                 {
                     GUI.Label(new Rect(18,y,width-30,34),"任务  "+t+(data.done.Any(a=>a.taskId==t)?"   已完成":"   未完成"),muted);
                     y+=36;
                 }
-                foreach(var o in d.rows)
+                foreach(var o in detailRows)
                 {
                     if(GUI.Button(new Rect(16,y,width-30,31),$"{(d.point==o?"本日选用   ":"")}{Name(o)}     {Lens(o)}     {Quality(o)}     {Value(o)}     {data.TaskFor(o)}",button)) Select(o);
                     y+=36;
                 }
             }
             GUI.EndScrollView();
-            GUI.Label(new Rect(0,h-30,w,28),"— 表示没有适用数据。未检出不代表病害消失，可见长度变化不能直接推断裂缝实际生长或愈合。",muted);
+            Foot(w,h);
         }
         void Pictures(float w,float h)
         {
@@ -326,7 +333,7 @@ public partial class ThreeDayReplay
             if(other!=null) Picture(other,photoB,half+16,92,half,h-180);
             GUI.Label(new Rect(0,h-78,w,30),"选择对照日期    ·    仅列同一档案的其他观测",muted);
             if(!PatrolDaily.Known(selected)) return;
-            var choices=data.rows.Where(o=>o!=selected && PatrolDaily.Known(o) && o.archive==selected.archive).OrderBy(o=>o.day).ToList();
+            var choices=data.rows.Where(o=>o.observation!=selected.observation && PatrolDaily.Known(o) && o.archive==selected.archive).OrderBy(o=>o.day).ToList();
             if(choices.Count==0){GUI.Label(new Rect(0,h-44,w,30),"尚无其他可对照日期",label);return;}
             photos=GUI.BeginScrollView(new Rect(0,h-49,w,49),photos,new Rect(0,0,choices.Count*160,31));
             for(int i=0;i<choices.Count;i++)
