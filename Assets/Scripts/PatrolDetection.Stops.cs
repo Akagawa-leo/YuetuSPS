@@ -50,14 +50,15 @@ public sealed partial class PatrolDetection
         StopCount=DuplicateCount=0;
         Recent=null;Status="";
         if(replay.Bridge) replay.Bridge.ResetSession(key);
-        // A locked configuration can be reopened in another Play session.
-        if(!GetComponent<WallPlacement>().Locked || !Directory.Exists(Root)) return;
+        // Any saved experiment (fixed, random, or locked manual) can be reopened in another Play session.
+        if(string.IsNullOrEmpty(key) || !Directory.Exists(Root)) return;
         Archive.Restore(Root,entry=>{ledger.Commit(entry.observations.FindAll(o=>o.confirmed));StopCount++;});
     }
 
     void Evaluate(Sample s)
     {
-        if(!Automatic || !replay.Playing || stopping || s.frame==processed || !rig.Scheduled) return;
+        if(!Automatic || !replay.Playing || stopping || s.frame==processed || !rig.Scheduled ||
+           ViewingArchive || rig.Comparing || (replay.Bridge && replay.Bridge.ViewingArchiveComparison)) return;
         processed=s.frame;
         var hits=new List<WallLedger.Hit>();
         DuplicateCount+=ledger.Collect(s,hits,false);
@@ -131,6 +132,9 @@ public sealed partial class PatrolDetection
             var completed=evidenceJob;
             evidenceJob=null;
             completed.GetAwaiter().GetResult();
+#if UNITY_EDITOR
+            if(TestWriteFailures>0){TestWriteFailures--;throw new IOException("Injected write failure");}
+#endif
         }
         else
         {
@@ -214,14 +218,26 @@ public sealed partial class PatrolDetection
             Status="重试失败 · 保持停车";
             TaskFailed(record.id+"-"+failedPhase,failedPhase==Phase.Writing?"记录保存失败，巡检已暂停。":
                 failedPhase==Phase.Saved?"恢复行驶失败，巡检已暂停。":"停车复核失败，巡检已暂停。");
+            TaskHeld?.Invoke(Status);
         }
         Debug.LogWarning("C05 "+Status+" "+e.Message);
     }
     public void RetryHeld()
     {
         if(!Held) return;
+        replay?.Schedule?.MarkResumedFromHold();
         if(arriving){FinishPatrolTask();return;}
         phase=failedPhase;retried=true;Status="人工重试中";
+    }
+    public void AbortHeld()
+    {
+        if(!Held) return;
+        CancelPatrolTask();
+        stopping=false;
+        phase=Phase.Idle;
+        trigger=stationary=null;
+        record=null;
+        Status="已中止故障重试";
     }
     public void StopPanel()
     {

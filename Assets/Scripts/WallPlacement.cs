@@ -34,8 +34,9 @@ public sealed partial class WallPlacement : MonoBehaviour
     public bool Open { get; set; }
     public bool Locked => !string.IsNullOrEmpty(config.experiment);
     public int Count => config.items.Count;
+    public string SavedConfigPath { get; private set; }
     string draftKey=Guid.NewGuid().ToString("N");
-    public string PatrolKey => Locked?config.experiment:draftKey;
+    public string PatrolKey => Locked ? config.experiment : (!string.IsNullOrEmpty(replay?.ExperimentId) ? replay.ExperimentId : draftKey);
     public void Select(bool water, int day)
     {
         if (Locked || day < 1 || day > PlanDays) return;
@@ -126,11 +127,11 @@ public sealed partial class WallPlacement : MonoBehaviour
             if (existing.type == types[kind] && Vector3.Distance(existing.position, hit.point) < .005f)
                 return Fail("同一位置已有此类病害");
         var item = new Item { id = "M" + config.nextId++.ToString("000"), type = types[kind],
-            wall = sides[(int)s], firstDay = first, metres = m, heightOrX = h,
+            wall = sides[(int)s], firstDay = Mathf.Clamp(first, 1, PlanDays), metres = m, heightOrX = h,
             position = hit.point, normal = hit.normal };
-        try { SetTracks(item, kind == 0 && delayed); }
+        try { SetTracks(item, kind == 0 && delayed, PlanDays); }
         catch (Exception ex) { Debug.LogException(ex); return Fail("求解失败，请检查 Node 与算法文件"); }
-        PreviewDay(first);
+        PreviewDay(item.firstDay);
         config.items.Add(item);
         draftKey=Guid.NewGuid().ToString("N");
         Draw(item);
@@ -213,8 +214,10 @@ public sealed partial class WallPlacement : MonoBehaviour
             string path = Path.Combine(folder, config.experiment + ".json");
             using (var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write)))
                 writer.Write(JsonUtility.ToJson(config,true));
+            SavedConfigPath = path;
             picking = confirming = false;
             message = "手动方案已保存";
+            if (replay) replay.OnManualConfigConfirmed(config.experiment, path);
             return true;
         }
         catch (Exception ex)
@@ -227,15 +230,23 @@ public sealed partial class WallPlacement : MonoBehaviour
     public bool LoadLatest(string folder)
     {
         if (Locked || Count != 0) return false;
+        var paths = Directory.Exists(folder) ? Directory.GetFiles(folder, "C01-*.json") : Array.Empty<string>();
+        if (paths.Length == 0) return Fail("还没有已确认的配置");
+        Array.Sort(paths, StringComparer.Ordinal);
+        return LoadFromFile(paths[paths.Length - 1]);
+    }
+
+    public bool LoadFromFile(string path)
+    {
+        if (Locked || Count != 0) return false;
         try
         {
-            var paths = Directory.Exists(folder) ? Directory.GetFiles(folder,"C01-*.json") : Array.Empty<string>();
-            if (paths.Length == 0) return Fail("还没有已确认的配置");
-            Array.Sort(paths, StringComparer.Ordinal);
-            var loaded = JsonUtility.FromJson<Config>(File.ReadAllText(paths[paths.Length-1]));
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return Fail("找不到对应的配置文件");
+            var loaded = JsonUtility.FromJson<Config>(File.ReadAllText(path));
             if (loaded == null || string.IsNullOrEmpty(loaded.experiment) || loaded.items == null)
                 return Fail("配置格式无效");
             bool migrate=false;
+            int requiredEnd = replay ? replay.PlanEndTime : ThreeDayReplay.EndTime;
             bool Same(ReplayGrowth.Key[] a,ReplayGrowth.Key[] b)
             {
                 if((a?.Length??0)!=(b?.Length??0)) return false;
@@ -249,15 +260,15 @@ public sealed partial class WallPlacement : MonoBehaviour
                 if (index < 0 || Array.IndexOf(types,item.type) < 0 || item.firstDay < 1 || item.firstDay > PlanDays ||
                     !Resolve((Surface)index,item.metres,item.heightOrX,out var hit) ||
                     Vector3.Distance(hit.point,item.position) > .02f)
-                    return Fail("配置与当前隧道不匹配");
+                    return Fail("配置与当前隧道或周期不匹配");
                 item.position = hit.point;
                 item.normal = hit.normal;
                 if (loaded.evolution!="site-v1" || item.growth == null || item.growth.Length == 0 ||
-                    item.growth[^1].second < ThreeDayReplay.EndTime)
+                    item.growth[^1].second < requiredEnd)
                 {
                     var oldGrowth=item.growth;
                     var oldWater=item.seepage;
-                    SetTracks(item,oldWater!=null && oldWater.Length>0);
+                    SetTracks(item,oldWater!=null && oldWater.Length>0, PlanDays);
                     migrate |= !Same(oldGrowth,item.growth) || !Same(oldWater,item.seepage);
                 }
                 int start = (item.firstDay-1)*ReplayGrowth.Day;
@@ -266,11 +277,11 @@ public sealed partial class WallPlacement : MonoBehaviour
                 {
                     var oldGrowth = item.growth;
                     var oldWater = item.seepage;
-                    SetTracks(item, true);
+                    SetTracks(item, true, PlanDays);
                     migrate |= !Same(oldGrowth, item.growth) || !Same(oldWater, item.seepage);
                 }
                 else if (item.type == types[0] && (item.morphology == null || !item.morphology.IsValid(start)))
-                    item.morphology = SiteEvolution.SolveDetailed(index, item.metres, item.heightOrX, start, false, 1f, hasSeepage).morphology;
+                    item.morphology = SiteEvolution.SolveDetailed(index, item.metres, item.heightOrX, start, false, 1f, hasSeepage, PlanDays).morphology;
                 if (!ReplayGrowth.Valid(item.growth,start) || item.growth[0].second != start ||
                     (item.seepage != null && item.seepage.Length > 0 &&
                     (item.type != types[0] || !ReplayGrowth.Valid(item.seepage,start))))
@@ -278,12 +289,85 @@ public sealed partial class WallPlacement : MonoBehaviour
             }
             if(migrate) loaded.experiment=null;
             config = loaded;
+            SavedConfigPath = migrate ? null : path;
             foreach (var item in config.items) Draw(item);
             picking = confirming = false;
             message = migrate ? "已用新算法重算为草稿，请重新锁定。原文件保留。" : "已读入最近一次锁定的配置";
             return true;
         }
         catch (Exception ex) { return Fail("读取失败 · " + ex.Message); }
+    }
+
+    public void ClearAll(bool resetKey = true)
+    {
+        foreach (var item in config.items)
+        {
+            if (item.graphic) { item.graphic.SetActive(false); Destroy(item.graphic); }
+            if (item.damp) { item.damp.gameObject.SetActive(false); Destroy(item.damp.gameObject); }
+        }
+        config = new Config();
+        SavedConfigPath = null;
+        if (resetKey) draftKey = Guid.NewGuid().ToString("N");
+        picking = confirming = false;
+        first = Mathf.Clamp(first, 1, PlanDays);
+        message = InitialHint;
+    }
+
+    public void EnsureHorizon(int totalDays)
+    {
+        int requiredEnd = Mathf.Clamp(totalDays, 1, 30) * ReplayGrowth.Day - 1;
+        foreach (var item in config.items)
+        {
+            if (item.growth != null && item.growth.Length > 0 && item.growth[^1].second >= requiredEnd) continue;
+            bool hasSeepage = item.seepage != null && item.seepage.Length > 0;
+            SetTracks(item, hasSeepage, totalDays);
+            if (item.type == types[0] && item.main)
+            {
+                item.crackMesh = SiteCrackMesh.Attach(item.main, item.morphology);
+                if (item.damp && item.coupling != null && item.coupling.enabled && item.morphology != null)
+                    item.seepageMesh = SiteSeepageMesh.Attach(item.damp, item.morphology, item.coupling, (uint)Math.Abs(item.id.GetHashCode()));
+            }
+        }
+        first = Mathf.Clamp(first, 1, Mathf.Max(1, totalDays));
+        if (replay) DisplayTime(replay.Seconds);
+    }
+
+    public List<Item> OutOfRangeItems(int newTotalDays)
+    {
+        int limit = Mathf.Clamp(newTotalDays, 1, 30);
+        var list = new List<Item>();
+        foreach (var item in config.items)
+            if (item.firstDay > limit) list.Add(item);
+        return list;
+    }
+
+    public void HandleShortenDrafts(int newTotalDays, bool clampToLastDay)
+    {
+        if (Locked) return;
+        int limit = Mathf.Clamp(newTotalDays, 1, 30);
+        for (int i = config.items.Count - 1; i >= 0; i--)
+        {
+            var item = config.items[i];
+            if (item.firstDay <= limit) continue;
+            if (clampToLastDay)
+            {
+                item.firstDay = limit;
+                bool hasSeepage = item.seepage != null && item.seepage.Length > 0;
+                SetTracks(item, hasSeepage, limit);
+                if (item.type == types[0] && item.main)
+                {
+                    item.crackMesh = SiteCrackMesh.Attach(item.main, item.morphology);
+                    if (item.damp && item.coupling != null && item.coupling.enabled && item.morphology != null)
+                        item.seepageMesh = SiteSeepageMesh.Attach(item.damp, item.morphology, item.coupling, (uint)Math.Abs(item.id.GetHashCode()));
+                }
+            }
+            else
+            {
+                Remove(i);
+            }
+        }
+        first = Mathf.Clamp(first, 1, limit);
+        if (replay) DisplayTime(replay.Seconds);
     }
 
     static string Field(string title,string value)

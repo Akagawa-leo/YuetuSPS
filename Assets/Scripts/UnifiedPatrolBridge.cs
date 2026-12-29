@@ -40,7 +40,9 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     public bool ViewingArchiveComparison => ArchiveComparison && ArchiveComparison.visible;
     public string LastReportStatus { get; private set; } = "";
     public string LastExportDirectory { get; private set; } = "";
+    public IReadOnlyCollection<PatrolTaskRecord> CompletedTasks => completed.Values;
     string storeExperiment;
+    double firstCrackHistorySec = -1;
     readonly Dictionary<string, string> archiveIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
     readonly Dictionary<string, PatrolTaskRecord> completed = new Dictionary<string, PatrolTaskRecord>();
     readonly Vector3[] quadCorners = new Vector3[4];
@@ -72,10 +74,24 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         double activeSpan = parsed.Count > 0 ? parsed[parsed.Count - 1].Seconds : parsed.Duration;
         crackDuration = activeSpan > 0 ? activeSpan : (parsed.Duration > 0 ? parsed.Duration : 180.0);
         if (parsed.Count > 0)
-            FirstCrackSecond = ReplayPlan.FirstVisible(parsed[0].Seconds, crackDuration, ThreeDayReplay.Long);
+        {
+            firstCrackHistorySec = parsed[0].Seconds;
+            FirstCrackSecond = ReplayPlan.FirstVisible(firstCrackHistorySec, crackDuration, replay ? replay.UsesLongCurve : ThreeDayReplay.Long);
+        }
         // Default ON in interactive mode and unified integration check; OFF during legacy C05-only batch tests
         // so legacy C05 strict single-stop assertions remain deterministic.
         SetCrackLabEnabled(!Application.isBatchMode || IsUnifiedBatch);
+    }
+
+    public void RefreshCrackLabSchedule()
+    {
+        if (!CrackLabView) return;
+        bool longCurve = replay ? replay.UsesLongCurve : ThreeDayReplay.Long;
+        if (firstCrackHistorySec >= 0)
+            FirstCrackSecond = ReplayPlan.FirstVisible(firstCrackHistorySec, crackDuration, longCurve);
+        if (!longCurve)
+            CrackLabView.transform.localScale = new Vector3(CrackLabPatchM, CrackLabPatchM, 1f);
+        if (CrackLabEnabled && replay) SyncTime(replay.Seconds);
     }
 
     public void SetCrackLabEnabled(bool enabled)
@@ -103,12 +119,17 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     public void SyncTime(double simulationSeconds)
     {
         if (!CrackLabView || !CrackLabEnabled) return;
-        double progress = ReplayPlan.CrackProgress(simulationSeconds, ThreeDayReplay.Long);
-        if(ThreeDayReplay.Long)
+        bool longCurve = replay ? replay.UsesLongCurve : ThreeDayReplay.Long;
+        double progress = ReplayPlan.CrackProgress(simulationSeconds, longCurve);
+        if (longCurve)
         {
-            float p=(float)progress;
-            float size=CrackLabPatchM*(1+.10f*(p-.34f));
-            CrackLabView.transform.localScale=new Vector3(size,size,1);
+            float p = (float)progress;
+            float size = CrackLabPatchM * (1 + .10f * (p - .34f));
+            CrackLabView.transform.localScale = new Vector3(size, size, 1);
+        }
+        else
+        {
+            CrackLabView.transform.localScale = new Vector3(CrackLabPatchM, CrackLabPatchM, 1);
         }
         CrackLabView.FollowClock(progress * crackDuration);
     }
@@ -275,7 +296,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         {
             task = "day1-not-run",
             day = VirtualDay(1),
-            target = RandomMonth.Active?"random-baseline":"C001",
+            target = (replay && replay.Month != null) || RandomMonth.Active ? "random-baseline" : "C001",
             executed = false,
             source = Source.Inference,
             onsetSec = 0
@@ -338,7 +359,9 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             if (replay.FixedCrackCoupled && replay.FixedCrackSeepage != null && replay.FixedCrackSeepage.Length > 0 &&
                 replay.FixedCrackSeepage[0].second <= (day - 1) * ReplayGrowth.Day)
                 AddTarget("C001-wet", "water", 16f, replay.FixedCrackSeepage[0].second);
-            if (day >= 3) AddTarget("W001", "water", 30f, replay.FixedWater[0].second);
+            if (replay.FixedWater != null && replay.FixedWater.Length > 0 &&
+                replay.FixedWater[0].second <= (day - 1) * ReplayGrowth.Day)
+                AddTarget("W001", "water", 30f, replay.FixedWater[0].second);
 
             if (entry.targetsRecorded ? entry.crackLabVisible :
                 CrackLabEnabled && CrackLabView && CrackLabView.DisplayedEdges > 0)
@@ -367,13 +390,16 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             .ThenByDescending(g => g.Max(r => r.capturedSec))
             .Select(g=>g.First()).ToArray();
 
+        int total = replay ? Math.Max(1, replay.TotalDays) : 3;
         ArchiveComparison.basePath = StoreBase;
         ArchiveComparison.labelFont = replay.labelFont;
         ArchiveComparison.experiment = storeExperiment;
         ArchiveComparison.source = Source.Inference;
         ArchiveComparison.archive = grouped.Length>0 ? grouped[0].archive : "A-none";
-        ArchiveComparison.earlier = VirtualDay(2);
-        ArchiveComparison.later = VirtualDay(3);
+        ArchiveComparison.earlier = VirtualDay(Math.Min(2, total));
+        ArchiveComparison.later = VirtualDay(Math.Max(Math.Min(3, total), Math.Min(2, total) + (total >= 2 ? 0 : 0)));
+        if (total == 2) { ArchiveComparison.earlier = VirtualDay(1); ArchiveComparison.later = VirtualDay(2); }
+        else if (total >= 3) { ArchiveComparison.earlier = VirtualDay(2); ArchiveComparison.later = VirtualDay(3); }
         ArchiveComparison.completedDays = completed.Values.Select(t=>t.day).Distinct().OrderBy(d=>d).Select(VirtualDay).ToArray();
         ArchiveComparison.SetChoices(grouped);
         ArchiveComparison.onClose = CloseArchiveComparison;

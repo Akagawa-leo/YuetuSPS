@@ -26,6 +26,8 @@ public sealed class RandomMonth
     public static int LastDay => Mixed ? MixedDays+1 : 30;
     public static string Key=>(Mixed?"Mixed"+MixedDays+"-":"Random30-")+Seed+"-"+Count;
     public int seed=Seed;
+    public int totalDays = 30;
+    public int defectCount = Count;
     public List<Site> sites=new List<Site>();
     [Serializable] public class Site
     {
@@ -51,11 +53,27 @@ public sealed class RandomMonth
 
     public RandomMonth(ThreeDayReplay replay,WallPlacement placement)
     {
+        seed = Seed;
+        defectCount = Count;
+        totalDays = 30;
         if(Reference) return;
-        var random=new System.Random(seed);
+        Build(replay, placement, seed, defectCount, totalDays, Mixed, isCliBatch: true);
+    }
+
+    public RandomMonth(ThreeDayReplay replay, WallPlacement placement, int customSeed, int customCount, int days)
+    {
+        seed = Math.Max(1, customSeed);
+        defectCount = Math.Clamp(customCount, 4, 20);
+        totalDays = Math.Clamp(days, 1, 30);
+        Build(replay, placement, seed, defectCount, totalDays, false, isCliBatch: false);
+    }
+
+    void Build(ThreeDayReplay replay, WallPlacement placement, int runSeed, int runCount, int runDays, bool avoidFixtures, bool isCliBatch)
+    {
+        var random=new System.Random(runSeed);
         float Range(float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
         int offset=random.Next(4);
-        for(int i=0;i<Count;i++)
+        for(int i=0;i<runCount;i++)
         {
             int type=(i+offset)%4;
             bool left=type<2,wet=type%2==1;
@@ -65,16 +83,28 @@ public sealed class RandomMonth
                 float z=Range(3,45),height=Range(3.10f,3.94f);
                 // Include a close, same-wall pair in addition to independently sampled sites.
                 if(i==4) z=sites[0].z+(sites[0].z<24?1:-1)*Range(1.35f,1.65f);
-                if(Mixed && (left ? Mathf.Abs(z-9)<3 || Mathf.Abs(z-36)<3 : Mathf.Abs(z-16)<3 || Mathf.Abs(z-30)<3)) continue;
+                if(avoidFixtures && (left ? Mathf.Abs(z-9)<3 || Mathf.Abs(z-36)<3 : Mathf.Abs(z-16)<3 || Mathf.Abs(z-30)<3)) continue;
                 if(sites.Exists(s=>s.wall==wall && Mathf.Abs(s.z-z)<1.3f)) continue;
                 if(!placement.Resolve(left?WallPlacement.Surface.Left:WallPlacement.Surface.Right,z,height,out var hit)) continue;
+                int rawDay = i < 4 ? 0 : random.Next(5);
+                int rawHour = i < 4 ? 0 : random.Next(4, 10);
+                int onsetSeconds;
+                if (isCliBatch)
+                {
+                    onsetSeconds = (i < 4 ? 0 : rawDay * 24 + rawHour) * 3600;
+                }
+                else
+                {
+                    int clampedDay = runDays <= 1 ? 0 : Math.Min(rawDay, runDays - 1);
+                    onsetSeconds = i < 4 ? 0 : (clampedDay * 24 + (runDays == 1 ? Math.Min(rawHour, 12) : rawHour)) * 3600;
+                }
                 var site=new Site{id="R"+(i+1).ToString("00"),wall=wall,category=wet?"water":"crack",
                     z=z,height=height,width=wet?Range(.94f,1.42f):Range(.48f,.76f),
                     size=wet?Range(.92f,1.33f):Range(1.36f,1.94f),
                     angle=wet?Range(-38,38):Range(-16,16),bend=Range(-.14f,.14f),phase=Range(0,6.28f),
                     mirror=random.Next(2)==1,rate=Range(.76f,.99f),
-                    onset=(i<4?0:random.Next(5)*24+random.Next(4,10))*3600,centre=hit.point+hit.normal*.085f};
-                var solved=SiteEvolution.SolveDetailed(left?1:0,z,height,site.onset+1,wet,site.rate);
+                    onset=onsetSeconds,centre=hit.point+hit.normal*.085f};
+                var solved=SiteEvolution.SolveDetailed(left?1:0,z,height,site.onset+1,wet,site.rate,false,runDays);
                 site.track=solved.keys;
                 site.morphology=wet?null:solved.morphology;
                 var go=new GameObject(site.id);
@@ -97,6 +127,47 @@ public sealed class RandomMonth
             }
             if(sites.Count!=i+1) throw new InvalidDataException("Unable to place "+i);
         }
+    }
+
+    public void EnsureHorizon(int days)
+    {
+        totalDays = Math.Clamp(days, 1, 30);
+        int requiredEnd = totalDays * ReplayGrowth.Day - 1;
+        foreach (var site in sites)
+        {
+            if (site.origin != "random" || site.track == null || site.track.Length == 0) continue;
+            if (site.track[^1].second >= requiredEnd) continue;
+            bool wet = site.category == "water";
+            int wall = site.wall == "left" ? 1 : site.wall == "crown" ? 2 : 0;
+            var solved = SiteEvolution.SolveDetailed(wall, site.z, site.height, site.onset + 1, wet, site.rate, false, totalDays);
+            site.track = solved.keys;
+            if (!wet)
+            {
+                site.morphology = solved.morphology;
+                if (site.surface)
+                    site.crackMesh = SiteCrackMesh.Attach(site.surface, site.morphology, site.mirror, site.bend, site.phase);
+            }
+        }
+    }
+
+    public List<Site> OutOfRangeSites(int newTotalDays)
+    {
+        int cutoff = Math.Clamp(newTotalDays, 1, 30) * ReplayGrowth.Day - 1;
+        var list = new List<Site>();
+        foreach (var s in sites)
+            if (s.origin == "random" && s.track != null && s.track.Length > 0 && s.FirstVisible > cutoff)
+                list.Add(s);
+        return list;
+    }
+
+    public void Dispose()
+    {
+        foreach (var site in sites)
+        {
+            if (site.origin == "random" && site.surface)
+                UnityEngine.Object.Destroy(site.surface.gameObject);
+        }
+        sites.Clear();
     }
 
     static Mesh Warp(Site s)

@@ -151,7 +151,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
             // D01: Unified reference library loading across interactive, batch, fixed, and random entrypoints.
             bool disableRef=Array.IndexOf(Environment.GetCommandLineArgs(),"-noWallReference")>=0;
             string args=Joint?" --joint":Calibrated?" --ttd":"";
-            if(Joint && ThreeDayReplay.Long)args+=" --memo";
+            if(Joint && (ThreeDayReplay.Long || (replay && replay.UsesLongCurve))) args+=" --memo";
             if(Joint && !disableRef && ReferenceReady(folder))
                 args+=" --wall-reference";
             var start=new ProcessStartInfo(python,"-B -u yolo_worker.py"+args){
@@ -298,7 +298,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
                 }
                 pending=null;
             }
-            if(!rig.Active) return;
+            if(!rig.Active || rig.Comparing) return;
             // Brake on a sampling boundary, just like the deterministic batch route.
             // Inference finishing early must not shift all future sampling positions.
             if(!stopping && Latest!=null && (Application.isBatchMode ||

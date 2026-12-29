@@ -46,7 +46,7 @@ public partial class ThreeDayReplay : MonoBehaviour
 
     WallPlacement placement;
     public InspectionRig Rig { get; private set; }
-    public int Departure => Array.FindIndex(data.days,s=>s.scheduled)*ReplayGrowth.Day;
+    public int Departure => TotalDays >= 2 ? ReplayGrowth.Day : 0;
     public void Pause()
     {
         timeline.Clock.Pause();
@@ -61,8 +61,20 @@ public partial class ThreeDayReplay : MonoBehaviour
     }
     public int Day => day;
     public RandomMonth Month {get;private set;}
+    public static ThreeDayReplay ActiveInstance { get; private set; }
     public static readonly bool Long = RandomMonth.Active || Array.IndexOf(Environment.GetCommandLineArgs(),"-long30")>=0;
-    public static int EndTime => Soak ? ReplayGrowth.Day*30-1 : ReplayGrowth.End;
+    public static readonly bool Soak = Long ||
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-soak30")>=0;
+    public static int ActiveTotalDays =>
+        ActiveInstance && ActiveInstance.TotalDays > 0 ? ActiveInstance.TotalDays : (Soak ? 30 : 3);
+    public static int EndTime => ActiveTotalDays * ReplayGrowth.Day - 1;
+    public int TotalDays { get; private set; } = 3;
+    public int PlanEndTime => TotalDays * ReplayGrowth.Day - 1;
+    public bool UsesLongCurve => TotalDays > 3;
+    public string ExperimentId { get; private set; } = "";
+    public string ExperimentName { get; private set; } = "";
+    public PatrolSchedule Schedule { get; private set; } = new PatrolSchedule(30, true);
+    public string ExperimentsDir => Path.GetFullPath(Path.Combine(Application.dataPath, "../LocalData/Experiments"));
     Vector3 waterSize;
     public Vector3 WaterSize => waterSize;
     public ReplayGrowth.Key[] FixedCrack {get; private set;}
@@ -80,9 +92,30 @@ public partial class ThreeDayReplay : MonoBehaviour
         Array.IndexOf(Environment.GetCommandLineArgs(),"-coupledCrack")>=0;
     public bool SuppressFixedDefects {get; set;}
     public float VisibleFraction => fraction;
-    public static readonly bool Soak = Long ||
-        Array.IndexOf(Environment.GetCommandLineArgs(),"-soak30")>=0;
     string initializationError;
+
+    void Awake()
+    {
+        ActiveInstance = this;
+    }
+
+    static int ResolveInitialDays()
+    {
+        var args = Environment.GetCommandLineArgs();
+        int idx = Array.IndexOf(args, "-days");
+        if (idx >= 0 && idx + 1 < args.Length && int.TryParse(args[idx + 1], out int parsed) && parsed >= 1 && parsed <= 30)
+            return parsed;
+        if (Array.IndexOf(args, "-demo3") >= 0) return 3;
+        if (Long || Soak) return 30;
+        if (Application.isBatchMode) return 3;
+        bool legacyUiReview = (Array.IndexOf(args, "-ui01Review") >= 0 ||
+                               Array.IndexOf(args, "-ui02Review") >= 0 ||
+                               Array.IndexOf(args, "-ui03Review") >= 0) &&
+                              Array.IndexOf(args, "-ui04Review") < 0;
+        if (legacyUiReview) return 3;
+        return 30;
+    }
+
     void Start()
     {
         try { InitializePlan(); }
@@ -96,22 +129,34 @@ public partial class ThreeDayReplay : MonoBehaviour
 
     void InitializePlan()
     {
+        ActiveInstance = this;
         data = JsonUtility.FromJson<Scenario>(fixture.text);
         waterSize = water.transform.localScale;
+        TotalDays = ResolveInitialDays();
+        ExperimentId = RandomMonth.Active
+            ? "RAND-" + RandomMonth.Key
+            : ExperimentCatalog.NewId("EXP");
+        ExperimentName = RandomMonth.Active
+            ? $"随机方案 #{RandomMonth.Seed} · {RandomMonth.Count} 处"
+            : TotalDays == 3 ? "3 天快速演示（固定方案）" : $"固定方案 · {TotalDays} 天";
+        Schedule = new PatrolSchedule(TotalDays, selectDefaultRange: true);
+
         if (!RandomMonth.Active || RandomMonth.Mixed)
         {
             bool coupleFixed = CoupledCrackArg && !RandomMonth.Active;
             SolveFixedCrack(coupleFixed);
-            FixedWater = SiteEvolution.Solve(0, data.water.metres, data.water.height, WaterStart, true);
+            FixedWater = SiteEvolution.Solve(0, data.water.metres, data.water.height, WaterStart, true, 1f, TotalDays);
         }
         placement = gameObject.AddComponent<WallPlacement>();
         Rig = gameObject.AddComponent<InspectionRig>();
         Bridge = gameObject.AddComponent<UnifiedPatrolBridge>();
         if(RandomMonth.Active)
         {
+            SuppressFixedDefects = !RandomMonth.Mixed;
             Bridge.SetCrackLabEnabled(false);
             Month=new RandomMonth(this,placement);
         }
+        InitUi04Defaults();
         Show(1, 0);
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cartPreview")>=0) Rig.Enter();
     }
@@ -119,7 +164,8 @@ public partial class ThreeDayReplay : MonoBehaviour
     public void Show(int number, int station)
     {
         data ??= JsonUtility.FromJson<Scenario>(fixture.text);
-        if (number<1 || number>(Long?30:3) || station < 0 || station > 2)
+        int limit = TotalDays > 0 ? TotalDays : (Long ? 30 : 3);
+        if (number<1 || number>limit || station < 0 || station > 2)
             throw new InvalidDataException("Invalid replay state");
         Seek((number-1)*ReplayGrowth.Day);
         Look(station);
@@ -141,14 +187,14 @@ public partial class ThreeDayReplay : MonoBehaviour
         if(Rig && Rig.Detector.Saving) return;
         if(Rig) Rig.InvalidateDetection();
         timeline.Clock.Pause();
-        second = Math.Clamp(second,0,EndTime);
+        second = Math.Clamp(second, 0, PlanEndTime);
         if (second < Seconds) timeline.Reset();
         timeline.AdvanceTo(second);
         RenderTime();
     }
     void SolveFixedCrack(bool coupled)
     {
-        var solvedCrack = SiteEvolution.SolveDetailed(0, data.crack.metres, data.crack.height, 0, false, 1f, coupled);
+        var solvedCrack = SiteEvolution.SolveDetailed(0, data.crack.metres, data.crack.height, 0, false, 1f, coupled, TotalDays);
         FixedCrackCoupled = coupled;
         FixedCrack = solvedCrack.keys;
         FixedCrackMorphology = solvedCrack.morphology;
@@ -185,9 +231,9 @@ public partial class ThreeDayReplay : MonoBehaviour
     void RenderTime()
     {
         double t = Seconds;
-        day = 1 + (int)(t / ReplayGrowth.Day);
-        // Days 3..30 share a patrol schedule.
-        var state = data.days[Math.Min(day,3)-1];
+        day = Math.Clamp(1 + (int)(t / ReplayGrowth.Day), 1, Math.Max(1, TotalDays));
+        // Day 1 is evolution-only by default; Days 2..TotalDays support patrol dispatch.
+        bool dayScheduled = day >= 2;
         if (FixedCrack!=null && !SuppressFixedDefects)
         {
             Vector3 crackCentre = Position(data.crack);
@@ -212,7 +258,7 @@ public partial class ThreeDayReplay : MonoBehaviour
                     fixedCrackDamp.enabled = false;
                 }
             }
-            float scale=ReplayGrowth.At(FixedWater,t);
+            float scale=FixedWater != null ? ReplayGrowth.At(FixedWater,t) : 0f;
             water.transform.position=Position(data.water);
             water.transform.localScale=new Vector3(waterSize.x*scale,waterSize.y*scale,waterSize.z);
             water.enabled=scale>0;
@@ -225,12 +271,12 @@ public partial class ThreeDayReplay : MonoBehaviour
         Month?.Display(t);
         if (placement) placement.DisplayTime(t);
         if (Bridge) Bridge.SyncTime(t);
-        if (Rig) Rig.SetTime(t,state.scheduled);
+        if (Rig) Rig.SetTime(t, dayScheduled);
     }
     public void PlayAt(int index, bool slowAtEvents)
     {
         speed=index; adaptive=slowAtEvents;
-        if(Seconds>=EndTime) Seek(0);
+        if(Seconds>=PlanEndTime) Seek(0);
         timeline.Clock.Resume();
     }
     public void Advance(double delta)
@@ -246,12 +292,12 @@ public partial class ThreeDayReplay : MonoBehaviour
             return;
         }
         int rate = rates[speed];
-        if (adaptive && (placement.NearOnset(Seconds) || Math.Abs(Seconds-(Long?MonthEvolution.Onset:172800))<1800))
+        if (adaptive && (placement.NearOnset(Seconds) || Math.Abs(Seconds - WaterStart) < 1800))
             rate = Math.Min(rate,900);
         timeline.Clock.SetRate(rate);
-        timeline.AdvanceTo(Math.Min(EndTime,Seconds+delta*timeline.Clock.Rate));
+        timeline.AdvanceTo(Math.Min(PlanEndTime,Seconds+delta*timeline.Clock.Rate));
         RenderTime();
-        if (Seconds>=EndTime) timeline.Clock.Pause();
+        if (Seconds>=PlanEndTime) timeline.Clock.Pause();
     }
     void Update()
     {
@@ -317,7 +363,12 @@ public partial class ThreeDayReplay : MonoBehaviour
     }
 
     internal readonly PatrolUI Interface = new PatrolUI();
-    void OnDestroy() => Interface.Release();
+    void OnDestroy()
+    {
+        if (ActiveInstance == this) ActiveInstance = null;
+        Month?.Dispose();
+        Interface.Release();
+    }
 
     void OnGUI()
     {
@@ -360,7 +411,7 @@ public partial class ThreeDayReplay : MonoBehaviour
             if (Rig) Rig.Cart.gameObject.SetActive(false);
             if (Month==null && Bridge && Bridge.CrackLabView) Bridge.CrackLabView.gameObject.SetActive(false);
             lens.targetTexture = rt;
-            for (int d = 1; d <= 3; d++)
+            for (int d = 1; d <= Math.Min(3, TotalDays); d++)
             for (int v = 0; v < 3; v++)
             {
                 Show(d, v);

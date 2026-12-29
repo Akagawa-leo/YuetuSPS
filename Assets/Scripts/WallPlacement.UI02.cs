@@ -6,7 +6,7 @@ public sealed partial class WallPlacement
     static readonly string[] Tabs = { "方案清单", "添加病害" };
     static readonly string[] Methods = { "输入坐标", "点击墙面" };
     int tab, method;
-    int PlanDays => ThreeDayReplay.Long ? 30 : 3;
+    int PlanDays => replay ? replay.TotalDays : ThreeDayReplay.ActiveTotalDays;
     PatrolUI UI => replay.Interface;
 
     public void OpenPlan()
@@ -163,6 +163,7 @@ public sealed partial class WallPlacement
             if (delayed) GUILayout.Label("按裂缝开度、分叉与当地地下水头计算突破时刻及湿化反馈。", UI.Caption);
         }
         UI.Section("首次出现日期   /   当天 00:00");
+        first = Mathf.Clamp(first, 1, PlanDays);
         int d = ReplayPlan.ChooseDay(first, PlanDays);
         if (d != first) Select(kind == 1, d);
         UI.Section("添加方式");

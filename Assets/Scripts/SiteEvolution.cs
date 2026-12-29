@@ -154,19 +154,22 @@ public static class SiteEvolution
 
     static readonly Dictionary<string, Result> cache = new();
 
-    public static ReplayGrowth.Key[] Solve(int wall, float z, float height, int start, bool wet, float rate = 1) =>
-        SolveDetailed(wall, z, height, start, wet, rate, false).keys;
+    public static ReplayGrowth.Key[] Solve(int wall, float z, float height, int start, bool wet, float rate = 1, int planDays = 0) =>
+        SolveDetailed(wall, z, height, start, wet, rate, false, planDays).keys;
 
-    public static Result SolveDetailed(int wall, float z, float height, int start, bool wet, float rate = 1, bool coupled = false)
+    public static Result SolveDetailed(int wall, float z, float height, int start, bool wet, float rate = 1, bool coupled = false, int planDays = 0)
     {
         if (coupled && wet) throw new ArgumentException("Coupled seepage applies to cracks only");
+        int effectiveDays = planDays > 0 ? Math.Clamp(planDays, 1, 30) : ThreeDayReplay.ActiveTotalDays;
+        int solverDays = effectiveDays <= 3 ? 3 : 30;
+        int requiredEnd = effectiveDays * ReplayGrowth.Day - 1;
         var request = JsonUtility.ToJson(new Input
         {
             wall = wall,
             z = z,
             height = height,
             start = start,
-            days = ThreeDayReplay.Soak ? 30 : 3,
+            days = solverDays,
             wet = wet,
             coupled = coupled,
             rate = rate
@@ -211,7 +214,7 @@ public static class SiteEvolution
                  parsed.seepageKeys[0].second == parsed.coupling.breakthroughSecond)));
         if (parsed == null || parsed.engine != expectedEngine ||
             !ReplayGrowth.Valid(parsed.keys, start) || parsed.keys[0].second != start ||
-            parsed.keys[^1].second < ThreeDayReplay.EndTime ||
+            parsed.keys[^1].second < requiredEnd ||
             (!wet && (parsed.morphology == null || !parsed.morphology.IsValid(start))) ||
             !couplingOk)
             throw new InvalidDataException("病害求解结果无效 " + request);

@@ -4,6 +4,7 @@ param(
     [string]$Editor='E:\unity\Editors\6000.7.1f1\Editor\Unity.exe',
     [int]$Seed=82631,
     [ValidateRange(4,20)][int]$Count=12,
+    [ValidateRange(0,30)][int]$Days=0,
     [string]$RunFolder
 )
 $ErrorActionPreference='Stop'
@@ -43,6 +44,7 @@ if ($Mode -eq 'EditMode'){
     elseif ($interactive){$options+='ReplaySetup.Launch'}
     else{$options+=@('ReplaySetup.CheckPlayback','-checkUnified')}
     $options+='-jointV2'
+    if ($Days -ge 1 -and $Days -le 30){$options+=@('-days',$Days)}
     if ($month){$options+=@('-long30','-soak30','-randomMonth','-scenarioSeed',$Seed,'-defectCount',$Count)}
     if ($Mode -eq 'Perf5'){$options+='-perfValidation'}
     if ($Mode -in 'Mixed5','Perf5','Recheck5'){$options+='-mixedFive'}

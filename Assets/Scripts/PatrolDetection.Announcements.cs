@@ -5,12 +5,15 @@ using UnityEngine;
 public sealed partial class PatrolDetection
 {
     public AnnouncementBus Announcements {get;private set;}
+    public event Action<PatrolTaskRecord> TaskCompleted;
+    public event Action<string> TaskHeld;
+    public PatrolTaskRecord ActiveTask => taskRecord;
     PatrolTaskRecord taskRecord;
     bool arriving, detectionRetried;
 
     public void StartPatrolTask()
     {
-        if(!Running || !rig.Active || !rig.Scheduled || ViewingArchive || rig.Elapsed>=InspectionRig.Duration) return;
+        if(!Running || !rig.Active || !rig.Scheduled || ViewingArchive || rig.Comparing || rig.Elapsed>=InspectionRig.Duration) return;
         if(taskRecord!=null && taskRecord.day==replay.Day) return;
         arriving=detectionRetried=false;
         taskRecord=new PatrolTaskRecord{taskId="T"+Guid.NewGuid().ToString("N"),experiment=session,day=replay.Day};
@@ -49,8 +52,10 @@ public sealed partial class PatrolDetection
                 if(replay.Bridge) replay.Bridge.RecordTaskCompleted(taskRecord);
                 Announcements.Send(taskRecord.Event("completed","patrol_completed",
                     $"本次巡检完成，共确认并记录 {taskRecord.confirmed} 处病害。"));
+                var finished = taskRecord;
                 CancelPatrolTask();
                 stopping=false;phase=Phase.Idle;
+                TaskCompleted?.Invoke(finished);
                 return;
             }
             catch(IOException e) { Debug.LogWarning("C08 "+e.Message); }
@@ -59,6 +64,7 @@ public sealed partial class PatrolDetection
         stopping=true;phase=Phase.Hold;
         Status="任务记录保存失败 · 保持停车";
         TaskFailed("summary","任务记录保存失败，巡检已暂停。");
+        TaskHeld?.Invoke(Status);
     }
     void TaskFailed(string suffix,string text)
     {

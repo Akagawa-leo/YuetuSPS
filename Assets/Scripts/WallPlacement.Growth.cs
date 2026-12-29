@@ -10,13 +10,13 @@ public sealed partial class WallPlacement
     MaterialPropertyBlock mask;
     public void DelayWater(bool enabled) { if (!Locked) delayed = enabled; }
     public void CoupleWater(bool enabled) => DelayWater(enabled);
-    static void SetTracks(Item r, bool leak)
+    static void SetTracks(Item r, bool leak, int planDays = 0)
     {
         int t = (r.firstDay-1)*Day;
         int wall = Array.IndexOf(sides,r.wall);
         bool wet = r.type == types[1];
         bool coupled = !wet && leak;
-        var solved = SiteEvolution.SolveDetailed(wall,r.metres,r.heightOrX,t,wet,1f,coupled);
+        var solved = SiteEvolution.SolveDetailed(wall,r.metres,r.heightOrX,t,wet,1f,coupled,planDays);
         r.growth = solved.keys;
         r.morphology = wet ? null : solved.morphology;
         r.coupling = coupled ? solved.coupling : null;
@@ -133,7 +133,7 @@ public sealed partial class WallPlacement
     public string Offline(string folder)
     {
         var result = new Report { experiment = config.experiment ?? "draft" };
-        int last = ThreeDayReplay.EndTime;
+        int last = replay ? replay.PlanEndTime : ThreeDayReplay.EndTime;
         var times = new SortedSet<int>{last};
         for(int t=0;t<=last;t+=3600) times.Add(t);
         foreach(var r in config.items)

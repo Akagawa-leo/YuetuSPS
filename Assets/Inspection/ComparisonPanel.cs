@@ -47,8 +47,14 @@ namespace Yuetu.Inspection
             }
             else if(dates.Length==1)
             {
-                var other=completedDays.LastOrDefault(d=>d!=dates[0]) ??
-                    (dates[0]=="2026-01-02"?"2026-01-03":"2026-01-02");
+                var other=completedDays.LastOrDefault(d=>d!=dates[0]);
+                if (string.IsNullOrEmpty(other))
+                {
+                    var replay = GetComponent<ThreeDayReplay>();
+                    int total = replay ? replay.TotalDays : 3;
+                    string alt = total >= 3 ? UnifiedPatrolBridge.VirtualDay(3) : UnifiedPatrolBridge.VirtualDay(1);
+                    other = dates[0] == alt ? UnifiedPatrolBridge.VirtualDay(Math.Min(2, total)) : alt;
+                }
                 bool first=string.CompareOrdinal(dates[0],other)<0;
                 earlier=first?dates[0]:other;
                 later=first?other:dates[0];
