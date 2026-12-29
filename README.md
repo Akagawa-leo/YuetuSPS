@@ -1,5 +1,9 @@
 # YuetuSPS · 三方统一巡检
 
+**当前开发版 · feature/ui-optimization**　[最新 A04 训练权重](training/A04/sim_rgb_best.pt) · [Unity 侧墙推理模型](Detection/ttd_sim.onnx) · [阈值与测试结果](Detection/ttd_sim.json) · [训练交接](training/README.md)
+
+此分支包含 UI01–02、P01–07、D01–08 和 A01–07。验收见 [D 系列](docs/D01-D08验收报告.md)、[多种子及 15 趟联合巡检](docs/A05-A06联合巡检验收.md)、[性能与暂停恢复](docs/A07性能验收.md)。A06 有一条停稳待复核记录，A07 暂停恢复后两次漏停早期渗水，详见报告。
+
 **个人训练成果**　[19 类训练汇总](runs/dacl10k-ninja-baselines/SUMMARY.md) · [19 套权重](runs/dacl10k-ninja-baselines) · [V2 检测模型](Detection) · [PyTorch 检查点及使用说明](training/README.md)
 
 使用 Unity 6000.7.1f1。正式联调从 PowerShell 运行 `./tools/Stage1.ps1 -Mode Demo`，载入三路 YOLO、V2 和侧摄分割。详见[三方接口与验收](docs/stage1-merge.md)。Unity 菜单 **Demo → Play Unified Patrol (A+B+C)** 保留[无启动参数的基础流程](docs/patrol-replay.md)。

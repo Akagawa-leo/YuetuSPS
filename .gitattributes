@@ -1,2 +1,5 @@
 /runs/dacl10k-ninja-baselines/** -text
 /training/TTD/** -text
+/training/A04/** -text
+/Detection/ttd_sim.json text eol=lf
+/LocalData/Perf/yolo21.sha256 -text

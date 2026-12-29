@@ -1,6 +1,13 @@
 # 个人训练成果与复核
 
-在仓库根目录使用分支 `feature/patrol-training-v2`。本分支保留三方集成候选 0c75c08 的提交历史，包含队友的算法和接口。以下列出个人训练与标定的输出。
+在仓库根目录使用分支 `feature/ui-optimization`。本分支沿用 `feature/patrol-training-v2` 的 19 类渲染权重与 V2 检测成果。
+
+## 最新 A04 侧墙识别模型
+
+- [最佳训练检查点](A04/sim_rgb_best.pt) 为第 24 轮 SegmenterRGB，使用 384 × 384 RGB 输入，包含 weights、epoch 和验证指标。[训练代码](../Detection/ttd_a04_train.py)与[标定代码](../Detection/ttd_a04_calibrate.py)随仓提供。旧版 TTD/sim.pt 仍保留。
+- Unity 使用 [ttd_sim.onnx](../Detection/ttd_sim.onnx) 和 [ttd_sim.json](../Detection/ttd_sim.json)。[PyTorch 对照数据](A04/sim_parity.npz)用来核对导出结果。运行 `python training/verify.py` 可校验摘要并加载权重。
+- [联合检测五趟记录](../docs/evidence/A04/Mixed5-82631-8-joint/summary.csv)和[关闭空墙辅助五趟记录](../docs/evidence/A04/Mixed5-82631-8-noref/summary.csv)使用同一模拟场景。跨种子与长周期结果以项目首页的后续验收为准。
+- [GPU 兼容版](../LocalData/Perf/yolo21.onnx)由原 YOLO 基础模型转换而来。随仓提供对应摘要、194 张空墙参考图和回归样例。请按[环境说明](../docs/patrol-performance.md)配置 GPU 依赖。已附模型无需重复转换。训练用的原始配对数据、Python 环境、Unity 缓存和全部运行图库不随仓分发。
 
 ## 三摄巡检使用的检测模型
 

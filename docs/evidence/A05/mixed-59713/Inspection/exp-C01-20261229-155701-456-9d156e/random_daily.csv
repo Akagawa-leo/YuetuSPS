@@ -1,0 +1,6 @@
+﻿day,expected,reported_hits,reported_only,confirmed,miss,false_positive,duplicate,duplicate_stops,unconfirmed,stops,missing
+2,7,7,0,7,0,0,0,0,0,6,
+3,9,9,0,9,0,0,0,0,0,7,
+4,10,10,0,10,0,0,0,0,0,7,
+5,10,10,0,10,0,0,0,0,0,7,
+6,12,12,0,12,0,0,0,0,0,9,

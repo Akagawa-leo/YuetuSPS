@@ -129,7 +129,7 @@ public static class ReplaySetup
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-rebuildReports") >= 0)
                 {
                     replay.Show(2,0);
-                    if(RandomMonth.Five) RandomMonthCheck.RecheckMixed(replay);
+                    if(RandomMonth.Mixed) RandomMonthCheck.RecheckMixed(replay);
                     else foreach(var dir in Directory.GetDirectories(replay.Bridge.StoreBase,"exp-*"))
                         Debug.Log("REBUILT "+replay.Bridge.ExportInspectionReports(Path.GetFileName(dir).Substring(4)));
                     SessionState.SetBool(CheckKey,false);

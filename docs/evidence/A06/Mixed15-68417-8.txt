@@ -1,0 +1,17 @@
+YOLO: PATROL_DEVICE CUDA sessions=7
+DAY 2 saved=7 frames=194 time=56.3
+DAY 3 saved=9 frames=388 time=95.7
+DAY 4 saved=9 frames=582 time=133.8
+DAY 5 saved=10 frames=776 time=172.7
+DAY 6 saved=11 frames=970 time=217.2
+DAY 7 saved=12 frames=1164 time=260.9
+DAY 8 saved=12 frames=1358 time=306.3
+DAY 9 saved=12 frames=1552 time=349.6
+DAY 10 saved=12 frames=1746 time=393.4
+DAY 11 saved=12 frames=1940 time=437.0
+DAY 12 saved=12 frames=2134 time=478.6
+DAY 13 saved=12 frames=2328 time=519.8
+DAY 14 saved=12 frames=2522 time=561.9
+DAY 15 saved=12 frames=2716 time=602.0
+DAY 16 saved=12 frames=2910 time=641.9
+MIXED15_COMPLETE .\LocalData\A06\Mixed15-68417-8\Inspection\exp-C01-20261229-160351-269-29588e restored=167

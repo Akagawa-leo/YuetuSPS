@@ -19,8 +19,12 @@ public sealed class RandomMonth
     }
     public static readonly int Seed=Active?Parameter("-scenarioSeed",73127,1,int.MaxValue):0;
     public static readonly int Count=Active?Parameter("-defectCount",12,4,20):0;
-    public static bool Five => Active && Array.IndexOf(Args,"-mixedFive")>=0;
-    public static string Key=>(Five?"Mixed5-":"Random30-")+Seed+"-"+Count;
+    public static readonly int MixedDays = Active && Array.IndexOf(Args,"-mixedFifteen")>=0 ? 15 :
+        Active && Array.IndexOf(Args,"-mixedFive")>=0 ? 5 : 0;
+    public static bool Mixed => MixedDays>0;
+    // Day 1 is reserved for evolution, so 15 round trips finish on day 16.
+    public static int LastDay => Mixed ? MixedDays+1 : 30;
+    public static string Key=>(Mixed?"Mixed"+MixedDays+"-":"Random30-")+Seed+"-"+Count;
     public int seed=Seed;
     public List<Site> sites=new List<Site>();
     [Serializable] public class Site
@@ -61,7 +65,7 @@ public sealed class RandomMonth
                 float z=Range(3,45),height=Range(3.10f,3.94f);
                 // Include a close, same-wall pair in addition to independently sampled sites.
                 if(i==4) z=sites[0].z+(sites[0].z<24?1:-1)*Range(1.35f,1.65f);
-                if(Five && (left ? Mathf.Abs(z-9)<3 || Mathf.Abs(z-36)<3 : Mathf.Abs(z-16)<3 || Mathf.Abs(z-30)<3)) continue;
+                if(Mixed && (left ? Mathf.Abs(z-9)<3 || Mathf.Abs(z-36)<3 : Mathf.Abs(z-16)<3 || Mathf.Abs(z-30)<3)) continue;
                 if(sites.Exists(s=>s.wall==wall && Mathf.Abs(s.z-z)<1.3f)) continue;
                 if(!placement.Resolve(left?WallPlacement.Surface.Left:WallPlacement.Surface.Right,z,height,out var hit)) continue;
                 var site=new Site{id="R"+(i+1).ToString("00"),wall=wall,category=wet?"water":"crack",

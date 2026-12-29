@@ -35,6 +35,12 @@ public static class PerfReview
         rig.Enter();
         rig.Switch(InspectionRig.View.Right);
         var ai=rig.Detector;
+        bool full=Array.IndexOf(Environment.GetCommandLineArgs(),"-a07RoundTrip")>=0;
+        var views=new[]{InspectionRig.View.Front,InspectionRig.View.Left,InspectionRig.View.Right,
+            InspectionRig.View.Follow,InspectionRig.View.Overhead,InspectionRig.View.Route};
+        int switched=0;
+        bool paused=false;
+        double path=0;
         double deadline=Now+200;
         int samples=0;
         double gap=0,last=-1;
@@ -42,7 +48,11 @@ public static class PerfReview
             samples++;
             Debug.Log("PERF_FEEDS "+JsonUtility.ToJson(s.result));
 
-            if(last>=0)gap=Math.Max(gap,s.metres-last);
+            // A pause can move the sample grid off 0.5 m multiples. Include both sides
+            // of the turn even when no sample lands exactly at the end of the track.
+            double distance=(s.seconds-(s.day-1)*ReplayGrowth.Day)*InspectionRig.Speed;
+            if(last>=0) gap=Math.Max(gap,distance-path);
+            path=distance;
             last=s.metres;
             Debug.Log(FormattableString.Invariant($"PERF_SAMPLE {s.frame} {s.metres:F4} {s.result.ms:F2} {(s.detectedAt-s.capturedAt)*1000:F2} {s.result.feeds.Length}"));
         };
@@ -52,8 +62,28 @@ public static class PerfReview
         double start=Now,prev=start,elapsed=0,idle=0;
         float z=rig.Metres;
         var dt=new List<double>();
-        while(Now<deadline && !ai.Held && ai.Failure==null && (last<33.99 || ai.Saving))
+        bool Pending()=>ai.Saving || (full ? !rig.Vehicle.State.Finished || last>.001 : last<33.99);
+        while(Now<deadline && !ai.Held && ai.Failure==null && Pending())
         {
+            if(full && replay.Playing && !ai.Saving)
+            {
+                if(switched<views.Length && path>=2+switched*14)
+                {
+                    rig.Switch(views[switched++]);
+                    Debug.Log($"A07_VIEW {rig.Current} frame={samples}");
+                }
+                if(!paused && path>=6)
+                {
+                    replay.Pause();
+                    float at=rig.Metres;
+                    yield return new WaitForSecondsRealtime(1);
+                    paused=!replay.Playing && Mathf.Abs(at-rig.Metres)<.001f;
+                    Debug.Log($"A07_PAUSE stable={paused} metres={rig.Metres}");
+                    if(!paused){EditorApplication.Exit(2);yield break;}
+                    replay.ResumePatrol();
+                    prev=Now;z=rig.Metres;
+                }
+            }
             bool moving=replay.Playing && !ai.Saving;
             yield return null;
             double now=Now;
@@ -67,7 +97,12 @@ public static class PerfReview
         }
         dt.Sort();
         Debug.Log(FormattableString.Invariant($"PERF_RESULT {Screen.width}x{Screen.height} distance={last:F2} wall={Now-start:F2} moving={elapsed:F2} idle={idle:F2} fps={dt.Count/elapsed:F1} p95ms={(dt.Count>0?dt[(int)(dt.Count*.95)]:0):F1} samples={samples} gap={gap:F4} stops={ai.StopCount} root={ai.Root}"));
-        bool ok=last>=33.99 && gap<=.501 && !ai.Saving && !ai.Held && ai.Failure==null;
+        bool ok=!Pending() && gap<=.501 && !ai.Held && ai.Failure==null;
+        if(full)
+        {
+            ok &= paused && switched==views.Length && Math.Abs(path-2*InspectionRig.Length)<.01;
+            Debug.Log(FormattableString.Invariant($"A07_ROUND distance={path:F3} views={switched} paused={paused} ok={ok}"));
+        }
         yield return new WaitForEndOfFrame();
         var image=ScreenCapture.CaptureScreenshotAsTexture();
         System.IO.Directory.CreateDirectory(ai.Root);

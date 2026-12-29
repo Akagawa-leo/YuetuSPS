@@ -98,7 +98,7 @@ public partial class ThreeDayReplay : MonoBehaviour
     {
         data = JsonUtility.FromJson<Scenario>(fixture.text);
         waterSize = water.transform.localScale;
-        if (!RandomMonth.Active || RandomMonth.Five)
+        if (!RandomMonth.Active || RandomMonth.Mixed)
         {
             bool coupleFixed = CoupledCrackArg && !RandomMonth.Active;
             SolveFixedCrack(coupleFixed);

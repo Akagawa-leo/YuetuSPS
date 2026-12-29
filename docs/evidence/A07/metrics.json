@@ -1,0 +1,166 @@
+{
+  "standard": {
+    "wall": 26.25,
+    "moving": 23.06,
+    "fps": 189.8,
+    "idle": 0.0,
+    "gap": 0.5,
+    "p95ms": 8.2,
+    "resolution": "1704x866",
+    "frames": 69,
+    "cold_ms": 4586.73,
+    "stops": [
+      [
+        "crack",
+        15.991,
+        1.139
+      ],
+      [
+        "crack",
+        22.031,
+        0.988
+      ],
+      [
+        "water",
+        30.035,
+        1.007
+      ]
+    ],
+    "missed": [],
+    "route_status": null,
+    "inference_ms": 242.36,
+    "inference_p95_ms": 254.42,
+    "total_ms": 267.72,
+    "total_p95_ms": 281.6
+  },
+  "repeat2": {
+    "wall": 26.53,
+    "moving": 23.09,
+    "fps": 136.2,
+    "idle": 0.0,
+    "gap": 0.5,
+    "p95ms": 11.4,
+    "resolution": "1704x866",
+    "frames": 69,
+    "cold_ms": 4446.68,
+    "stops": [
+      [
+        "crack",
+        15.991,
+        1.202
+      ],
+      [
+        "crack",
+        22.031,
+        1.094
+      ],
+      [
+        "water",
+        30.035,
+        1.074
+      ]
+    ],
+    "missed": [],
+    "route_status": null,
+    "inference_ms": 228.14,
+    "inference_p95_ms": 242.23,
+    "total_ms": 260.9,
+    "total_p95_ms": 281.9
+  },
+  "repeat3": {
+    "wall": 26.61,
+    "moving": 23.15,
+    "fps": 139.0,
+    "idle": 0.0,
+    "gap": 0.5,
+    "p95ms": 11.0,
+    "resolution": "1704x866",
+    "frames": 69,
+    "cold_ms": 4137.97,
+    "stops": [
+      [
+        "crack",
+        15.991,
+        1.22
+      ],
+      [
+        "crack",
+        22.031,
+        1.095
+      ],
+      [
+        "water",
+        30.035,
+        1.091
+      ]
+    ],
+    "missed": [],
+    "route_status": null,
+    "inference_ms": 240.38,
+    "inference_p95_ms": 255.67,
+    "total_ms": 272.94,
+    "total_p95_ms": 286.36
+  },
+  "roundtrip": {
+    "wall": 68.27,
+    "moving": 64.64,
+    "fps": 144.9,
+    "idle": 0.01,
+    "gap": 0.5,
+    "p95ms": 12.1,
+    "resolution": "1704x866",
+    "frames": 194,
+    "cold_ms": 4687.92,
+    "stops": [
+      [
+        "crack",
+        16.009,
+        1.121
+      ],
+      [
+        "crack",
+        22.004,
+        0.999
+      ]
+    ],
+    "missed": [
+      "W001"
+    ],
+    "route_status": "A07_ROUND distance=95.753 views=6 paused=True ok=False",
+    "inference_ms": 215.83,
+    "inference_p95_ms": 246.21,
+    "total_ms": 248.17,
+    "total_p95_ms": 280.15
+  },
+  "roundtrip2": {
+    "wall": 68.53,
+    "moving": 64.59,
+    "fps": 129.5,
+    "idle": 0.0,
+    "gap": 0.5,
+    "p95ms": 11.9,
+    "resolution": "1704x866",
+    "frames": 194,
+    "cold_ms": 4604.66,
+    "stops": [
+      [
+        "crack",
+        16.003,
+        1.299
+      ],
+      [
+        "crack",
+        22.049,
+        1.101
+      ]
+    ],
+    "missed": [
+      "W001"
+    ],
+    "route_status": "A07_ROUND distance=96.000 views=6 paused=True ok=True",
+    "inference_ms": 208.37,
+    "inference_p95_ms": 252.19,
+    "total_ms": 244.87,
+    "total_p95_ms": 283.96
+  }
+}

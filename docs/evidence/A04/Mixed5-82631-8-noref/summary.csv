@@ -1,0 +1,7 @@
+﻿"task","day","status","expected","hits","false_positive","false_negative"
+"day1-not-run","2026-01-01","not_run","","","",""
+"T13269b7ff1464d7b8260818afb8eee20","2026-01-02","executed","10","10","0","0"
+"T7b594a99f31148a1bdb502f2195951ac","2026-01-03","executed","12","12","0","0"
+"T21c19bf45dbf433298b1f0f3128c1574","2026-01-04","executed","12","12","0","0"
+"T4a75111253504897b3f4cc4fa3b35923","2026-01-05","executed","12","12","0","0"
+"T4fa27e88532e443b8183556a8bfeb736","2026-01-06","executed","12","12","0","0"

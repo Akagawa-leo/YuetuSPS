@@ -1,0 +1,697 @@
+{
+  "perf": {
+    "log": "perf_review.log",
+    "cuda": true,
+    "async_readback": true,
+    "camera_identity_ok": true,
+    "samples": 69,
+    "fps": 135.7,
+    "p95_frame_ms": 11.6,
+    "idle_s": 0.0,
+    "wall_s": 25.54,
+    "max_gap_m": 0.5,
+    "stops": 2,
+    "cold_ms": 3643.6,
+    "inference_median_ms": 230.4,
+    "inference_p95_ms": 250.9,
+    "latency_median_ms": 263.5,
+    "latency_p95_ms": 290.1
+  },
+  "parity": {
+    "frames": 193,
+    "totalDiffs": 0,
+    "interactiveStops": 2,
+    "batchStops": 2
+  },
+  "user_day2": {
+    "mode": "user-day2",
+    "root": ".\\LocalData\\D01-D08\\run-20261229\\user_day2",
+    "exportDir": ".\\LocalData\\D01-D08\\run-20261229\\user_day2\\Inspection\\exp-6a33a58eecc34b8386591e14d3f055a3",
+    "frames": 193,
+    "stops": 2,
+    "duplicates": 8,
+    "staleClearedOnSeek": true,
+    "archiveRows": 2,
+    "observations": [
+      {
+        "day": 2,
+        "stop": "20261229-130017-284-3ae2647b",
+        "id": "b174833205c74b7389a19958bdf21d29",
+        "archive": "C-b174833205c74b7389a19958bdf21d29",
+        "decision": "new",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 32,
+        "z": 15.992,
+        "y": 3.314,
+        "score": 0.921
+      },
+      {
+        "day": 2,
+        "stop": "20261229-130020-667-038846c1",
+        "id": "4e9f8c8f2d834a4eac75a655e850c8c9",
+        "archive": "C-4e9f8c8f2d834a4eac75a655e850c8c9",
+        "decision": "new",
+        "confirmed": true,
+        "method": "ttd-sim",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 44,
+        "z": 22.036,
+        "y": 4.165,
+        "score": 0.8511
+      }
+    ],
+    "registration": {
+      "frames": 193,
+      "side_feeds": 386,
+      "registered_ok": 386,
+      "reg_rate": 1.0,
+      "reg_status_counts": {
+        "registered_clean": 376,
+        "registered_change": 10
+      },
+      "shift_min": 0,
+      "shift_max": 0,
+      "error_median": 0.0093,
+      "error_max": 0.0382,
+      "box_status_counts": {
+        "excluded": 771,
+        "pending": 20,
+        "confirmed": 10
+      }
+    }
+  },
+  "user_day2_offgrid": {
+    "mode": "user-day2-offgrid",
+    "root": ".\\LocalData\\D01-D08\\run-20261229\\user_day2_offgrid",
+    "exportDir": ".\\LocalData\\D01-D08\\run-20261229\\user_day2_offgrid\\Inspection\\exp-56567b0315644e099ce422b93547c18e",
+    "frames": 193,
+    "stops": 2,
+    "duplicates": 7,
+    "staleClearedOnSeek": true,
+    "archiveRows": 2,
+    "observations": [
+      {
+        "day": 2,
+        "stop": "20261229-130126-858-c7f07d22",
+        "id": "4ce093ce6bdb4778b37d75289e682515",
+        "archive": "C-4ce093ce6bdb4778b37d75289e682515",
+        "decision": "new",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 32,
+        "z": 16.0,
+        "y": 3.308,
+        "score": 0.9
+      },
+      {
+        "day": 2,
+        "stop": "20261229-130130-474-7bee76df",
+        "id": "14ead36768da418a89d8c451c879e7e7",
+        "archive": "C-14ead36768da418a89d8c451c879e7e7",
+        "decision": "new",
+        "confirmed": true,
+        "method": "ttd-sim",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 44,
+        "z": 22.039,
+        "y": 4.165,
+        "score": 0.8524
+      }
+    ],
+    "registration": {
+      "frames": 193,
+      "side_feeds": 386,
+      "registered_ok": 386,
+      "reg_rate": 1.0,
+      "reg_status_counts": {
+        "registered_clean": 376,
+        "registered_change": 10
+      },
+      "shift_min": -22,
+      "shift_max": 26,
+      "error_median": 0.6531,
+      "error_max": 2.322,
+      "box_status_counts": {
+        "excluded": 804,
+        "pending": 18,
+        "confirmed": 9
+      }
+    }
+  },
+  "negative_clean": {
+    "mode": "negative",
+    "root": ".\\LocalData\\D01-D08\\run-20261229\\negative_clean",
+    "exportDir": ".\\LocalData\\D01-D08\\run-20261229\\negative_clean\\Inspection\\exp-4434490e4e4843049d7d83aa0fce3812",
+    "frames": 193,
+    "stops": 0,
+    "duplicates": 0,
+    "staleClearedOnSeek": true,
+    "archiveRows": 0,
+    "observations": [],
+    "registration": {
+      "frames": 193,
+      "side_feeds": 386,
+      "registered_ok": 386,
+      "reg_rate": 1.0,
+      "reg_status_counts": {
+        "registered_clean": 386
+      },
+      "shift_min": 0,
+      "shift_max": 0,
+      "error_median": 0.0093,
+      "error_max": 0.0382,
+      "box_status_counts": {
+        "excluded": 769
+      }
+    }
+  },
+  "negative_noref": {
+    "mode": "negative",
+    "root": ".\\LocalData\\D01-D08\\run-20261229\\negative_noref",
+    "exportDir": ".\\LocalData\\D01-D08\\run-20261229\\negative_noref\\Inspection\\exp-9323cd5959664acfb19c5d90c6c4d4a2",
+    "frames": 193,
+    "stops": 0,
+    "duplicates": 0,
+    "staleClearedOnSeek": true,
+    "archiveRows": 0,
+    "observations": [],
+    "registration": {
+      "frames": 193,
+      "side_feeds": 386,
+      "registered_ok": 0,
+      "reg_rate": 0.0,
+      "reg_status_counts": {
+        "no_reference": 386
+      },
+      "shift_min": 0,
+      "shift_max": 0,
+      "error_median": -1,
+      "error_max": -1,
+      "box_status_counts": {
+        "excluded": 769
+      }
+    }
+  },
+  "day2_noref": {
+    "mode": "user-day2",
+    "root": ".\\LocalData\\D01-D08\\run-20261229\\day2_noref",
+    "exportDir": ".\\LocalData\\D01-D08\\run-20261229\\day2_noref\\Inspection\\exp-68cc73f6d67143e8916453d08c18eaf0",
+    "frames": 193,
+    "stops": 2,
+    "duplicates": 7,
+    "staleClearedOnSeek": true,
+    "archiveRows": 2,
+    "observations": [
+      {
+        "day": 2,
+        "stop": "20261229-130657-865-b76d919b",
+        "id": "4f5bb01dcfdf4b6f80fd3b2e29c58af2",
+        "archive": "C-4f5bb01dcfdf4b6f80fd3b2e29c58af2",
+        "decision": "new",
+        "confirmed": true,
+        "method": "v2-strict",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 32,
+        "z": 16.001,
+        "y": 3.221,
+        "score": 0.6746
+      },
+      {
+        "day": 2,
+        "stop": "20261229-130701-291-dce341a5",
+        "id": "6138d16bc9b54051a23ab5e6c23cada1",
+        "archive": "C-6138d16bc9b54051a23ab5e6c23cada1",
+        "decision": "new",
+        "confirmed": true,
+        "method": "ttd-sim",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 44,
+        "z": 22.036,
+        "y": 4.165,
+        "score": 0.8511
+      }
+    ],
+    "registration": {
+      "frames": 193,
+      "side_feeds": 386,
+      "registered_ok": 0,
+      "reg_rate": 0.0,
+      "reg_status_counts": {
+        "no_reference": 386
+      },
+      "shift_min": 0,
+      "shift_max": 0,
+      "error_median": -1,
+      "error_max": -1,
+      "box_status_counts": {
+        "excluded": 771,
+        "pending": 11,
+        "confirmed": 9
+      }
+    }
+  },
+  "positive_dedup": {
+    "mode": "positive-dedup",
+    "root": ".\\LocalData\\D01-D08\\run-20261229\\positive_dedup",
+    "exportDir": ".\\LocalData\\D01-D08\\run-20261229\\positive_dedup\\Inspection\\exp-C01-20261229-130758-108-78eab4",
+    "frames": 386,
+    "stops": 8,
+    "duplicates": 28,
+    "staleClearedOnSeek": true,
+    "archiveRows": 8,
+    "observations": [
+      {
+        "day": 2,
+        "stop": "20261229-130806-635-49be9d60",
+        "id": "6c7b5ce626f6413b950d5d3315a755f7",
+        "archive": "C-6c7b5ce626f6413b950d5d3315a755f7",
+        "decision": "new",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "left",
+        "channel": 1,
+        "frame": 24,
+        "z": 12.028,
+        "y": 3.729,
+        "score": 0.5824
+      },
+      {
+        "day": 2,
+        "stop": "20261229-130809-252-8d104325",
+        "id": "87313e95a24046e5a8926ed4f3809743",
+        "archive": "C-87313e95a24046e5a8926ed4f3809743",
+        "decision": "new",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 32,
+        "z": 15.992,
+        "y": 3.314,
+        "score": 0.921
+      },
+      {
+        "day": 2,
+        "stop": "20261229-130810-860-c239c6a0",
+        "id": "4d355caab2fd4b6d9e02e2ec4c0c3303",
+        "archive": "C-4d355caab2fd4b6d9e02e2ec4c0c3303",
+        "decision": "new",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 36,
+        "z": 17.784,
+        "y": 3.492,
+        "score": 0.7532
+      },
+      {
+        "day": 2,
+        "stop": "20261229-130813-362-abddcf6c",
+        "id": "075e1fc057454dfb932794e3410db5bf",
+        "archive": "C-075e1fc057454dfb932794e3410db5bf",
+        "decision": "new",
+        "confirmed": true,
+        "method": "ttd-sim",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 44,
+        "z": 22.036,
+        "y": 4.165,
+        "score": 0.8511
+      },
+      {
+        "day": 3,
+        "stop": "20261229-130855-123-1e13b4a8",
+        "id": "1e600b5ece43496fb5c4bece97d6ee04",
+        "archive": "C-6c7b5ce626f6413b950d5d3315a755f7",
+        "decision": "matched",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "left",
+        "channel": 1,
+        "frame": 218,
+        "z": 12.06,
+        "y": 3.776,
+        "score": 0.7683
+      },
+      {
+        "day": 3,
+        "stop": "20261229-130857-769-4d6355f1",
+        "id": "700108c9566b4178b6202bfdbadfb265",
+        "archive": "C-87313e95a24046e5a8926ed4f3809743",
+        "decision": "matched",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 226,
+        "z": 15.991,
+        "y": 3.288,
+        "score": 0.9369
+      },
+      {
+        "day": 3,
+        "stop": "20261229-130859-531-7672177a",
+        "id": "d3c8804f00b143fa884b70cf0dd8954f",
+        "archive": "C-4d355caab2fd4b6d9e02e2ec4c0c3303",
+        "decision": "matched",
+        "confirmed": true,
+        "method": "wall-change",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 230,
+        "z": 17.784,
+        "y": 3.534,
+        "score": 0.8436
+      },
+      {
+        "day": 3,
+        "stop": "20261229-130902-266-b1e91fd0",
+        "id": "3ed496cdfac847d6989ae29f8129a59c",
+        "archive": "C-075e1fc057454dfb932794e3410db5bf",
+        "decision": "matched",
+        "confirmed": true,
+        "method": "ttd-sim",
+        "label": "crack",
+        "wall": "right",
+        "channel": 2,
+        "frame": 238,
+        "z": 22.036,
+        "y": 4.17,
+        "score": 0.8523
+      }
+    ],
+    "registration": {
+      "frames": 386,
+      "side_feeds": 772,
+      "registered_ok": 772,
+      "reg_rate": 1.0,
+      "reg_status_counts": {
+        "registered_clean": 720,
+        "registered_change": 52
+      },
+      "shift_min": 0,
+      "shift_max": 0,
+      "error_median": 0.0093,
+      "error_max": 0.0382,
+      "box_status_counts": {
+        "excluded": 1531,
+        "pending": 66,
+        "confirmed": 36
+      }
+    }
+  },
+  "Mixed5-82631-8": {
+    "key": "Mixed5-82631-8",
+    "report_dir": ".\\LocalData\\D01-D08\\run-20261229\\验证记录\\Mixed5-82631-8\\Inspection\\exp-C01-20261229-131219-106-645097",
+    "metrics": {
+      "expected": 58,
+      "confirmed": 56,
+      "miss": 2,
+      "false_positive": 0,
+      "duplicate": 0,
+      "duplicate_stops": 0,
+      "unconfirmed": 0,
+      "stops": 47,
+      "photos": 338,
+      "frames": 970,
+      "camera_samples": 2910,
+      "cached": 734,
+      "registered": 1940,
+      "yolo": 3991,
+      "wall-change": 578,
+      "v2-strict": 140,
+      "ttd-sim": 159,
+      "complete": 1,
+      "precision": 1.0,
+      "recall": 0.9655172413793104,
+      "support": {
+        "change_only": 33,
+        "v2-strict": 6,
+        "ttd-sim": 14,
+        "yolo": 3
+      },
+      "buckets": {
+        "left crack": 13,
+        "right crack": 15,
+        "right water": 14,
+        "left water": 14
+      },
+      "C_archives": 12,
+      "C_stable": true,
+      "B_archives": 12,
+      "B_stable": true
+    },
+    "daily": [
+      {
+        "day": "2",
+        "expected": "10",
+        "confirmed": "8",
+        "miss": "2",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "7",
+        "missing": "M001 M002"
+      },
+      {
+        "day": "3",
+        "expected": "12",
+        "confirmed": "12",
+        "miss": "0",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "10",
+        "missing": ""
+      },
+      {
+        "day": "4",
+        "expected": "12",
+        "confirmed": "12",
+        "miss": "0",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "10",
+        "missing": ""
+      },
+      {
+        "day": "5",
+        "expected": "12",
+        "confirmed": "12",
+        "miss": "0",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "10",
+        "missing": ""
+      },
+      {
+        "day": "6",
+        "expected": "12",
+        "confirmed": "12",
+        "miss": "0",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "10",
+        "missing": ""
+      }
+    ],
+    "spotlight": {
+      "C001": {
+        "day2": "hit(wall-change/v2-strict)",
+        "day3": "hit(wall-change/v2-strict)",
+        "day4": "hit(wall-change/v2-strict)",
+        "day5": "hit(wall-change/v2-strict)",
+        "day6": "hit(wall-change/v2-strict)"
+      },
+      "W001": {
+        "day2": "not_visible",
+        "day3": "hit(wall-change/change_only)",
+        "day4": "hit(wall-change/ttd-sim)",
+        "day5": "hit(wall-change/ttd-sim)",
+        "day6": "hit(wall-change/ttd-sim)"
+      },
+      "M001": {
+        "day2": "miss(vis=62.2%)",
+        "day3": "hit(wall-change/change_only)",
+        "day4": "hit(wall-change/change_only)",
+        "day5": "hit(wall-change/change_only)",
+        "day6": "hit(wall-change/change_only)"
+      },
+      "M002": {
+        "day2": "miss(vis=11.7%)",
+        "day3": "hit(wall-change/change_only)",
+        "day4": "hit(wall-change/change_only)",
+        "day5": "hit(wall-change/change_only)",
+        "day6": "hit(wall-change/change_only)"
+      }
+    },
+    "max_brake_displacement_m": 0.5
+  },
+  "Mixed5-41927-8": {
+    "key": "Mixed5-41927-8",
+    "report_dir": ".\\LocalData\\D01-D08\\run-20261229\\验证记录\\Mixed5-41927-8\\Inspection\\exp-C01-20261229-131647-033-b4f675",
+    "metrics": {
+      "expected": 46,
+      "confirmed": 42,
+      "miss": 4,
+      "false_positive": 0,
+      "duplicate": 0,
+      "duplicate_stops": 0,
+      "unconfirmed": 0,
+      "stops": 40,
+      "photos": 282,
+      "frames": 970,
+      "camera_samples": 2910,
+      "cached": 687,
+      "registered": 1940,
+      "yolo": 3875,
+      "wall-change": 458,
+      "ttd-sim": 122,
+      "v2-strict": 92,
+      "complete": 1,
+      "precision": 1.0,
+      "recall": 0.9130434782608695,
+      "support": {
+        "change_only": 26,
+        "v2-strict": 7,
+        "ttd-sim": 8,
+        "yolo": 1
+      },
+      "buckets": {
+        "right water": 10,
+        "left crack": 11,
+        "right crack": 11,
+        "left water": 10
+      },
+      "C_archives": 12,
+      "C_stable": true,
+      "B_archives": 12,
+      "B_stable": true
+    },
+    "daily": [
+      {
+        "day": "2",
+        "expected": "7",
+        "confirmed": "5",
+        "miss": "2",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "5",
+        "missing": "M001 M002"
+      },
+      {
+        "day": "3",
+        "expected": "8",
+        "confirmed": "8",
+        "miss": "0",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "8",
+        "missing": ""
+      },
+      {
+        "day": "4",
+        "expected": "9",
+        "confirmed": "8",
+        "miss": "1",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "8",
+        "missing": "R08"
+      },
+      {
+        "day": "5",
+        "expected": "10",
+        "confirmed": "9",
+        "miss": "1",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "9",
+        "missing": "R05"
+      },
+      {
+        "day": "6",
+        "expected": "12",
+        "confirmed": "12",
+        "miss": "0",
+        "false_positive": "0",
+        "duplicate": "0",
+        "duplicate_stops": "0",
+        "unconfirmed": "0",
+        "stops": "10",
+        "missing": ""
+      }
+    ],
+    "spotlight": {
+      "C001": {
+        "day2": "hit(wall-change/v2-strict)",
+        "day3": "hit(wall-change/v2-strict)",
+        "day4": "hit(wall-change/v2-strict)",
+        "day5": "hit(wall-change/v2-strict)",
+        "day6": "hit(wall-change/v2-strict)"
+      },
+      "W001": {
+        "day2": "not_visible",
+        "day3": "hit(wall-change/change_only)",
+        "day4": "hit(wall-change/ttd-sim)",
+        "day5": "hit(wall-change/ttd-sim)",
+        "day6": "hit(wall-change/ttd-sim)"
+      },
+      "M001": {
+        "day2": "miss(vis=62.2%)",
+        "day3": "hit(wall-change/change_only)",
+        "day4": "hit(wall-change/change_only)",
+        "day5": "hit(wall-change/change_only)",
+        "day6": "hit(wall-change/change_only)"
+      },
+      "M002": {
+        "day2": "miss(vis=11.7%)",
+        "day3": "hit(wall-change/change_only)",
+        "day4": "hit(wall-change/change_only)",
+        "day5": "hit(wall-change/change_only)",
+        "day6": "hit(wall-change/change_only)"
+      }
+    },
+    "max_brake_displacement_m": 0.5
+  }
+}

@@ -60,7 +60,7 @@ public static class RandomMonthCheck
         }
         if(index!=rows.Length) throw new Exception("Unexpected growth rows");
         var rendered=new List<string>{"day,id,visible,displayFraction,scaleX,scaleY"};
-        foreach(int day in new[]{2,3,4,5,6,2})
+        foreach(int day in Enumerable.Range(2,RandomMonth.MixedDays).Concat(new[]{2}))
         {
             replay.Show(day,0);
             foreach(var site in replay.Month.sites)
@@ -118,7 +118,7 @@ public static class RandomMonthCheck
             Directory.CreateDirectory(ai.Root);
             if(!RandomMonth.Reference)
             {
-                if(RandomMonth.Five) AddFixtures(replay);
+                if(RandomMonth.Mixed) AddFixtures(replay);
                 File.WriteAllText(Path.Combine(ai.Root,"scenario.json"),JsonUtility.ToJson(replay.Month,true));
                 var rows=new List<string>{"hour,id,visible,width,height"};
                 for(int h=0;h<=720;h++)
@@ -150,7 +150,7 @@ public static class RandomMonthCheck
         if(!rig.Vehicle.State.Finished || rig.Vehicle.State.Position!=0 || rig.Vehicle.State.Direction!=0)
             throw new Exception("Incomplete round trip");
         Debug.Log($"DAY {replay.Day} saved={ai.Today} frames={ai.Latest.frame} time={Time.realtimeSinceStartupAsDouble-start:F1}");
-        if(replay.Day<(RandomMonth.Five?6:30))
+        if(replay.Day<RandomMonth.LastDay)
         {
             replay.Seek(replay.Day*ReplayGrowth.Day);
             replay.ResumePatrol();
@@ -162,7 +162,7 @@ public static class RandomMonthCheck
         var restored=new PatrolArchive(Path.GetFileName(dir).Substring(4));
         restored.Restore(ai.Root,null);
         if(restored.Rows.Count!=ai.Archive.Rows.Count) throw new Exception("Reload mismatch");
-        Debug.Log((RandomMonth.Five?"MIXED5_COMPLETE ":"RANDOM30_COMPLETE ")+dir+" restored="+restored.Rows.Count);
+        Debug.Log((RandomMonth.Mixed?"MIXED"+RandomMonth.MixedDays+"_COMPLETE ":"RANDOM30_COMPLETE ")+dir+" restored="+restored.Rows.Count);
         return true;
     }
 }

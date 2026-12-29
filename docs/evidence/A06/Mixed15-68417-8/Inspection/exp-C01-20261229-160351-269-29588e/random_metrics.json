@@ -1,0 +1,46 @@
+{
+  "expected": 167,
+  "reported_hits": 167,
+  "reported_only": 1,
+  "confirmed": 166,
+  "miss": 1,
+  "false_positive": 0,
+  "duplicate": 0,
+  "duplicate_stops": 0,
+  "unconfirmed": 1,
+  "stops": 138,
+  "photos": 995,
+  "frames": 2910,
+  "max_brake_m": 0.5,
+  "cuda_frames": 2910,
+  "camera_samples": 8730,
+  "cached": 2278,
+  "registered": 5820,
+  "yolo": 12020,
+  "ttd-sim": 2548,
+  "wall-change": 1810,
+  "v2-strict": 416,
+  "complete": 1,
+  "precision": 0.9940119760479041,
+  "recall": 0.9940119760479041,
+  "support": {
+    "ttd-sim": 138,
+    "v2-strict": 16,
+    "yolo": 12,
+    "change_only": 1
+  },
+  "methods": {
+    "wall-change": 165,
+    "ttd-sim": 2
+  },
+  "buckets": {
+    "right water": 43,
+    "left crack": 42,
+    "right crack": 40,
+    "left water": 41
+  },
+  "C_archives": 12,
+  "C_stable": true,
+  "B_archives": 12,
+  "B_stable": true
+}

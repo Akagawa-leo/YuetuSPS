@@ -1,9 +1,10 @@
 param(
-    [ValidateSet('Demo','Joint3','Reference','Recheck5','Mixed5','Random30','RandomDemo','Probe','EditMode','PerfReview','Perf5')]
+    [ValidateSet('Demo','Joint3','Reference','Recheck5','Mixed5','Mixed15','Random30','RandomDemo','Probe','EditMode','PerfReview','Perf5')]
     [string]$Mode='Demo',
     [string]$Editor='E:\unity\Editors\6000.7.1f1\Editor\Unity.exe',
     [int]$Seed=82631,
-    [ValidateRange(4,20)][int]$Count=12
+    [ValidateRange(4,20)][int]$Count=12,
+    [string]$RunFolder
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -22,8 +23,8 @@ if($Mode -eq 'PerfReview'){
 }
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $interactive=$Mode -in 'Demo','RandomDemo'
-$month=$Mode -in 'Reference','Probe','Perf5','Recheck5','Mixed5','Random30','RandomDemo'
-if($Mode -in 'RandomDemo','Perf5','Mixed5','Random30'){
+$month=$Mode -in 'Reference','Probe','Perf5','Recheck5','Mixed5','Mixed15','Random30','RandomDemo'
+if($Mode -in 'RandomDemo','Perf5','Mixed5','Mixed15','Random30'){
     foreach($side in 1,2){
         foreach($i in 0..96){
             if(!(Test-Path -LiteralPath "$root\LocalData\WallReference\2-$side-$i.png")){
@@ -45,11 +46,21 @@ if ($Mode -eq 'EditMode'){
     if ($month){$options+=@('-long30','-soak30','-randomMonth','-scenarioSeed',$Seed,'-defectCount',$Count)}
     if ($Mode -eq 'Perf5'){$options+='-perfValidation'}
     if ($Mode -in 'Mixed5','Perf5','Recheck5'){$options+='-mixedFive'}
+    if ($Mode -eq 'Mixed15'){$options+='-mixedFifteen'}
     if ($Mode -eq 'Recheck5'){$options+='-rebuildReports'}
     if ($Mode -eq 'Reference'){$options+='-referenceOnly'}
     if ($Mode -eq 'Probe'){$options+='-randomProbe'}
 }
 $log=Join-Path $logs ("$logLabel-"+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')
+if ($RunFolder) {
+    if ($Mode -notin 'Mixed5','Mixed15') {throw 'RunFolder requires Mixed5 or Mixed15'}
+    if ($RunFolder -notmatch '^[A-Za-z0-9_-]+$') {throw 'Use a single folder name under LocalData'}
+    $destination=Join-Path $root "LocalData\$RunFolder\$logLabel"
+    $log="$destination.log"
+    if ((Test-Path -LiteralPath $destination) -or (Test-Path -LiteralPath $log)) {throw 'Run exists. Choose another RunFolder.'}
+    New-Item -ItemType Directory -Path $destination | Out-Null
+    $options+=@('-patrolRoot',('"'+$destination+'"'))
+}
 $options+=@('-logFile',('"'+$log+'"'))
 Write-Output $log
 if($interactive){
@@ -63,5 +74,6 @@ if($interactive){
     if ($Mode -eq 'PerfReview' -and !(Select-String -LiteralPath $log -Pattern '^PERF_RESULT ' -Quiet)){throw 'Missing performance result'}
     if ($Mode -in 'Mixed5','Perf5' -and !(Select-String -LiteralPath $log -Pattern '^MIXED5_COMPLETE ' -Quiet)){throw 'Missing five-day result'}
     if ($Mode -eq 'Random30' -and !(Select-String -LiteralPath $log -Pattern '^RANDOM30_COMPLETE ' -Quiet)){throw 'Missing monthly result'}
+    if ($Mode -eq 'Mixed15' -and !(Select-String -LiteralPath $log -Pattern '^MIXED15_COMPLETE ' -Quiet)){throw 'Missing 15-patrol result'}
     if ($Mode -in 'Reference','Probe' -and !(Select-String -LiteralPath $log -Pattern '^RANDOM_CAPTURE_OK ' -Quiet)){throw 'Missing capture result'}
 }

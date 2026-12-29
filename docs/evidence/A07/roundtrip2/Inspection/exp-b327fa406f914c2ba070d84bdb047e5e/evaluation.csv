@@ -1,0 +1,5 @@
+﻿"task","day","target","observation","result","first_delay_s","false_positive","false_negative","sim_length_mm","sim_width_mm","sim_area_cm2"
+"T2f68786362b14a4fb99aa2e1624f1598","2026-01-03","C001","6b71a67372ef4af5bd8d50fcb7e3f8b8","hit","172810.260732","0","0","","",""
+"T2f68786362b14a4fb99aa2e1624f1598","2026-01-03","CL-001","d44a8b452d944406a298517caf378e41","hit","172814.260728","0","0","","",""
+"day1-not-run","2026-01-01","C001","","not_run","","","","","",""
+"T2f68786362b14a4fb99aa2e1624f1598","2026-01-03","W001","","miss","","0","1","","",""

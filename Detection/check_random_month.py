@@ -3,7 +3,6 @@ from collections import Counter, defaultdict
 import csv
 import json
 from pathlib import Path
-import sys
 from check_stage1 import ROOT, rows, read, valid_photo
 from check_joint import check_feeds
 
@@ -13,15 +12,17 @@ def write(path,records):
         writer.writeheader()
         writer.writerows(records)
 
-def audit(key,partial=False):
-    root=ROOT/key
-    logs=list((ROOT.parents[0]/'MergeChecks').glob(key+'-*.log'))
-    log=max(logs,key=lambda p:p.stat().st_mtime_ns) if logs else ROOT.parents[2]/'验证记录'/(key+'.log')
+def audit(key,partial=False,*,run_dir=None,log=None,output=None):
+    root=Path(run_dir) if run_dir else ROOT/key
+    if log is None:
+        logs=list((ROOT.parents[0]/'MergeChecks').glob(key+'-*.log'))
+        log=max(logs,key=lambda p:p.stat().st_mtime_ns) if logs else ROOT.parents[2]/'验证记录'/(key+'.log')
     scenario=read(root/'scenario.json')
     sites={s['id']:s for s in scenario['sites']}
-    mixed=key.startswith("Mixed5-")
-    label="Mixed5" if mixed else "Random30"
-    last=6 if mixed else 30
+    label=key.split('-')[0]
+    assert label in ('Mixed5','Mixed15','Random30')
+    mixed=label.startswith('Mixed')
+    last=int(label[5:])+1 if mixed else 30
     assert key==f"{label}-{scenario['seed']}-{len(sites)-(4 if mixed else 0)}"
     if mixed:
         assert Counter(s['origin'] for s in sites.values())==dict(fixed=2,manual=2,random=len(sites)-4)
@@ -39,6 +40,8 @@ def audit(key,partial=False):
         assert g[-1][1]>g[360][1]>g[144][1]
         assert all(b[1]>=a[1] for a,b in zip(g,g[1:]))
     expected_frames={}
+    stop_ids=set()
+    max_brake=0.0
     records=[]
     daily=[]
     archives=defaultdict(set)
@@ -59,8 +62,11 @@ def audit(key,partial=False):
         seen=set()
         tally=Counter()
         for sid in task['stops']:
+            assert sid not in stop_ids, sid
+            stop_ids.add(sid)
             folder=root/sid
             stop=read(folder/'resume.json')
+            max_brake=max(max_brake,abs(stop['triggerMetres']-stop['stationaryMetres']))
             assert stop['automatic'] and stop['day']==day and 0<stop['checkedAt']<=stop['savedAt']<=stop['resumedAt']
             assert stop['triggerFrame']<stop['stationaryFrame']
             for kind,k in [('trigger','triggerFrame'),('stopped','stationaryFrame')]:
@@ -99,7 +105,8 @@ def audit(key,partial=False):
             if repeated:tally['duplicate_stops']+=1
         assert len(seen)==int(row['hits'])
         assert tally.total()-tally['duplicate_stops']-len(seen)==int(row['false_positive'])
-        daily.append(dict(day=day,expected=len(targets),confirmed=len(hit),miss=len(targets)-len(hit),
+        daily.append(dict(day=day,expected=len(targets),reported_hits=int(row['hits']),
+            reported_only=len(seen-hit),confirmed=len(hit),miss=len(targets)-len(hit),
             false_positive=tally['false_positive'],duplicate=tally['duplicate'],duplicate_stops=tally['duplicate_stops'],
             unconfirmed=tally['unconfirmed'],stops=len(task['stops']),missing=' '.join(sorted(set(targets)-hit))))
     totals={k:sum(r[k] for r in daily) for k in daily[0] if k not in ('day','missing')}
@@ -107,6 +114,9 @@ def audit(key,partial=False):
     print('issues', [r for r in daily if r['miss']+r['unconfirmed']+r['false_positive']+r['duplicate']])
     if partial:return
     assert len(daily)==last-1 and len(obs)==len(records)
+    if run_dir:
+        assert {p.parent.name for p in root.glob('*/stop.json')}==stop_ids, 'Unlisted physical stop'
+        assert {p.parent.name for p in root.glob('*/resume.json')}==stop_ids, 'Incomplete stop'
     counts=Counter()
     previous=None
     frame=0
@@ -117,6 +127,7 @@ def audit(key,partial=False):
             if line.startswith('DAY '):marks.append(int(line.split()[1]))
             if not line.startswith('JOINT_FRAME '):continue
             f=json.loads(line[12:])
+            counts['cuda_frames']+=int(f.get('device')=='CUDA')
             frame+=1
             assert f['frame']==frame
             check_feeds(f,previous)
@@ -129,20 +140,37 @@ def audit(key,partial=False):
                 for b in feed['boxes']:
                     counts[b['method']]+=1
     assert not expected_frames and marks==list(range(2,last+1)) and counts['complete']==1
-    totals.update(photos=6*totals['stops']+len(records),frames=frame,**counts)
+    totals.update(photos=6*totals['stops']+len(records),frames=frame,max_brake_m=max_brake,**counts)
     totals['precision']=totals['confirmed']/max(1,len(records))
     totals['recall']=totals['confirmed']/totals['expected']
-    totals['support']=Counter(r['support'] or 'change_only' for r in records)
+    # A direct neural trigger has no secondary support field.
+    totals['support']=Counter(r['support'] or ('change_only' if r['method']=='wall-change' else r['method'])
+                              for r in records)
+    totals['methods']=Counter(r['method'] for r in records)
     totals['buckets']=Counter(r['wall']+' '+r['category'] for r in records if r['status']=='hit')
     for name,mapping in [('C',archives),('B',b_archives)]:
         unique={v for a in mapping.values() for v in a if v}
         totals[name+'_archives']=len(unique)
         totals[name+'_stable']=len(unique)==len(sites)==len(mapping) and all(len(v)==1 and '' not in v for v in mapping.values())
     print(totals)
+    if output is not None:
+        report=Path(output)
+        report.mkdir(parents=True,exist_ok=True)
     write(report/'random_daily.csv',daily)
     write(report/'random_stops.csv',records)
     (report/'random_metrics.json').write_text(json.dumps(totals,indent=2,ensure_ascii=False),encoding='utf8')
     return report
 
 if __name__=='__main__':
-    audit(sys.argv[1] if len(sys.argv)>1 else 'Random30-82631-12','--partial' in sys.argv)
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('key',nargs='?',default='Random30-82631-12')
+    parser.add_argument('--partial',action='store_true')
+    parser.add_argument('--run-dir',type=Path,help='Isolated patrol folder with adjacent .log')
+    parser.add_argument('--log',type=Path)
+    parser.add_argument('--output',type=Path)
+    args=parser.parse_args()
+    selected_log=args.log
+    if args.run_dir and not selected_log:
+        selected_log=Path(str(args.run_dir)+'.log')
+    audit(args.key,args.partial,run_dir=args.run_dir,log=selected_log,output=args.output)
