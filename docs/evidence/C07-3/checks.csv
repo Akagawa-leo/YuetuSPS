@@ -1,0 +1,12 @@
+scene,reference_mm,estimated_mm,error_percent,status
+frontal,1000.0,990.0,-1.00,estimated
+panel_joint,1000.0,990.0,-1.00,estimated
+oblique,1200.0,1182.0,-1.50,estimated
+branch,1500.0,1480.0,-1.33,estimated
+occlusion,800.0,780.0,-2.50,partial
+clipped,800.0,780.0,-2.50,partial
+diagonal,1000.0,921.5,-7.85,estimated
+registered_gap,800.0,780.0,-2.50,partial
+registered_endpoint,1000.0,990.0,-1.00,partial
+registered_corner,500.0,492.4,-1.53,estimated
+registered_crop_edge,1000.0,990.0,-1.00,partial

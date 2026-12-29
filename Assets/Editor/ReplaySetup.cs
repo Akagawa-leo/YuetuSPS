@@ -152,7 +152,12 @@ public static class ReplaySetup
                 }
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-lengthTests") >= 0)
                 {
-                    if(step++==0) LengthCheck.Run(replay);
+                    if(step++==0)
+                    {
+                        LengthCheck.Run(replay);
+                        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-auditLength")>=0)
+                            VisibleLengthAudit.Run(replay);
+                    }
                     if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkC05") < 0)
                     {
                         SessionState.SetBool(CheckKey,false);

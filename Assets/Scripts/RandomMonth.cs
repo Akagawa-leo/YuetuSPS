@@ -23,8 +23,9 @@ public sealed class RandomMonth
         Active && Array.IndexOf(Args,"-mixedFive")>=0 ? 5 : 0;
     public static bool Mixed => MixedDays>0;
     // Day 1 is reserved for evolution, so 15 round trips finish on day 16.
-    public static int LastDay => Mixed ? MixedDays+1 : 30;
-    public static string Key=>(Mixed?"Mixed"+MixedDays+"-":"Random30-")+Seed+"-"+Count;
+    public static bool RandomFifteen => Active && !Mixed && Array.IndexOf(Args,"-randomFifteen")>=0;
+    public static int LastDay => Mixed ? MixedDays+1 : RandomFifteen ? 16 : 30;
+    public static string Key=>(Mixed?"Mixed"+MixedDays+"-":RandomFifteen?"Random15-":"Random30-")+Seed+"-"+Count;
     public int seed=Seed;
     public int totalDays = 30;
     public int defectCount = Count;

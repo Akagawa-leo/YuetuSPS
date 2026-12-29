@@ -1,6 +1,7 @@
 """Registered side-wall comparison with phase-shift alignment.
 No odometry, day, labels or placement data."""
 from pathlib import Path
+import base64
 import os
 import cv2
 import numpy as np
@@ -243,6 +244,14 @@ class WallReference:
                     score=round(min(0.99, len(x) / (len(x) + (22 if wet else 38))), 4),
                     changePx=int(len(x)),
                 ))
+                if not wet:
+                    # Send only observed pixels of this component. Dilation groups the box,
+                    # never the measurement: gaps behind pipes must remain empty.
+                    raw = np.zeros((height, width), np.uint8)
+                    raw[y - top, x - int(x.min())] = 1
+                    output[-1]['visibleBits'] = base64.b64encode(np.packbits(raw)).decode('ascii')
+                    output[-1]['cropEdge'] = bool(x.min() == 0 or y.min() == 0 or
+                                                  x.max() == binary.shape[1]-1 or y.max() == binary.shape[0]-1)
 
         info['status'] = 'registered_change' if output else 'registered_clean'
         return output, info, full_masks

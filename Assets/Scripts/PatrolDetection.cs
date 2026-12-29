@@ -12,6 +12,8 @@ public sealed partial class PatrolDetection : MonoBehaviour
     [Serializable] public class Box
     {
         public string label,gate,wall,method,support;
+        public string visibleBits;
+        public bool cropEdge;
         public string status,reason;
         public float score;
         public int x,y,w,h,changePx,confirmFrames;

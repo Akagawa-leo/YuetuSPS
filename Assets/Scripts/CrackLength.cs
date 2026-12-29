@@ -12,10 +12,30 @@ public sealed class CrackLength
         public Vector2 a,b;
         public Vector3 from,to;
     }
-    public string version="C07-2",status="unavailable",reason;
+    public string version="C07-3",status="unavailable",reason;
     public float millimetres=-1;
     public int threshold,components,skeletonPixels,unprojected;
-    public bool clipped;
+    public bool clipped,registeredMask;
+    public int visiblePixels;
+    public bool occludedEnd;
+    static bool Unpack(Box roi,bool[] mask,int stride,int x0,int y0)
+    {
+        int count=roi.w*roi.h;
+        int size=(count+7)/8;
+        if(roi.visibleBits.Length!=4*((size+2)/3)) return false;
+        byte[] bits;
+        try {bits=Convert.FromBase64String(roi.visibleBits);}
+        catch(FormatException){return false;}
+        if(bits.Length!=size) return false;
+        int set=0;
+        for(int i=0;i<count;i++)
+        {
+            if((bits[i>>3] & (128>>(i&7)))==0) continue;
+            set++;
+            mask[(roi.y-y0+1+i/roi.w)*stride+roi.x-x0+1+i%roi.w]=true;
+        }
+        return set>0 && set==roi.changePx;
+    }
     public List<Segment> segments=new List<Segment>();
 
     public string Summary => millimetres>0
@@ -35,6 +55,9 @@ public sealed class CrackLength
         if(s.width<=0 || s.height<=0 || rgb==null || rgb.LongLength!=3L*s.width*s.height)
             return Missing("原图缺失或尺寸不符");
         if(Math.Max(roi.w,roi.h)<24 || Math.Min(roi.w,roi.h)<3) return Missing("像素不足");
+        bool registered=channel!=0 && roi.method=="wall-change" && !string.IsNullOrEmpty(roi.visibleBits);
+        if(registered && (roi.x<0 || roi.y<0 || roi.w>s.width || roi.h>s.height ||
+            roi.x>s.width-roi.w || roi.y>s.height-roi.h)) return Missing("配准像素越界");
         int x0=Math.Max(0,roi.x-5),y0=Math.Max(0,roi.y-5);
         int w=Math.Min(s.width,roi.x+roi.w+5)-x0,h=Math.Min(s.height,roi.y+roi.h+5)-y0;
         if(w<3 || h<3) return Missing("检测框越界");
@@ -51,10 +74,28 @@ public sealed class CrackLength
         }
         int background=0,n=hist[0];
         while(background<255 && n<w*h*.60) n+=hist[++background];
-        if(background<24) return Missing("墙面过暗");
+        if(!registered && background<24) return Missing("墙面过暗");
         var output=new CrackLength{threshold=Mathf.RoundToInt(background*.61f)};
         var mask=new bool[gray.Length];
-        for(int y=1;y<=h;y++) for(int x=1;x<=w;x++)
+        if(registered)
+        {
+            if(!Unpack(roi,mask,stride,x0,y0)) return Missing("配准像素损坏");
+            output.registeredMask=true;
+            output.clipped=roi.cropEdge;
+            // A single surviving piece can also end flush against a horizontal pipe.
+            bool DarkBand(int v)
+            {
+                if(v<0 || v>=s.height) return false;
+                int row=(v-y0+1)*stride,dark=0;
+                for(int u=1;u<=w;u++) if(gray[row+u]<background*.42f) dark++;
+                return dark>=w*.85f;
+            }
+            output.occludedEnd=(DarkBand(roi.y-1) && DarkBand(roi.y-2)) ||
+                (DarkBand(roi.y+roi.h) && DarkBand(roi.y+roi.h+1));
+            output.threshold=0;
+            output.visiblePixels=roi.changePx;
+        }
+        else for(int y=1;y<=h;y++) for(int x=1;x<=w;x++)
             mask[y*stride+x]=gray[y*stride+x]<=output.threshold;
         int[] dirs={-stride,1-stride,1,1+stride,stride,stride-1,-1,-1-stride};
         var seen=new bool[mask.Length];
@@ -79,7 +120,8 @@ public sealed class CrackLength
             // Keep weak edge pixels only when the same component has a dark core.
             int core=0;
             foreach(int at in part) if(gray[at]*5<=background*2) core++;
-            if(part.Count<10 || Math.Max(dx,dy)<10 || seam || part.Count>w*h*.48 || core<3)
+            if(registered ? part.Count<5 || Math.Max(dx,dy)<4 :
+                part.Count<10 || Math.Max(dx,dy)<10 || seam || part.Count>w*h*.48 || core<3)
             {
                 foreach(int at in part) mask[at]=false;
                 continue;
@@ -101,15 +143,19 @@ public sealed class CrackLength
             points.Add(i,hit.point); pixels.Add(i,uv);
         }
         if(points.Count<18 || points.Count<output.skeletonPixels*.65f)
-            return Missing("骨架或有效墙面交点不足");
+        {
+            output.reason=output.skeletonPixels<18?"可辨骨架不足 18 像素":"有效墙面交点不足";
+            return output;
+        }
         output.Trace(points,pixels,stride,dirs);
         if(output.segments.Count==0) return Missing("无法连成可测线段");
         double length=0;
         foreach(var e in output.segments) length+=Vector3.Distance(e.from,e.to);
         if(!(length>0)) return Missing("无有效投影");
         output.millimetres=(float)(length*1000);
-        output.status=output.clipped || output.components>1 || output.unprojected>0?"partial":"estimated";
-        output.reason=output.status=="partial"?"区域边界、断段或遮挡，仅累加可投影部分":"单帧骨架墙面投影估算";
+        output.status=output.clipped || output.occludedEnd || output.components>1 || output.unprojected>0?"partial":"estimated";
+        output.reason=output.clipped?"画面或配准边界截断":output.unprojected>0?"部分墙面投影无效":
+            output.occludedEnd?"端点紧邻管线遮挡":output.components>1?"断段或遮挡，仅累加可见段":registered?"配准变化骨架墙面投影":"单帧骨架墙面投影估算";
         return output;
     }
 
@@ -190,7 +236,7 @@ public sealed class CrackLength
                         for(int j=first+1;j<last && straight;j++)
                         {
                             var diff=uv[line[j]]-origin;
-                            straight=(diff-delta*Mathf.Clamp01(Vector2.Dot(diff,delta)/delta.sqrMagnitude)).sqrMagnitude<=1;
+                            straight=(diff-delta*Mathf.Clamp01(Vector2.Dot(diff,delta)/delta.sqrMagnitude)).sqrMagnitude<=(registeredMask ? .3025f : 1f);
                         }
                         if(straight) break;
                     }

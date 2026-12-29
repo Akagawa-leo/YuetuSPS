@@ -20,9 +20,9 @@ def audit(key,partial=False,*,run_dir=None,log=None,output=None):
     scenario=read(root/'scenario.json')
     sites={s['id']:s for s in scenario['sites']}
     label=key.split('-')[0]
-    assert label in ('Mixed5','Mixed15','Random30')
+    assert label in ('Mixed5','Mixed15','Random15','Random30')
     mixed=label.startswith('Mixed')
-    last=int(label[5:])+1 if mixed else 30
+    last=int(label[5:])+1 if mixed else (16 if label=='Random15' else 30)
     assert key==f"{label}-{scenario['seed']}-{len(sites)-(4 if mixed else 0)}"
     if mixed:
         assert Counter(s['origin'] for s in sites.values())==dict(fixed=2,manual=2,random=len(sites)-4)

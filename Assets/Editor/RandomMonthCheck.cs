@@ -162,7 +162,7 @@ public static class RandomMonthCheck
         var restored=new PatrolArchive(Path.GetFileName(dir).Substring(4));
         restored.Restore(ai.Root,null);
         if(restored.Rows.Count!=ai.Archive.Rows.Count) throw new Exception("Reload mismatch");
-        Debug.Log((RandomMonth.Mixed?"MIXED"+RandomMonth.MixedDays+"_COMPLETE ":"RANDOM30_COMPLETE ")+dir+" restored="+restored.Rows.Count);
+        Debug.Log((RandomMonth.Mixed?"MIXED"+RandomMonth.MixedDays+"_COMPLETE ":RandomMonth.RandomFifteen?"RANDOM15_COMPLETE ":"RANDOM30_COMPLETE ")+dir+" restored="+restored.Rows.Count);
         return true;
     }
 }

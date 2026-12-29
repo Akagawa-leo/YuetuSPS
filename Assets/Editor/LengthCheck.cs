@@ -80,6 +80,46 @@ public static class LengthCheck
         p.projection=matrix;
         Begin(0);roi.x=roi.y=40;roi.w=roi.h=80;
         Check(CrackLength.Estimate(sample,0,roi,rgb).status=="unavailable","blank region");
+        // Uniform synthetic wall, known 10 mm/px, with unchanged dark structural pixels.
+        sample.poses[1]=p;
+        void Registered(string name,float expected,bool partial,bool pipe=false)
+        {
+            roi.w-=roi.x;roi.h-=roi.y;
+            var bits=new byte[(roi.w*roi.h+7)/8];
+            for(int v=0;v<roi.h;v++)
+            for(int u=0;u<roi.w;u++)
+            {
+                int pixel=3*((479-v-roi.y)*640+roi.x+u);
+                if(rgb[pixel]>=20) continue;
+                int k=v*roi.w+u;
+                bits[k/8]|=(byte)(128>>(k%8));
+                roi.changePx++;
+            }
+            roi.method="wall-change";
+            roi.visibleBits=Convert.ToBase64String(bits);
+            int y0=pipe?roi.y-8:236;
+            for(int v=y0;v<y0+8;v++)
+            for(int u=250;u<390;u++)
+            {
+                int i=3*((479-v)*640+u);
+                rgb[i]=rgb[i+1]=rgb[i+2]=4;
+            }
+            var result=CrackLength.Estimate(sample,1,roi,rgb);
+            float error=(result.millimetres-expected)*100/expected;
+            report.AppendLine(FormattableString.Invariant($"{name},{expected:F1},{result.millimetres:F1},{error:F2},{result.status}"));
+            Check(result.registeredMask && Mathf.Abs(error)<8 && result.status==(partial?"partial":"estimated"),name);
+            roi.changePx++;
+            Check(CrackLength.Estimate(sample,1,roi,rgb).status=="unavailable",name+" rejects corrupt mask");
+        }
+        Begin(0);Line(0,-.5f,0,-.1f);Line(0,.1f,0,.5f);
+        Registered("registered_gap",800,true);
+        Begin(0);Line(0,-.5f,0,.5f);Registered("registered_endpoint",1000,true,true);
+        Begin(0);Line(-.4f,-.3f,-.1f,-.3f);Line(-.1f,-.3f,-.1f,-.1f);
+        Registered("registered_corner",500,false);
+        Begin(0);Line(0,-.5f,0,.5f);
+        roi.cropEdge=true;
+        Registered("registered_crop_edge",1000,true);
+        File.WriteAllText(Path.Combine(dir,"checks.csv"),report.ToString());
         UnityEngine.Object.Destroy(wall);
         Debug.Log("C07_OK");
     }

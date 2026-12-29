@@ -146,4 +146,32 @@ public class UI07TrendTests
         }
         finally { if(Directory.Exists(path)) Directory.Delete(path,true); }
     }
+
+    [Test] public void TrendComparisonSeparatesC072AndC073AndExportsReason()
+    {
+        var data=new PatrolDaily{experiment="ver"};
+        var oldObs=Crack(5,500); oldObs.length.version="C07-2";
+        var newObs1=Crack(6,210); newObs1.length.version="C07-3"; newObs1.length.registeredMask=true; newObs1.length.reason="配准变化骨架墙面投影";
+        var newPart=Crack(7,180,status:"partial"); newPart.length.version="C07-3"; newPart.length.registeredMask=true;
+        newPart.length.occludedEnd=true; newPart.length.reason="端点紧邻管线遮挡";
+        var newObs2=Crack(8,260); newObs2.length.version="C07-3"; newObs2.length.registeredMask=true; newObs2.length.reason="配准变化骨架墙面投影";
+        Assert.IsFalse(PatrolTrends.Comparable(oldObs,newObs1));
+        Assert.IsTrue(PatrolTrends.Comparable(newObs1,newObs2));
+        Assert.IsFalse(PatrolTrends.Comparable(newObs1,newPart));
+        data.rows.AddRange(new[]{oldObs,newObs1,newPart,newObs2});
+        var period=Make(data,5,11,TrendUnit.Weekly,"A").periods.Single();
+        Assert.AreEqual(8,period.point.day);
+        Assert.AreEqual(260,period.value);
+        Assert.AreEqual(210,period.minimum);
+        Assert.AreEqual(260,period.maximum);
+        string path=Path.Combine(Application.temporaryCachePath,"ui07-ver-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            string dir=PatrolTrendCsv.Export(path,data,Make(data,5,8,TrendUnit.Daily,"A"),"ver");
+            var detail=File.ReadAllText(Path.Combine(dir,"观测明细.csv"));
+            StringAssert.Contains("配准变化骨架墙面投影",detail);
+            StringAssert.Contains("端点紧邻管线遮挡",detail);
+        }
+        finally { if(Directory.Exists(path)) Directory.Delete(path,true); }
+    }
 }

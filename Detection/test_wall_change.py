@@ -1,6 +1,9 @@
 """Regression checks using only captured images and the clean reference library."""
 from pathlib import Path
 import unittest
+import base64
+from unittest.mock import patch
+import numpy as np
 from wall_change import REF, WallReference, read_image
 
 
@@ -16,6 +19,62 @@ class TestReference(unittest.TestCase):
                 self.assertEqual(boxes, [])
                 self.assertEqual(info["status"], "registered_clean")
                 self.assertEqual(info["dx"], 0)
+
+    def test_visible_mask_keeps_gap_and_ignores_unchanged_joint(self):
+        ref = np.full((440, 400, 3), 85, np.uint8)
+        ref[180:192] = 4
+        ref[:, 202:204] = 9
+        current = ref.copy()
+        current[142:180, 199:202] = 10
+        current[192:224, 199:202] = 10
+        model = self.models[1]
+        with patch.object(model, "match_aligned", return_value=dict(dx=0, ref=ref)):
+            boxes, _, _ = model.detect_with_info(current)
+        self.assertEqual(len(boxes), 1)
+        box = boxes[0]
+        self.assertEqual((box["x"], box["y"], box["w"], box["h"]), (479, 192, 3, 82))
+        bits = np.unpackbits(np.frombuffer(base64.b64decode(box["visibleBits"]), np.uint8))
+        pixels = bits[:box["w"] * box["h"]].reshape(box["h"], box["w"])
+        self.assertEqual(int(pixels.sum()), box["changePx"])
+        self.assertEqual(box["changePx"], 210)
+        self.assertFalse(pixels[38:50].any())
+        self.assertFalse(box["cropEdge"])
+
+    def test_visible_mask_shifted_alignment_and_crop_edge(self):
+        ref = np.full((440, 400, 3), 85, np.uint8)
+        model = self.models[1]
+        for dx in (10, -10):
+            current = ref.copy()
+            current[140:200, 198:201] = 10
+            with patch.object(model, "match_aligned", return_value=dict(dx=dx, ref=ref)):
+                boxes, info, _ = model.detect_with_info(current)
+            self.assertEqual(info["status"], "registered_change")
+            self.assertEqual(len(boxes), 1)
+            box = boxes[0]
+            self.assertEqual((box["x"], box["y"], box["w"], box["h"]), (478, 190, 3, 60))
+            bits = np.unpackbits(np.frombuffer(base64.b64decode(box["visibleBits"]), np.uint8))
+            pixels = bits[:box["w"] * box["h"]].reshape(box["h"], box["w"])
+            self.assertEqual(int(pixels.sum()), box["changePx"])
+            self.assertFalse(box["cropEdge"])
+
+        # Crack touching the top ROI boundary must be flagged as cropEdge=True.
+        edge_current = ref.copy()
+        edge_current[0:50, 198:201] = 10
+        with patch.object(model, "match_aligned", return_value=dict(dx=0, ref=ref)):
+            boxes, _, _ = model.detect_with_info(edge_current)
+        self.assertEqual(len(boxes), 1)
+        self.assertTrue(boxes[0]["cropEdge"])
+        self.assertIn("visibleBits", boxes[0])
+
+        # Seepage boxes must not emit crack visibleBits.
+        wet_current = ref.copy()
+        wet_current[160:180, 190:210] = (92, 76, 78)
+        with patch.object(model, "match_aligned", return_value=dict(dx=0, ref=ref)):
+            boxes, _, _ = model.detect_with_info(wet_current)
+        self.assertTrue(any(b["label"] == "seepage" for b in boxes))
+        for b in boxes:
+            if b["label"] == "seepage":
+                self.assertNotIn("visibleBits", b)
 
     def test_unknown_view(self):
         for model in self.models.values():
