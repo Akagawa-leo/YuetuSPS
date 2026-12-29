@@ -9,10 +9,11 @@ public sealed partial class PatrolDetection
 {
     static bool ReferenceReady(string folder)
     {
-        string root=Path.Combine(folder,"../LocalData/WallReference");
-        for(int cam=1;cam<=2;cam++)
-            for(int i=0;i<=96;i++)
-                if(!File.Exists(Path.Combine(root,$"2-{cam}-{i}.png")))return false;
+        string custom = Environment.GetEnvironmentVariable("YUETU_WALL_REF_DIR");
+        string root = !string.IsNullOrEmpty(custom) ? custom : Path.Combine(folder, "../LocalData/WallReference");
+        for (int cam = 1; cam <= 2; cam++)
+            for (int i = 0; i <= 96; i++)
+                if (!File.Exists(Path.Combine(root, $"2-{cam}-{i}.png"))) return false;
         return true;
     }
 

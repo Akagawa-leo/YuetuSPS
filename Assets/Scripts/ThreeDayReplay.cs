@@ -70,6 +70,7 @@ public partial class ThreeDayReplay : MonoBehaviour
     public SiteCrackMesh FixedCrackMesh => fixedCrackMesh;
     public ReplayGrowth.Key[] FixedWater {get; private set;}
     SiteCrackMesh fixedCrackMesh;
+    public bool SuppressFixedDefects {get; set;}
     public float VisibleFraction => fraction;
     public static readonly bool Soak = Long ||
         Array.IndexOf(Environment.GetCommandLineArgs(),"-soak30")>=0;
@@ -145,7 +146,7 @@ public partial class ThreeDayReplay : MonoBehaviour
         day = 1 + (int)(t / ReplayGrowth.Day);
         // Days 3..30 share a patrol schedule.
         var state = data.days[Math.Min(day,3)-1];
-        if (FixedCrack!=null)
+        if (FixedCrack!=null && !SuppressFixedDefects)
         {
             fraction=ReplayGrowth.At(FixedCrack,t);
             if (fixedCrackMesh)

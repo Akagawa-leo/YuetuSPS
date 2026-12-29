@@ -69,10 +69,20 @@ def detect(model, index, raw, side=None, frame=0, run="legacy"):
                        and b["y"] <= cy <= b["y"]+b["h"] for b in boxes):
                 boxes.append(box)
     registered=False
+    reg_status="no_reference"
+    reg_error=-1.0
+    reg_shift=0
+    change_masks=None
     if hasattr(model,"wall_reference"):
-        changes=model.wall_reference.detect(bgr[50:490,280:680])
+        changes,reg_info,change_masks=model.wall_reference.detect_with_info(bgr[50:490,280:680])
+        reg_status=reg_info["status"]
+        reg_error=float(reg_info["error"])
+        reg_shift=int(reg_info["dx"])
         if changes is not None:
             registered=True
+            for b in boxes:
+                b["changePx"]=model.wall_reference.count_change_pixels(
+                    change_masks,b["label"],b["x"],b["y"],b["w"],b["h"])
             for change in changes:
                 for b in boxes:
                     if change["label"]!=b["label"]:
@@ -83,7 +93,14 @@ def detect(model, index, raw, side=None, frame=0, run="legacy"):
                         change["support"]=b["method"]
                         break
             boxes.extend(changes)
-    result=dict(channel=index,camera=camera,sample=sample,tiles=tiles,boxes=boxes,cached=False,registered=registered)
+        else:
+            for b in boxes:
+                b["changePx"]=-1
+    else:
+        for b in boxes:
+            b["changePx"]=-1
+    result=dict(channel=index,camera=camera,sample=sample,tiles=tiles,boxes=boxes,cached=False,
+                registered=registered,regStatus=reg_status,regError=reg_error,regShift=reg_shift)
     if cache is not None:
         if len(cache)>=384:
             cache.pop(next(iter(cache)))
@@ -124,8 +141,11 @@ def main():
             model.joint.tile_memo={}
     if "--wall-reference" in sys.argv:
         from wall_change import WallReference
-        for i in (1,2):
-            models[i].wall_reference=WallReference(i)
+        if WallReference.is_available():
+            for i in (1,2):
+                models[i].wall_reference=WallReference(i)
+        else:
+            print("WALL_REFERENCE unavailable; falling back to conservative rules",file=sys.stderr,flush=True)
     stream = sys.stdin.buffer
     with ThreadPoolExecutor(max_workers=3) as pool:
         while True:

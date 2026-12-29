@@ -12,11 +12,19 @@ public sealed partial class PatrolDetection : MonoBehaviour
     [Serializable] public class Box
     {
         public string label,gate,wall,method,support;
+        public string status,reason;
         public float score;
-        public int x,y,w,h;
+        public int x,y,w,h,changePx,confirmFrames;
         public Vector3 point;
     }
-    [Serializable] public class FeedResult { public int channel,tiles; public bool cached,registered; public string camera,sample; public Box[] boxes; }
+    [Serializable] public class FeedResult
+    {
+        public int channel,tiles,regShift;
+        public bool cached,registered;
+        public float regError;
+        public string camera,sample,regStatus;
+        public Box[] boxes;
+    }
     [Serializable] public class Result
     {
         public int frame;
@@ -59,10 +67,19 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public string Failure {get;private set;}
     public bool Running {get;private set;}
     public bool Boxes=true;
+    public bool DebugCandidates=false;
     public Sample Latest {get;private set;}
     public string LastFolder {get;private set;}
     public bool Saving => stopping;
-    public string Root => Path.GetFullPath(Path.Combine(Application.dataPath,
+    readonly PatrolConfirmation confirmation = new PatrolConfirmation();
+    static string CustomRootArg()
+    {
+        var args=Environment.GetCommandLineArgs();
+        int idx=Array.IndexOf(args,"-patrolRoot");
+        return idx>=0 && idx+1<args.Length ? args[idx+1] : null;
+    }
+    public string Root => !string.IsNullOrEmpty(CustomRootArg()) ? Path.GetFullPath(CustomRootArg()) :
+        Path.GetFullPath(Path.Combine(Application.dataPath,
         Array.IndexOf(Environment.GetCommandLineArgs(),"-perfValidation")>=0?"../LocalData/Perf/验证记录/"+RandomMonth.Key:
         Array.IndexOf(Environment.GetCommandLineArgs(),"-perfReview")>=0?"../LocalData/Perf/Review":Application.isBatchMode?
         (RandomMonth.Active?"../LocalData/验证记录/"+RandomMonth.Key:ThreeDayReplay.Long?"../LocalData/验证记录/Long30":Joint?"../LocalData/验证记录/JointV2":
@@ -124,15 +141,18 @@ public sealed partial class PatrolDetection : MonoBehaviour
     {
         if(Running) return;
         Failure=null; notice=""; Latest=null; cost=0;
+        confirmation.Clear();
         try
         {
             var folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../Detection"));
             var python=ResolvePython(folder);
             if(string.IsNullOrEmpty(python)||!File.Exists(Path.Combine(folder,"best.onnx"))||!File.Exists(Path.Combine(folder,"yolo_worker.py")))
                 throw new FileNotFoundException("缺少 Python 环境（请配置 .venv 或 YUETU_PYTHON）或 Detection/best.onnx");
+            // D01: Unified reference library loading across interactive, batch, fixed, and random entrypoints.
+            bool disableRef=Array.IndexOf(Environment.GetCommandLineArgs(),"-noWallReference")>=0;
             string args=Joint?" --joint":Calibrated?" --ttd":"";
             if(Joint && ThreeDayReplay.Long)args+=" --memo";
-            if(Joint && (RandomMonth.Active || (!Application.isBatchMode && ReferenceReady(folder))))
+            if(Joint && !disableRef && ReferenceReady(folder))
                 args+=" --wall-reference";
             var start=new ProcessStartInfo(python,"-B -u yolo_worker.py"+args){
                 WorkingDirectory=folder,UseShellExecute=false,CreateNoWindow=true,
@@ -156,6 +176,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         stopping=false;phase=Phase.Idle;
         trigger=Latest=stationary=null;
         evidenceJob=null;
+        confirmation.Clear();
         ReleaseWorker();
     }
     void ReleaseWorker()
@@ -193,6 +214,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
     public void Invalidate()
     {
         Latest=null;
+        confirmation.Clear();
         if(pending!=null) pending.frame=-1;
     }
     // Limit motion to the next sampling point while an inference batch is outstanding.
@@ -255,22 +277,11 @@ public sealed partial class PatrolDetection : MonoBehaviour
                         var f=result.feeds[i];
                         if(Joint && (f.camera!=Names[i] || f.sample!=Names[i]+"-"+pending.frame || f.tiles!=1))
                             throw new IOException("Missing or mismatched V2 sample");
-                        foreach(var box in result.feeds[i].boxes)
-                        {
-                            PatrolWall.Classify(pending,i,box);
-                            // Registered changes arbitrate stops. Preserve all network candidates in the log.
-                            if(RandomMonth.Active && (i==0 || f.registered))
-                            {
-                                if(box.method!="wall-change" && (box.gate=="wall" || box.gate=="weak"))
-                                    box.gate="candidate";
-                            }
-                            else if(ThreeDayReplay.Long && !stopping && PatrolWall.RepeatedCrack(Latest,pending,i,box))
-                                box.gate="wall";
-                        }
-
                     }
-                    if(Joint && Application.isBatchMode) Debug.Log("JOINT_FRAME "+JsonUtility.ToJson(result));
+                    // D01/D02/D03/D04: Unified sample evaluation across interactive, batch, fixed, and random modes.
                     pending.result=result;
+                    PatrolWall.EvaluateSample(pending,confirmation,stopping);
+                    if(Joint && Application.isBatchMode) Debug.Log("JOINT_FRAME "+JsonUtility.ToJson(result));
                     pending.detectedAt=Time.realtimeSinceStartupAsDouble;
                     // Skip cold model loading and intentional stationary rechecks.
                     if(Latest!=null && !stopping)
@@ -312,6 +323,14 @@ public sealed partial class PatrolDetection : MonoBehaviour
         }
         File.WriteAllText(Path.Combine(dir,name+".json"),JsonUtility.ToJson(s,true));
     }
+    static string FormatRegStatus(FeedResult left, FeedResult right)
+    {
+        string Label(FeedResult f) => f == null ? "无" :
+            f.regStatus == "registered_change" ? "有变化" :
+            f.regStatus == "registered_clean" ? "干净" :
+            f.regStatus == "registration_failed" ? "配准失败" : "无参考";
+        return $"空墙配准  左:{Label(left)}  右:{Label(right)}";
+    }
     public void Controls()
     {
         StopPanel();
@@ -319,6 +338,7 @@ public sealed partial class PatrolDetection : MonoBehaviour
         if(GUILayout.Button(Running?"关闭 YOLO":"开启 YOLO"))
         { if(Running) End();else Begin(); }
         Boxes=GUILayout.Toggle(Boxes,"候选框");
+        DebugCandidates=GUILayout.Toggle(DebugCandidates,"调试原始框");
         if(Running && GUILayout.Button("停车留图")) StopAndSave();
         GUILayout.EndHorizontal();
         if(Failure!=null) GUILayout.Label(Failure);
@@ -327,7 +347,15 @@ public sealed partial class PatrolDetection : MonoBehaviour
         else
         {
             var r=Latest.result;
-            GUILayout.Label($"病害候选  前 {r.feeds[0].boxes.Length}  左 {r.feeds[1].boxes.Length}  右 {r.feeds[2].boxes.Length}   ·   {r.ms:F0} ms");
+            int confirmedCount=0,pendingCount=0,excludedCount=0;
+            foreach(var fd in r.feeds) if(fd?.boxes!=null) foreach(var b in fd.boxes)
+            {
+                if(b.status==PatrolWall.StatusConfirmed) confirmedCount++;
+                else if(b.status==PatrolWall.StatusPending) pendingCount++;
+                else excludedCount++;
+            }
+            GUILayout.Label($"已确认 {confirmedCount}  待复核 {pendingCount}  已排除 {excludedCount}   ·   {r.ms:F0} ms");
+            GUILayout.Label(FormatRegStatus(r.feeds[1],r.feeds[2]));
             GUILayout.Label(stopping || (notice!="" && !replay.Playing)?notice:
                 $"帧 #{r.frame}   {Latest.metres:F2} m   YOLO {r.threshold:F2}"+(Joint?" + V2 复核 + TTD":Calibrated?" + TTD 分割":""));
         }
@@ -337,14 +365,20 @@ public sealed partial class PatrolDetection : MonoBehaviour
         var cam=rig.Feed(i);
         GUI.DrawTexture(rect,cam.targetTexture);
         if(!Running || Latest==null || !Boxes) return;
+        // D05: Never display stale boxes across day switch, rewind/seek, or expired pause timestamps.
+        if(Latest.day!=replay.Day || Math.Abs(Latest.seconds-replay.Seconds)>Interval+0.05) return;
         var pose=Latest.poses[i];
         bool moved=(cam.transform.position-pose.position).sqrMagnitude>.000001f;
-        if(moved && (Latest.day!=replay.Day || Math.Abs(Latest.seconds-replay.Seconds)>Interval+.001))return;
+        if(moved && (cam.transform.position-pose.position).sqrMagnitude>4f) return;
         var old=GUI.color;
-        GUI.color=new Color(1,.78f,.12f);
         foreach(var box in Latest.result.feeds[i].boxes)
         {
-            GUI.color=box.gate=="wall"?new Color(1,.78f,.12f):new Color(.65f,.74f,.8f,.65f);
+            bool isConfirmed=box.status==PatrolWall.StatusConfirmed || (string.IsNullOrEmpty(box.status) && box.gate=="wall");
+            bool isPending=box.status==PatrolWall.StatusPending || (string.IsNullOrEmpty(box.status) && box.gate=="weak");
+            // D05: Default view highlights confirmed targets only; raw pending/excluded candidates visible in debug mode.
+            if(!isConfirmed && !DebugCandidates) continue;
+            GUI.color=isConfirmed?new Color(1f,.78f,.12f,1f):
+                isPending?new Color(.32f,.82f,.98f,.78f):new Color(.62f,.68f,.74f,.45f);
             float x=rect.x+box.x*rect.width/960,y=rect.y+box.y*rect.height/540;
             float w=box.w*rect.width/960,h=box.h*rect.height/540;
             // Project the measured wall point, keeping evidence in capture coordinates.
@@ -357,14 +391,16 @@ public sealed partial class PatrolDetection : MonoBehaviour
                 y=rect.y+(1-uv.y)*rect.height-h*.5f;
                 if(x<rect.x || x+w>rect.xMax || y<rect.y || y+h>rect.yMax)continue;
             }
-            GUI.DrawTexture(new Rect(x,y,w,2),Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(x,y+h-2,w,2),Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(x,y,2,h),Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(x+w-2,y,2,h),Texture2D.whiteTexture);
+            float thickness=isConfirmed?2f:1.5f;
+            GUI.DrawTexture(new Rect(x,y,w,thickness),Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(x,y+h-thickness,w,thickness),Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(x,y,thickness,h),Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(x+w-thickness,y,thickness,h),Texture2D.whiteTexture);
             string kind=box.label=="seepage"?"疑似渗水":box.method=="fine-line"?"细线":"裂缝";
             if(box.method=="ttd-sim") kind="TTD "+kind;
             if(box.method=="v2-strict") kind="V2 "+kind;
-            GUI.Label(new Rect(Mathf.Min(x,rect.xMax-105),Mathf.Max(y-19,rect.y),105,21),kind+" "+box.score.ToString("F2"));
+            string tag=isConfirmed?"":isPending?" [待复核]":" [已排除]";
+            GUI.Label(new Rect(Mathf.Min(x,rect.xMax-145),Mathf.Max(y-19,rect.y),145,21),kind+" "+box.score.ToString("F2")+tag);
         }
         GUI.color=old;
     }

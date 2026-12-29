@@ -73,6 +73,26 @@ public static class PerfReview
         System.IO.Directory.CreateDirectory(ai.Root);
         System.IO.File.WriteAllBytes(System.IO.Path.Combine(ai.Root,"Dashboard.png"),image.EncodeToPNG());
         UnityEngine.Object.Destroy(image);
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-d05Capture")>=0)
+        {
+            // Capture real interactive UI showing confirmed-only default vs debug 3-state display at C001 (16m).
+            replay.Show(3,0);
+            replay.Seek(2*ReplayGrowth.Day + 16.0/InspectionRig.Speed);
+            ai.Invalidate();
+            double waitUntil=Now+10;
+            while(ai.Latest==null && Now<waitUntil) yield return null;
+            ai.DebugCandidates=false;
+            yield return new WaitForEndOfFrame();
+            var shotDef=ScreenCapture.CaptureScreenshotAsTexture();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(ai.Root,"d05-default-confirmed.png"),shotDef.EncodeToPNG());
+            UnityEngine.Object.Destroy(shotDef);
+            ai.DebugCandidates=true;
+            yield return new WaitForEndOfFrame();
+            var shotDbg=ScreenCapture.CaptureScreenshotAsTexture();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(ai.Root,"d05-debug-three-states.png"),shotDbg.EncodeToPNG());
+            UnityEngine.Object.Destroy(shotDbg);
+            ai.DebugCandidates=false;
+        }
         rig.Leave();
         EditorApplication.Exit(ok?0:2);
     }

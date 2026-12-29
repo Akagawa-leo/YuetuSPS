@@ -1,28 +1,86 @@
 """Regression checks using only captured images and the clean reference library."""
+from pathlib import Path
 import unittest
-from wall_change import REF,WallReference,read_image
+from wall_change import REF, WallReference, read_image
+
 
 class TestReference(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.models={c:WallReference(c) for c in (1,2)}
+        cls.models = {c: WallReference(c) for c in (1, 2)}
 
     def test_clean(self):
         for model in self.models.values():
             for f in model.frames:
-                self.assertEqual(model.detect(f),[])
+                boxes, info, _ = model.detect_with_info(f)
+                self.assertEqual(boxes, [])
+                self.assertEqual(info["status"], "registered_clean")
+                self.assertEqual(info["dx"], 0)
 
     def test_unknown_view(self):
         for model in self.models.values():
-            self.assertIsNone(model.detect(model.frames[0]*0))
+            boxes, info, _ = model.detect_with_info(model.frames[0] * 0)
+            self.assertIsNone(boxes)
+            self.assertEqual(info["status"], "registration_failed")
+
+    def test_missing_reference_dir(self):
+        self.assertFalse(WallReference.is_available(REF.parent / "_nonexistent_wall_ref_for_test"))
+        self.assertTrue(WallReference.is_available())
 
     def test_side_views(self):
         # Calibration probe, separate from the 82631 evaluation run.
-        folder=REF.parent/'验证记录'/'Random30-73127-12'/'probe'
-        for camera,i,label in [(1,60,'crack'),(1,75,'seepage'),(2,61,'crack'),(2,41,'seepage')]:
-            image=read_image(folder/f'30-{camera}-{i}.png')
-            boxes=self.models[camera].detect(image)
-            self.assertTrue(any(b['label']==label and abs(b['x']+b['w']/2-480)<=56 for b in boxes))
+        folder = REF.parent / "验证记录" / "Random30-73127-12" / "probe"
+        if not folder.is_dir():
+            self.skipTest("Optional calibration probe folder not present")
+        for camera, i, label in [(1, 60, "crack"), (1, 75, "seepage"), (2, 61, "crack"), (2, 41, "seepage")]:
+            image = read_image(folder / f"30-{camera}-{i}.png")
+            boxes = self.models[camera].detect(image)
+            self.assertTrue(any(b["label"] == label and abs(b["x"] + b["w"] / 2 - 480) <= 56 for b in boxes))
 
-if __name__=='__main__':
+    def test_shifted_field_samples(self):
+        # D04/D07: off-grid non-half-metre captures from live interactive patrol (forward and returning).
+        snap = REF.parent / "D01-D08" / "baseline-20261229" / "field_stops"
+        if not snap.is_dir():
+            self.skipTest("Field snapshot not present")
+        # Front camera view must fail side-wall registration cleanly.
+        front_roi = read_image(snap / "20261229-105532-585-2fc33e8e" / "trigger-Front.png")[50:490, 280:680]
+        boxes, info, _ = self.models[2].detect_with_info(front_roi)
+        self.assertIsNone(boxes)
+        self.assertEqual(info["status"], "registration_failed")
+
+        # Clean off-grid vertical ring-joint stops must register cleanly with zero wall-change false positives.
+        clean_stops = [
+            "20261229-105532-585-2fc33e8e",
+            "20261229-105556-336-f9dfb7ac",
+            "20261229-105608-141-0ebf4990",
+            "20261229-105613-694-f1f90a27",
+            "20261229-105619-350-a614257e",
+            "20261229-105633-336-8663ee54",
+            "20261229-105635-778-5d5e5c27",
+            "20261229-105639-419-6f971978",
+            "20261229-105642-512-e7b5bd4a",
+        ]
+        for sid in clean_stops:
+            for ch, cname in ((1, "Left"), (2, "Right")):
+                roi = read_image(snap / sid / f"trigger-{cname}.png")[50:490, 280:680]
+                boxes, info, _ = self.models[ch].detect_with_info(roi)
+                self.assertEqual(boxes, [], f"Unexpected wall-change on {sid} {cname}: {boxes}")
+                self.assertEqual(info["status"], "registered_clean", f"Failed registration on {sid} {cname}: {info}")
+
+        # Real C001 crack on shifted return stop 105629 must register and detect the crack on both trigger & stopped.
+        for kind in ("trigger", "stopped"):
+            roi = read_image(snap / "20261229-105629-075-02855d0e" / f"{kind}-Right.png")[50:490, 280:680]
+            boxes, info, _ = self.models[2].detect_with_info(roi)
+            self.assertEqual(info["status"], "registered_change")
+            self.assertTrue(any(b["label"] == "crack" and b["score"] >= 0.8 for b in boxes), f"Missed C001 on {kind}")
+
+        # Real CL-001 hairline crack on 105544 must show genuine dark change pixels inside the ttd-sim box.
+        roi_cl = read_image(snap / "20261229-105544-527-a911e46f" / "trigger-Right.png")[50:490, 280:680]
+        _, info_cl, masks_cl = self.models[2].detect_with_info(roi_cl)
+        self.assertIn(info_cl["status"], ("registered_clean", "registered_change"))
+        px = WallReference.count_change_pixels(masks_cl, "crack", 369, 188, 8, 55)
+        self.assertGreaterEqual(px, 10)
+
+
+if __name__ == "__main__":
     unittest.main()

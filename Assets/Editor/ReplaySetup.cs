@@ -122,6 +122,13 @@ public static class ReplaySetup
                     EditorApplication.Exit(0);
                     return;
                 }
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-d08Mode") >= 0)
+                {
+                    if (!D08PatrolSuite.Tick(replay)) return;
+                    SessionState.SetBool(CheckKey, false);
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkUnified") >= 0)
                 {
                     if (!UnifiedIntegrationCheck.Tick(replay)) return;

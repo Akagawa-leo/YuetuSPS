@@ -7,8 +7,8 @@ public sealed partial class PatrolDetection
 {
     [Serializable] public class StopRecord
     {
-        public string id,experiment;
-        public int day,triggerFrame,stationaryFrame,checkRetries,saveRetries;
+        public string id,experiment,triggerReason,regStatus;
+        public int day,triggerFrame,stationaryFrame,checkRetries,saveRetries,confirmFrames;
         public bool automatic,returning;
         public double capturedAt,detectedAt,requestedAt,stationaryAt,checkedAt,savedAt,resumedAt;
         public float triggerMetres,stationaryMetres;
@@ -45,13 +45,14 @@ public sealed partial class PatrolDetection
         if(key==session) return;
         session=key;
         ledger=new WallLedger();
+        confirmation.Clear();
         Archive=new PatrolArchive(key);
         StopCount=DuplicateCount=0;
         Recent=null;Status="";
         if(replay.Bridge) replay.Bridge.ResetSession(key);
         // A locked configuration can be reopened in another Play session.
         if(!GetComponent<WallPlacement>().Locked || !Directory.Exists(Root)) return;
-        Archive.Restore(Root,entry=>{ledger.Commit(entry.observations);StopCount++;});
+        Archive.Restore(Root,entry=>{ledger.Commit(entry.observations.FindAll(o=>o.confirmed));StopCount++;});
     }
 
     void Evaluate(Sample s)
@@ -72,7 +73,17 @@ public sealed partial class PatrolDetection
         brakeFrame=Time.frameCount;
         trigger=source; stationary=null; stopping=true;
         if(pending!=null) pending.frame=-1;
+        string trigReason=auto && hits!=null && hits.Count>0 ? (hits[0].reason ?? hits[0].box?.reason ?? "") : "manual";
+        int trigConfirm=auto && hits!=null && hits.Count>0 ? hits[0].confirmFrames : 0;
+        string trigReg="";
+        if(source?.result?.feeds!=null && hits!=null && hits.Count>0)
+        {
+            int ch=hits[0].channel;
+            if(ch>=0 && ch<source.result.feeds.Length && source.result.feeds[ch]!=null)
+                trigReg=source.result.feeds[ch].regStatus ?? (source.result.feeds[ch].registered?"registered":"unregistered");
+        }
         record=new StopRecord{automatic=auto,experiment=session,day=replay.Day,observations=hits,
+            triggerReason=trigReason,regStatus=trigReg,confirmFrames=trigConfirm,
             id=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,8),
             requestedAt=issued,returning=rig.Returning,stationaryMetres=brakeZ};
         destination=Path.Combine(Root,record.id);
@@ -141,7 +152,14 @@ public sealed partial class PatrolDetection
         Directory.Move(staging,destination);
         Archive.Publish(batch,destination);
         LastFolder=destination;
-        if(record.automatic){ledger.Commit(record.observations);StopCount++;}
+        if(record.automatic)
+        {
+            // D06: Failed stationary rechecks still count as actual stops and stay in review archive,
+            // but only confirmed observations commit into the daily dedup ledger.
+            ledger.Commit(record.observations.FindAll(o=>o.confirmed));
+            StopCount++;
+            confirmation.Clear();
+        }
         Recent=record;
         notice="三路照片与框已保存";
         Status=record.automatic?"已保存 · 准备恢复行驶":"手动停车 · 已保存";
