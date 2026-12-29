@@ -25,20 +25,21 @@ public sealed partial class WallPlacement
     void Apply(Item r, double t)
     {
         float f = At(r.growth,t);
+        float sz = r.sizeScale > 0.05f ? r.sizeScale : 1f;
         if (r.graphic.activeSelf != (f>0)) r.graphic.SetActive(f>0);
-        Vector3 crackCentre = r.position + .035f*r.normal + r.graphic.transform.up*((1-r.growth[0].fraction)*.5f);
+        Vector3 crackCentre = r.position + .035f*r.normal + r.graphic.transform.up*((1-r.growth[0].fraction)*(.5f*sz));
         if (f>0)
         {
-            if (r.type == types[1]) r.graphic.transform.localScale = new Vector3(.88f,.75f,1)*Mathf.Sqrt(f);
+            if (r.type == types[1]) r.graphic.transform.localScale = new Vector3(.88f*sz,.75f*sz,1)*Mathf.Sqrt(f);
             else
             {
                 // Keep the centre of the initial segment on the user's hit.
                 if (r.crackMesh && r.morphology != null)
-                    r.crackMesh.Render(t, crackCentre, .33f, 1f, f);
+                    r.crackMesh.Render(t, crackCentre, .33f*sz, 1f*sz, f);
                 else
                 {
                     mask ??= new MaterialPropertyBlock();
-                    Reveal(r.main,mask,crackCentre,.33f,1,f);
+                    Reveal(r.main,mask,crackCentre,.33f*sz,1f*sz,f);
                 }
             }
         }
@@ -50,12 +51,12 @@ public sealed partial class WallPlacement
             if (r.seepageMesh && r.coupling != null && r.coupling.enabled)
             {
                 bool sideWall = Mathf.Abs(r.normal.y) <= .8f;
-                r.seepageMesh.Render(t, crackCentre, .33f, 1f, w, new Vector3(.88f, .75f, 1f), r.normal, r.crackMesh, sideWall);
+                r.seepageMesh.Render(t, crackCentre, .33f*sz, 1f*sz, w, new Vector3(.88f*sz, .75f*sz, 1f), r.normal, r.crackMesh, sideWall);
             }
             else
             {
                 float scale = Mathf.Sqrt(w);
-                r.damp.transform.localScale = new Vector3(.88f,.75f,1)*scale;
+                r.damp.transform.localScale = new Vector3(.88f*sz,.75f*sz,1)*scale;
                 r.damp.transform.position = r.position + r.normal * .029f;
             }
         }
@@ -116,6 +117,31 @@ public sealed partial class WallPlacement
             GUI.Label(new Rect(x,y-21,140,21),r.id+" "+r.type);
             GUI.color=old;
         }
+        DrawPreviewOverlay();
+    }
+
+    public void DrawPreviewOverlay()
+    {
+        if (!hasPreviewMarker || Event.current.type != EventType.Repaint || !replay || !replay.lens) return;
+        var camera = replay.lens;
+        var vp = camera.WorldToViewportPoint(previewWorldPos);
+        if (vp.z <= 0 || vp.x < 0 || vp.x > 1 || vp.y < 0 || vp.y > 1) return;
+        float sx = vp.x * Screen.width;
+        float sy = (1f - vp.y) * Screen.height;
+        float half = 28f;
+        var old = GUI.color;
+        GUI.color = new Color(0.32f, 0.86f, 1f, 0.95f);
+        GUI.DrawTexture(new Rect(sx - half, sy - half, half * 2, 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(sx - half, sy + half - 2, half * 2, 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(sx - half, sy - half, 2, half * 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(sx + half - 2, sy - half, 2, half * 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(sx - 8, sy - 1, 16, 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(sx - 1, sy - 8, 2, 16), Texture2D.whiteTexture);
+        GUI.color = new Color(0.05f, 0.11f, 0.22f, 0.9f);
+        GUI.DrawTexture(new Rect(sx - 110, sy - half - 26, 260, 22), Texture2D.whiteTexture);
+        GUI.color = new Color(0.62f, 0.92f, 1f, 1f);
+        GUI.Label(new Rect(sx - 104, sy - half - 26, 250, 22), previewMarkerLabel);
+        GUI.color = old;
     }
     public bool NearOnset(double t)
     {

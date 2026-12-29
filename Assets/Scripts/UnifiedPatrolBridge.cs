@@ -335,9 +335,33 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
 
             if(replay.Month!=null)
             {
+                var seenIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach(var site in replay.Month.sites)
+                {
+                    seenIds.Add(site.id);
                     if(site.FirstVisible<=(day-1)*ReplayGrowth.Day)
                         AddTarget(site.id,site.category,site.z,site.FirstVisible,site);
+                }
+                if (placement && placement.Locked && placement.PatrolKey == entry.experiment)
+                {
+                    foreach (var item in placement.Items)
+                    {
+                        if (seenIds.Contains(item.id)) continue;
+                        void ManualCoexist(string id, bool wet, ReplayGrowth.Key[] track)
+                        {
+                            if (track == null || track.Length == 0 || track[0].second > (day - 1) * ReplayGrowth.Day) return;
+                            var target = new RandomMonth.Site
+                            {
+                                wall = item.wall == "左墙" ? "left" : item.wall == "顶部" ? "crown" : "right",
+                                height = item.position.y,
+                                size = wet ? .75f : 1f
+                            };
+                            AddTarget(id, wet ? "water" : "crack", item.metres, track[0].second, target);
+                        }
+                        ManualCoexist(item.id, item.type == "渗水", item.growth);
+                        ManualCoexist(item.id + "-wet", true, item.seepage);
+                    }
+                }
                 continue;
             }
             // Include locked manual sites only in their own experiment, never in detector inputs.

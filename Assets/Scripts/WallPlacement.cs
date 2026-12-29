@@ -11,6 +11,7 @@ public sealed partial class WallPlacement : MonoBehaviour
     {
         public string id, type, wall;
         public float metres, heightOrX;
+        public float sizeScale = 1f;
         public int firstDay;
         public ReplayGrowth.Key[] growth, seepage;
         public SiteEvolution.Morphology morphology;
@@ -49,10 +50,29 @@ public sealed partial class WallPlacement : MonoBehaviour
     static readonly string[] types = {"裂缝", "渗水"};
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     int side, kind, first = 1;
+    float sizeScale = 1f;
     bool picking, confirming;
     string z = "18", offset = "3.2", message = InitialHint;
     Vector2 scroll;
     float end;
+    public float CurrentSizeScale => sizeScale;
+    public void SetSizeScale(float scale)
+    {
+        if (!Locked) sizeScale = Mathf.Clamp(scale, 0.5f, 2.0f);
+    }
+    public bool CanUndoLastAdd => !Locked && config.items.Count > 0 && !string.IsNullOrEmpty(lastAddedId) &&
+        config.items[config.items.Count - 1].id == lastAddedId;
+    string lastAddedId = "";
+    Vector3 previewWorldPos;
+    bool hasPreviewMarker;
+    string previewMarkerLabel = "";
+    public void ClearPreviewMarker() { hasPreviewMarker = false; previewMarkerLabel = ""; }
+    public void SetPreviewMarker(Vector3 worldPos, string label)
+    {
+        previewWorldPos = worldPos;
+        previewMarkerLabel = label ?? "";
+        hasPreviewMarker = true;
+    }
 
     void Awake()
     {
@@ -115,7 +135,8 @@ public sealed partial class WallPlacement : MonoBehaviour
             return Fail("坐标超界或被设备遮挡，请调整位置");
         if (!preview) return Add(s, Round(m), Round(h), hit);
         Focus(hit.point, s);
-        message = "镜头已对准该点，尚未添加";
+        SetPreviewMarker(hit.point + hit.normal * 0.04f, $"预览位置 · {types[kind]} · {sides[(int)s]} {F(Round(m))}m (第 {first} 天)");
+        message = "镜头已对准预览位置，尚未添加到方案";
         return true;
     }
 
@@ -128,11 +149,14 @@ public sealed partial class WallPlacement : MonoBehaviour
                 return Fail("同一位置已有此类病害");
         var item = new Item { id = "M" + config.nextId++.ToString("000"), type = types[kind],
             wall = sides[(int)s], firstDay = Mathf.Clamp(first, 1, PlanDays), metres = m, heightOrX = h,
+            sizeScale = Mathf.Clamp(sizeScale, 0.5f, 2.0f),
             position = hit.point, normal = hit.normal };
         try { SetTracks(item, kind == 0 && delayed, PlanDays); }
         catch (Exception ex) { Debug.LogException(ex); return Fail("求解失败，请检查 Node 与算法文件"); }
         PreviewDay(item.firstDay);
         config.items.Add(item);
+        lastAddedId = item.id;
+        ClearPreviewMarker();
         draftKey=Guid.NewGuid().ToString("N");
         Draw(item);
         message = item.id + " 已添加 · " + item.wall + " " + F(m) + " m";
@@ -199,9 +223,19 @@ public sealed partial class WallPlacement : MonoBehaviour
         Destroy(item.graphic);
         if (item.damp) { item.damp.gameObject.SetActive(false); Destroy(item.damp.gameObject); }
         config.items.RemoveAt(i);
+        if (item.id == lastAddedId) lastAddedId = "";
         draftKey=Guid.NewGuid().ToString("N");
         message = item.id + " 已移除";
         return true;
+    }
+
+    public bool UndoLastAdd()
+    {
+        if (!CanUndoLastAdd) return false;
+        string removedId = lastAddedId;
+        bool ok = Remove(config.items.Count - 1);
+        if (ok) message = $"已撤销刚刚添加的 {removedId}。";
+        return ok;
     }
     public bool Confirm(string folder)
     {
@@ -236,16 +270,17 @@ public sealed partial class WallPlacement : MonoBehaviour
         return LoadFromFile(paths[paths.Length - 1]);
     }
 
-    public bool LoadFromFile(string path)
+    public bool LoadFromFile(string path, bool allowReplaceLocked = false)
     {
-        if (Locked || Count != 0) return false;
+        if (Count > 0 && !Locked) return Fail("当前有未保存的手动草稿，为避免丢失未覆盖；请先保存或放弃草稿。");
+        if (Locked && !allowReplaceLocked) return false;
         try
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return Fail("找不到对应的配置文件");
             var loaded = JsonUtility.FromJson<Config>(File.ReadAllText(path));
-            if (loaded == null || string.IsNullOrEmpty(loaded.experiment) || loaded.items == null)
+            if (loaded == null || loaded.items == null)
                 return Fail("配置格式无效");
-            bool migrate=false;
+            bool migrate = string.IsNullOrEmpty(loaded.experiment);
             int requiredEnd = replay ? replay.PlanEndTime : ThreeDayReplay.EndTime;
             bool Same(ReplayGrowth.Key[] a,ReplayGrowth.Key[] b)
             {
@@ -259,8 +294,9 @@ public sealed partial class WallPlacement : MonoBehaviour
                 int index = Array.IndexOf(sides,item.wall);
                 if (index < 0 || Array.IndexOf(types,item.type) < 0 || item.firstDay < 1 || item.firstDay > PlanDays ||
                     !Resolve((Surface)index,item.metres,item.heightOrX,out var hit) ||
-                    Vector3.Distance(hit.point,item.position) > .02f)
+                    (item.position.sqrMagnitude > 0.0001f && Vector3.Distance(hit.point,item.position) > .02f))
                     return Fail("配置与当前隧道或周期不匹配");
+                if (item.sizeScale <= 0.05f) item.sizeScale = 1f;
                 item.position = hit.point;
                 item.normal = hit.normal;
                 if (loaded.evolution!="site-v1" || item.growth == null || item.growth.Length == 0 ||
@@ -287,15 +323,47 @@ public sealed partial class WallPlacement : MonoBehaviour
                     (item.type != types[0] || !ReplayGrowth.Valid(item.seepage,start))))
                     return Fail("演化时间或比例无效");
             }
+            if (Locked && allowReplaceLocked) ClearAll(resetKey: false);
             if(migrate) loaded.experiment=null;
             config = loaded;
-            SavedConfigPath = migrate ? null : path;
+            SavedConfigPath = migrate ? null : Path.GetFullPath(path);
+            lastAddedId = "";
             foreach (var item in config.items) Draw(item);
             picking = confirming = false;
-            message = migrate ? "已用新算法重算为草稿，请重新锁定。原文件保留。" : "已读入最近一次锁定的配置";
+            ClearPreviewMarker();
+            message = migrate ? "已按当前算法重算为草稿，请点击「保存并使用」。原文件保留。" : "已恢复选定的手动布置。";
+            if (!migrate && replay) replay.OnManualConfigConfirmed(config.experiment, SavedConfigPath);
             return true;
         }
         catch (Exception ex) { return Fail("读取失败 · " + ex.Message); }
+    }
+
+    public bool LoadFromValidatedImport(string path, out string error)
+    {
+        if (Count > 0 && !Locked)
+        {
+            error = "当前存在未保存的手动草稿，请先「保存并使用」或放弃草稿后再恢复。";
+            message = error;
+            return false;
+        }
+        if (!PlanFileImporter.ValidateFile(path, PlanDays, (w, m, h) => Resolve((Surface)w, m, h, out _), out _, out error))
+        {
+            message = error;
+            return false;
+        }
+        bool ok = LoadFromFile(path, allowReplaceLocked: true);
+        error = ok ? "" : message;
+        return ok;
+    }
+
+    public void CopyToEditableDraft()
+    {
+        if (!Locked) return;
+        config.experiment = null;
+        SavedConfigPath = null;
+        lastAddedId = "";
+        draftKey = Guid.NewGuid().ToString("N");
+        message = "已复制为可编辑副本；原方案与历史巡检观测不受影响。";
     }
 
     public void ClearAll(bool resetKey = true)
@@ -307,6 +375,8 @@ public sealed partial class WallPlacement : MonoBehaviour
         }
         config = new Config();
         SavedConfigPath = null;
+        lastAddedId = "";
+        ClearPreviewMarker();
         if (resetKey) draftKey = Guid.NewGuid().ToString("N");
         picking = confirming = false;
         first = Mathf.Clamp(first, 1, PlanDays);

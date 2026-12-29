@@ -166,9 +166,10 @@ namespace Yuetu.Inspection
             GUILayout.BeginArea(new Rect(10,10,Screen.width-20,Screen.height-20), GUI.skin.box);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("巡检档案   /   双日照片对比");
-            if (onClose != null && GUILayout.Button("返回记录  Esc", ui?.Primary ?? GUI.skin.button, GUILayout.Width(140))) onClose();
+            GUILayout.Label("实拍归档对比   /   双日检测照片");
+            if (onClose != null && GUILayout.Button("返回记录与对比  Esc", ui?.Primary ?? GUI.skin.button, GUILayout.Width(156))) onClose();
             GUILayout.EndHorizontal();
+            GUILayout.Label("数据来源：小车巡检实拍归档观测（不修改原始记录）。", ui?.Caption ?? GUI.skin.label);
             scroll = GUILayout.BeginScrollView(scroll);
             if(choices!=null)
             {

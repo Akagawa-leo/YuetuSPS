@@ -51,6 +51,78 @@ public sealed class RandomMonth
         }
     }
 
+    public sealed class PreviewSummary
+    {
+        public int seed, totalCount, totalDays;
+        public int leftCount, rightCount, crackCount, waterCount;
+        public int minDay = 30, maxDay = 1;
+        public float minCrackHeight = float.MaxValue, maxCrackHeight;
+        public float minWaterWidth = float.MaxValue, maxWaterWidth;
+        public List<string> siteLines = new List<string>();
+    }
+
+    public static PreviewSummary ComputePreview(WallPlacement placement, int customSeed, int customCount, int days)
+    {
+        int runSeed = Math.Max(1, customSeed);
+        int runCount = Math.Clamp(customCount, 4, 20);
+        int runDays = Math.Clamp(days, 1, 30);
+        var summary = new PreviewSummary { seed = runSeed, totalCount = runCount, totalDays = runDays };
+        var placed = new List<(string wall, float z)>();
+        var random = new System.Random(runSeed);
+        float Range(float a, float b) => Mathf.Lerp(a, b, (float)random.NextDouble());
+        int offset = random.Next(4);
+        for (int i = 0; i < runCount; i++)
+        {
+            int type = (i + offset) % 4;
+            bool left = type < 2, wet = type % 2 == 1;
+            string wall = left ? "left" : "right";
+            bool ok = false;
+            for (int trial = 0; trial < 500; trial++)
+            {
+                float z = Range(3, 45), height = Range(3.10f, 3.94f);
+                if (i == 4 && placed.Count > 0) z = placed[0].z + (placed[0].z < 24 ? 1 : -1) * Range(1.35f, 1.65f);
+                if (placed.Exists(s => s.wall == wall && Mathf.Abs(s.z - z) < 1.3f)) continue;
+                if (placement && !placement.Resolve(left ? WallPlacement.Surface.Left : WallPlacement.Surface.Right, z, height, out _)) continue;
+                float w = wet ? Range(.94f, 1.42f) : Range(.48f, .76f);
+                float sz = wet ? Range(.92f, 1.33f) : Range(1.36f, 1.94f);
+                Range(wet ? -38 : -16, wet ? 38 : 16); // angle
+                Range(-.14f, .14f); // bend
+                Range(0, 6.28f); // phase
+                random.Next(2); // mirror
+                Range(.76f, .99f); // rate
+                int rawDay = i < 4 ? 0 : random.Next(5);
+                int rawHour = i < 4 ? 0 : random.Next(4, 10);
+                int clampedDay = runDays <= 1 ? 0 : Math.Min(rawDay, runDays - 1);
+                int appearDay = 1 + (i < 4 ? 0 : clampedDay);
+
+                placed.Add((wall, z));
+                if (left) summary.leftCount++; else summary.rightCount++;
+                if (wet)
+                {
+                    summary.waterCount++;
+                    summary.minWaterWidth = Mathf.Min(summary.minWaterWidth, w);
+                    summary.maxWaterWidth = Mathf.Max(summary.maxWaterWidth, w);
+                }
+                else
+                {
+                    summary.crackCount++;
+                    summary.minCrackHeight = Mathf.Min(summary.minCrackHeight, sz);
+                    summary.maxCrackHeight = Mathf.Max(summary.maxCrackHeight, sz);
+                }
+                summary.minDay = Math.Min(summary.minDay, appearDay);
+                summary.maxDay = Math.Max(summary.maxDay, appearDay);
+                summary.siteLines.Add($"R{i + 1:00} · {(wet ? "渗水" : "裂缝")} · {(left ? "左墙" : "右墙")} {z:0.#}m (高 {height:0.##}m) · 第 {appearDay} 天");
+                ok = true;
+                break;
+            }
+            if (!ok) break;
+        }
+        summary.totalCount = placed.Count;
+        if (summary.minCrackHeight > 100f) summary.minCrackHeight = 0f;
+        if (summary.minWaterWidth > 100f) summary.minWaterWidth = 0f;
+        return summary;
+    }
+
     public RandomMonth(ThreeDayReplay replay,WallPlacement placement)
     {
         seed = Seed;

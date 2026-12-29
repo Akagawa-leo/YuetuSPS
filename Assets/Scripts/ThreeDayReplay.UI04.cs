@@ -526,6 +526,147 @@ public partial class ThreeDayReplay
         SaveCurrentExperiment();
     }
 
+    public void ApplyRandomPreservingManual(int seed, int count)
+    {
+        Pause();
+        if (Bridge && Bridge.FullTunnelActive) Bridge.ToggleFullTunnel();
+        Month?.Dispose();
+        Month = null;
+        SuppressFixedDefects = true;
+        FixedCrackCoupled = false;
+        if (fixedCrackDamp) fixedCrackDamp.enabled = false;
+        if (Bridge) Bridge.SetCrackLabEnabled(false);
+        Month = new RandomMonth(this, placement, seed, count, TotalDays);
+        if (!placement || !placement.Locked)
+            ExperimentId = ExperimentCatalog.NewId("RND");
+        ExperimentName = $"随机方案 #{Month.seed} · {Month.defectCount}处 · {TotalDays}天";
+        if (Rig && Rig.Detector)
+        {
+            Rig.Detector.PrepareSession();
+            if (Bridge) Schedule.SyncCompletedTasks(Bridge.CompletedTasks);
+        }
+        RenderTime();
+        SaveCurrentExperiment();
+    }
+
+    public void ApplyFixedPreservingManual()
+    {
+        Pause();
+        if (Bridge && Bridge.FullTunnelActive) Bridge.ToggleFullTunnel();
+        Month?.Dispose();
+        Month = null;
+        SuppressFixedDefects = false;
+        SolveFixedCrack(FixedCrackCoupled);
+        FixedWater = SiteEvolution.Solve(0, data.water.metres, data.water.height, WaterStart, true, 1f, TotalDays);
+        if (Bridge)
+        {
+            Bridge.SetCrackLabEnabled(true);
+            Bridge.RefreshCrackLabSchedule();
+        }
+        if (!placement || !placement.Locked)
+            ExperimentId = ExperimentCatalog.NewId("EXP");
+        ExperimentName = TotalDays == 3 ? "3 天快速演示（固定方案）" : $"固定方案 · {TotalDays} 天";
+        if (Rig && Rig.Detector)
+        {
+            Rig.Detector.PrepareSession();
+            if (Bridge) Schedule.SyncCompletedTasks(Bridge.CompletedTasks);
+        }
+        RenderTime();
+        SaveCurrentExperiment();
+    }
+
+    internal void DrawManagedDefectList(WallPlacement wp)
+    {
+        if (Month != null)
+        {
+            Interface.Section($"随机点位   /   种子 #{Month.seed}（共 {Month.sites.Count} 处）");
+            GUILayout.Label("随机点位可通过「随机生成」重新预览替换，不会影响下方手动布置。", Interface.Caption);
+            foreach (var site in Month.sites)
+            {
+                string side = site.wall == "left" ? "左墙" : "右墙";
+                string type = site.category == "water" ? "渗水" : "裂缝";
+                int appearDay = 1 + site.FirstVisible / ReplayGrowth.Day;
+                bool outOfRange = site.FirstVisible > PlanEndTime;
+                bool visibleNow = site.surface && site.surface.enabled;
+                string state = outOfRange ? "超出周期" : visibleNow ? "已出现" : "尚未出现";
+                int act = wp.DrawManagedCard("随机", type, side, site.z, $"高 {site.height:0.##}m", appearDay, state, false);
+                if (act == 1)
+                {
+                    FocusSite(site.centre, side == "左墙" ? -1 : 1);
+                    if (!visibleNow) wp.SetPreviewMarker(site.centre, $"[尚未出现] {type} · 第 {appearDay} 天出现");
+                    else wp.ClearPreviewMarker();
+                }
+                else if (act == 2)
+                {
+                    wp.ClearPreviewMarker();
+                    Seek(Math.Min(site.FirstVisible, PlanEndTime));
+                    FocusSite(site.centre, side == "左墙" ? -1 : 1);
+                }
+            }
+        }
+        else if (!SuppressFixedDefects)
+        {
+            Interface.Section("固定基准点位   /   只读对照");
+            GUILayout.Label("说明：固定点位为统一演示与对比基准，设为只读不可删除或移动；如需补充请使用「手动添加」。", Interface.Caption);
+
+            // C001 crack
+            string crackMeta = fixedCrackMesh && fixedCrackMesh.VisibleSegments > 0
+                ? $"已出现 · {fixedCrackMesh.VisibleSegments}段"
+                : fraction > 0 ? $"已出现 {Mathf.RoundToInt(fraction * 100)}%" : "尚未出现";
+            int actC = wp.DrawManagedCard("固定", "裂缝", "右墙", data.crack.metres, $"高 {data.crack.height:0.##}m", 1, crackMeta, false);
+            if (actC == 1) { wp.ClearPreviewMarker(); Look(0); }
+            else if (actC == 2) { wp.ClearPreviewMarker(); Seek(0); Look(0); }
+
+            // CL-001 branching crack
+            if (Bridge.CrackLabEnabled && Bridge.CrackLabView)
+            {
+                int clOnset = Math.Max(0, Bridge.FirstCrackSecond);
+                int clDay = 1 + clOnset / ReplayGrowth.Day;
+                bool clVisible = Bridge.CrackLabView.DisplayedEdges > 0;
+                string clState = clOnset > PlanEndTime ? "超出周期" : clVisible ? "已出现" : "尚未出现";
+                Vector3 clPos = SimulationParameterRules.ComputeDecalWorldPosition(UnifiedPatrolBridge.CrackLabMileageM, UnifiedPatrolBridge.CrackLabHeightM) - Vector3.right * 0.255f;
+                int actCl = wp.DrawManagedCard("固定", "分叉裂缝", "右墙", UnifiedPatrolBridge.CrackLabMileageM, $"高 {UnifiedPatrolBridge.CrackLabHeightM:0.##}m", clDay, clState, false);
+                if (actCl == 1)
+                {
+                    FocusSite(new Vector3(0, UnifiedPatrolBridge.CrackLabHeightM, UnifiedPatrolBridge.CrackLabMileageM), 1);
+                    if (!clVisible) wp.SetPreviewMarker(clPos, $"[尚未出现] 分叉裂缝 · 第 {clDay} 天出现");
+                    else wp.ClearPreviewMarker();
+                }
+                else if (actCl == 2)
+                {
+                    wp.ClearPreviewMarker();
+                    Seek(Math.Min(clOnset, PlanEndTime));
+                    FocusSite(new Vector3(0, UnifiedPatrolBridge.CrackLabHeightM, UnifiedPatrolBridge.CrackLabMileageM), 1);
+                }
+            }
+
+            // W001 seepage
+            int wDay = 1 + WaterStart / ReplayGrowth.Day;
+            bool wVisible = water && water.enabled;
+            string wState = WaterStart > PlanEndTime ? "超出周期" : wVisible ? "已出现" : "尚未出现";
+            int actW = wp.DrawManagedCard("固定", "渗水", "右墙", data.water.metres, $"高 {data.water.height:0.##}m", wDay, wState, false);
+            if (actW == 1)
+            {
+                Look(1);
+                if (!wVisible) wp.SetPreviewMarker(Position(data.water), $"[尚未出现] 渗水 · 第 {wDay} 天出现");
+                else wp.ClearPreviewMarker();
+            }
+            else if (actW == 2)
+            {
+                wp.ClearPreviewMarker();
+                Seek(Math.Min(WaterStart, PlanEndTime));
+                Look(1);
+            }
+        }
+        else if (wp.Count == 0)
+        {
+            Interface.Section("当前暂无任何病害");
+            GUILayout.Label("当前隧道中没有任何病害点位。请点击上方「使用固定方案」「随机生成」或「手动添加」。", Interface.Caption);
+        }
+
+        wp.DrawItems(true);
+    }
+
     public void EnterAdvancedFullTunnel()
     {
         Pause();
@@ -630,7 +771,7 @@ public partial class ThreeDayReplay
 
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("切换 / 新建实验")) OpenConsoleView(ConsoleView.Experiment);
-        if (Month == null && GUILayout.Button(draft ? "确认病害草稿" : "病害管理")) placement.OpenPlan();
+        if (GUILayout.Button(draft ? "保存病害草稿" : "病害管理")) placement.OpenPlan();
         GUILayout.EndHorizontal();
 
         GUILayout.BeginHorizontal();

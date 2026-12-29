@@ -393,7 +393,7 @@ public sealed class InspectionRig : MonoBehaviour
             $"仿真预览对比  /  {views[compareChannel]}镜头  ·  {comparedAt:F1} m  ·  第 {compareDayA} 天 vs 第 {compareDayB} 天");
         if(GUI.Button(new Rect(safe.xMax-154,safe.y+10,140,31),"返回记录  Esc",ui.Primary)) Back();
         GUI.Label(new Rect(safe.x+14,safe.y+44,safe.width-28,28),
-            "同一位置的任意双日模拟画面（非实拍归档，不会写入停车记录）。",ui.Caption);
+            "数据来源：离线仿真演化预览（非实拍归档，不会写入停车记录）。",ui.Caption);
 
         // Arbitrary two-day selector bar directly inside ComparePanel (UI04.2)
         GUILayout.BeginArea(new Rect(safe.x + 14, safe.y + 74, safe.width - 28, 42));
@@ -575,17 +575,17 @@ public sealed class InspectionRig : MonoBehaviour
     {
         GUILayout.Label("查看记录或对比会暂停小车，不会产生新观测或触发停车。",ui.Caption);
         GUILayout.BeginVertical(ui.Card);
-        ui.Section("巡检档案   /   实际保存的照片");
-        GUILayout.Label("查看每次停车的位置、照片和测量结果。",ui.Caption);
+        ui.Section("实拍归档   /   停车记录与照片对比");
+        GUILayout.Label("数据来源：小车巡检实际保存的照片与测量记录。",ui.Caption);
         if(GUILayout.Button("查看停车记录",ui.Primary)) Detector.OpenHistory();
         if(replay.Bridge)
         {
-            GUILayout.Label("对比同一病害在两个巡检日的归档照片。",ui.Caption);
-            if(GUILayout.Button("对比两天的档案")) replay.Bridge.OpenArchiveComparison();
+            GUILayout.Label("对比同一病害在两个巡检日的实拍归档照片。",ui.Caption);
+            if(GUILayout.Button("打开实拍归档对比")) replay.Bridge.OpenArchiveComparison();
         }
         GUILayout.EndVertical();
         GUILayout.BeginVertical(ui.Card);
-        ui.Section("仿真预览对比   /   任意双日 · 当前里程");
+        ui.Section("仿真预览对比   /   模拟画面（不写档案）");
         if (replay.TotalDays < 2)
         {
             GUILayout.Label("当前实验仅 1 天，至少需要 2 个模拟日才能进行仿真对比。", ui.Caption);
