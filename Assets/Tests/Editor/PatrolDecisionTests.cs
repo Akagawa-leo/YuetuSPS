@@ -204,4 +204,69 @@ public sealed class PatrolDecisionTests
             new FeedResult { channel = 2, boxes = new[] { confirmedA } }), hitsDay3, false);
         Assert.AreEqual(1, hitsDay3.Count);
     }
+
+    [Test]
+    public void EarlySmallAreaSeepageConfirmsAcrossTwoFramesWhileCleanNoiseStaysExcluded()
+    {
+        var leftWall = MakeWall("suizaobi_test_left_a03", new Vector3(-7.0f, 4.0f, 36.0f), new Vector3(0.4f, 12.0f, 30.0f));
+        Physics.SyncTransforms();
+        try
+        {
+            var tracker = new PatrolConfirmation();
+
+            // 1. M002 Day-2 small-area wall-change seepage (6x10 px, 24-30 changePx):
+            // Frame 1 at z=35.0m (x=573, ROI entry) stays pending; Frame 2 at z=35.5m (x=525, stop zone) confirms.
+            var m1 = new Box { label = "seepage", method = "wall-change", score = 0.52f, x = 573, y = 280, w = 5, h = 8, changePx = 24 };
+            var s1 = MakeSample(2, 70, 86423.33, 35.0f, false,
+                new FeedResult { channel = 0, camera = "Front", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = true, regStatus = "registered_change", boxes = new[] { m1 } },
+                new FeedResult { channel = 2, camera = "Right", registered = true, regStatus = "registered_clean", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(s1, tracker, false);
+            Assert.AreEqual(PatrolWall.StatusPending, m1.status, "Frame 1 early seepage must stay pending");
+            Assert.AreEqual(1, m1.confirmFrames);
+
+            var m2 = new Box { label = "seepage", method = "wall-change", score = 0.58f, x = 525, y = 280, w = 6, h = 10, changePx = 30 };
+            var s2 = MakeSample(2, 71, 86423.67, 35.5f, false,
+                new FeedResult { channel = 0, camera = "Front", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = true, regStatus = "registered_change", boxes = new[] { m2 } },
+                new FeedResult { channel = 2, camera = "Right", registered = true, regStatus = "registered_clean", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(s2, tracker, false);
+            Assert.AreEqual(PatrolWall.StatusConfirmed, m2.status, "Frame 2 early seepage in stop zone must confirm");
+            Assert.AreEqual("confirmed-wall-change", m2.reason);
+            Assert.AreEqual(2, m2.confirmFrames);
+
+            // 2. v2-strict early seepage corroborated by registered changePx >= 8 confirms on 2nd frame,
+            //    while uncorroborated v2-strict seepage on a clean registered wall (changePx == 0) is excluded.
+            tracker.Clear();
+            var vClean = new Box { label = "seepage", method = "v2-strict", score = 0.72f, x = 470, y = 270, w = 16, h = 16, changePx = 0 };
+            var sClean = MakeSample(2, 80, 86430.0, 36.0f, false,
+                new FeedResult { channel = 0, camera = "Front", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = true, regStatus = "registered_clean", boxes = new[] { vClean } },
+                new FeedResult { channel = 2, camera = "Right", registered = true, regStatus = "registered_clean", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(sClean, tracker, false);
+            Assert.AreEqual(PatrolWall.StatusExcluded, vClean.status, "Clean wall must veto uncorroborated v2-strict seepage");
+
+            var v1 = new Box { label = "seepage", method = "v2-strict", score = 0.65f, x = 524, y = 278, w = 12, h = 14, changePx = 11 };
+            var sv1 = MakeSample(2, 90, 86435.0, 35.5f, false,
+                new FeedResult { channel = 0, camera = "Front", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = true, regStatus = "registered_clean", boxes = new[] { v1 } },
+                new FeedResult { channel = 2, camera = "Right", registered = true, regStatus = "registered_clean", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(sv1, tracker, false);
+            Assert.AreEqual(PatrolWall.StatusPending, v1.status);
+
+            var v2 = new Box { label = "seepage", method = "v2-strict", score = 0.68f, x = 475, y = 278, w = 12, h = 14, changePx = 12 };
+            var sv2 = MakeSample(2, 91, 86435.33, 36.0f, false,
+                new FeedResult { channel = 0, camera = "Front", boxes = new Box[0] },
+                new FeedResult { channel = 1, camera = "Left", registered = true, regStatus = "registered_clean", boxes = new[] { v2 } },
+                new FeedResult { channel = 2, camera = "Right", registered = true, regStatus = "registered_clean", boxes = new Box[0] });
+            PatrolWall.EvaluateSample(sv2, tracker, false);
+            Assert.AreEqual(PatrolWall.StatusConfirmed, v2.status);
+            Assert.AreEqual("confirmed-hairline-change", v2.reason);
+        }
+        finally
+        {
+            Object.DestroyImmediate(leftWall);
+            Physics.SyncTransforms();
+        }
+    }
 }

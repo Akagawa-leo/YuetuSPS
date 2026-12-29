@@ -80,6 +80,47 @@ class TestReference(unittest.TestCase):
         self.assertIn(info_cl["status"], ("registered_clean", "registered_change"))
         px = WallReference.count_change_pixels(masks_cl, "crack", 369, 188, 8, 55)
         self.assertGreaterEqual(px, 10)
+        # Dry crack stops must never produce false seepage detections.
+        for sid in ("20261229-105629-075-02855d0e", "20261229-105544-527-a911e46f"):
+            for kind in ("trigger", "stopped"):
+                for ch, cname in ((1, "Left"), (2, "Right")):
+                    roi = read_image(snap / sid / f"{kind}-{cname}.png")[50:490, 280:680]
+                    boxes, _, _ = self.models[ch].detect_with_info(roi)
+                    self.assertFalse(any(b["label"] == "seepage" for b in (boxes or [])),
+                                     f"Dry crack {sid} {kind}-{cname} triggered false seepage: {boxes}")
+
+    def test_early_small_seepage_m002(self):
+        # A03: early-onset small-area seepage (M002 Day 2 behind left cables, on-grid & off-grid,
+        # plus W001 Day 3 onset) must be detected while keeping clean off-grid wall strictly zero-FP.
+        samples = REF.parent / "A03" / "samples"
+        if not samples.is_dir():
+            self.skipTest("Optional A03 sample folder not present")
+        # M002 Day 2 onset (z=35.5, 35.73 off-grid, 36.0, 36.23 off-grid, 36.5) on Left wall
+        for fname in (
+            "m002_day2_z35.50.png",
+            "m002_day2_z35.73.png",
+            "m002_day2_z36.00.png",
+            "m002_day2_z36.23.png",
+            "m002_day2_z36.50.png",
+        ):
+            roi = read_image(samples / fname)[50:490, 280:680]
+            boxes, info, _ = self.models[1].detect_with_info(roi)
+            self.assertEqual(info["status"], "registered_change", f"{fname}: {info}")
+            seep = [b for b in boxes if b["label"] == "seepage"]
+            self.assertEqual(len(seep), 1, f"{fname} expected 1 early seepage box, got {boxes}")
+            self.assertGreaterEqual(seep[0]["changePx"], 18, f"{fname}: {seep[0]}")
+
+        # W001 Day 3 exact onset (Right wall z=30.0m)
+        roi_w = read_image(samples / "w001_day3_z30.00.png")[50:490, 280:680]
+        boxes_w, info_w, _ = self.models[2].detect_with_info(roi_w)
+        self.assertEqual(info_w["status"], "registered_change", f"w001_day3: {info_w}")
+        self.assertTrue(any(b["label"] == "seepage" for b in boxes_w), f"Missed early W001: {boxes_w}")
+
+        # Clean off-grid Left cable wall negative control must stay registered_clean with 0 boxes
+        roi_clean = read_image(samples / "clean_left_offgrid_z14.23.png")[50:490, 280:680]
+        boxes_c, info_c, _ = self.models[1].detect_with_info(roi_clean)
+        self.assertEqual(boxes_c, [], f"False positive on clean off-grid left wall: {boxes_c}")
+        self.assertEqual(info_c["status"], "registered_clean")
 
 
 if __name__ == "__main__":

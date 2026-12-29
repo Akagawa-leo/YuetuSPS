@@ -25,6 +25,13 @@ class WallReference:
     EXACT_ERROR_MAX = 0.4
     SHIFTED_ERROR_MAX = 4.5
     SHIFTED_TOL_ERROR_MAX = 1.2
+    CRACK_MIN_PX = 45
+    CRACK_MIN_H = 22
+    SEEPAGE_MIN_PX_EXACT = 16
+    SEEPAGE_MIN_PX_SHIFTED = 18
+    SEEPAGE_MIN_H_EXACT = 5
+    SEEPAGE_MIN_H_SHIFTED = 6
+    SEEPAGE_MIN_W = 4
 
     @classmethod
     def is_available(cls, ref_dir=None):
@@ -166,7 +173,9 @@ class WallReference:
             gain = diff[:, :, 0] - diff[:, :, 2]
             masks = {
                 'crack': (diff[:, :, 1] <= -10) & (blue <= 1) & (gain <= 3),
-                'seepage': (gain >= 4) & (blue >= 2),
+                # A03: capture both strong chromatic seepage (including under dark cable shadows)
+                # and subtle early-onset damp concrete (blue shift + clear darkening vs clean wall).
+                'seepage': ((gain >= 4) & (blue >= 2)) | ((gain >= 2) & (blue >= 2) & (diff[:, :, 1] <= -3)),
             }
             x_off = 0
         else:
@@ -188,7 +197,7 @@ class WallReference:
             gain = blue - cv2.dilate(ref_br, k_para)
             masks = {
                 'crack': (diff_g <= -12) & (blue <= 1) & (gain <= 3),
-                'seepage': (gain >= 4) & (blue >= 2),
+                'seepage': ((gain >= 4) & (blue >= 2)) | ((gain >= 3) & (blue >= 2) & (diff_g <= -4)),
             }
 
         full_masks = {}
@@ -201,21 +210,28 @@ class WallReference:
         for label, mask in masks.items():
             wet = label == 'seepage'
             binary = mask.astype('uint8')
-            # Remove isolated registration errors before joining portions occluded by pipes.
-            binary[cv2.boxFilter(binary, -1, (5, 5), normalize=False) < 5] = 0
+            # Remove isolated registration/speckle pixels before joining portions occluded by pipes.
+            # On exact-registered frames (dx == 0), preserve compact early-onset damp cores (3x3 >= 3).
+            if wet and dx == 0:
+                binary[cv2.boxFilter(binary, -1, (3, 3), normalize=False) < 3] = 0
+            else:
+                binary[cv2.boxFilter(binary, -1, (5, 5), normalize=False) < 5] = 0
             n, ids, stats, _ = cv2.connectedComponentsWithStats(
                 cv2.dilate(
                     binary,
                     cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (47, 65) if wet else (31, 43)),
                 )
             )
+            min_px = (self.SEEPAGE_MIN_PX_EXACT if dx == 0 else self.SEEPAGE_MIN_PX_SHIFTED) if wet else self.CRACK_MIN_PX
+            min_h = (self.SEEPAGE_MIN_H_EXACT if dx == 0 else self.SEEPAGE_MIN_H_SHIFTED) if wet else self.CRACK_MIN_H
+            min_w = self.SEEPAGE_MIN_W if wet else 1
             for k in range(1, n):
                 y, x = np.where((ids == k) & (binary != 0))
-                if len(x) < (60 if wet else 45):
+                if len(x) < min_px:
                     continue
                 left, top = int(x.min()) + x_off, int(y.min())
                 width, height = int(x.max()) - int(x.min()) + 1, int(y.max()) - top + 1
-                if height < (8 if wet else 22) or width > 165 or height > 250 or abs(left + width / 2 - 200) > 133:
+                if height < min_h or width < min_w or width > 165 or height > 250 or abs(left + width / 2 - 200) > 133:
                     continue
                 output.append(dict(
                     method='wall-change',
@@ -224,7 +240,7 @@ class WallReference:
                     y=top + ROI_Y0,
                     w=width,
                     h=height,
-                    score=round(min(0.99, len(x) / (len(x) + 38)), 4),
+                    score=round(min(0.99, len(x) / (len(x) + (22 if wet else 38))), 4),
                     changePx=int(len(x)),
                 ))
 

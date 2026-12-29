@@ -253,9 +253,10 @@ public static class PatrolWall
                 b.reason = "pending-corroborating-wall-change";
                 return;
             }
-            // Fine hairline cracks (e.g. CL-001) may have <45 pixels (below wall-change blob minimum)
-            // yet still produce unmistakable dark change pixels absent from the clean wall reference.
-            if (b.method == "ttd-sim" && b.changePx >= MinHairlineChangePx && centerOffset <= SideFallbackStopHalfWidthPx)
+            // Fine hairline cracks (e.g. CL-001) and early small-area seepage may fall below wall-change
+            // blob minimum yet still produce genuine change pixels absent from the clean wall reference.
+            if ((b.method == "ttd-sim" || (b.method == "v2-strict" && b.label == "seepage")) &&
+                b.changePx >= MinHairlineChangePx && centerOffset <= SideFallbackStopHalfWidthPx)
             {
                 b.gate = "wall";
                 b.status = StatusPending;

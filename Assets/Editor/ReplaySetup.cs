@@ -97,6 +97,13 @@ public static class ReplaySetup
             {
                 var replay = Object.FindFirstObjectByType<ThreeDayReplay>();
                 if (!replay.Bridge) throw new System.InvalidOperationException("Replay initialization failed");
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captureA03") >= 0)
+                {
+                    A03SeepageCheck.CaptureSamples(replay);
+                    SessionState.SetBool(CheckKey, false);
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captureCalibration") >= 0)
                 {
                     CalibrationCapture.Run(replay);
