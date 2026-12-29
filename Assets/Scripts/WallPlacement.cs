@@ -14,8 +14,10 @@ public sealed partial class WallPlacement : MonoBehaviour
         public int firstDay;
         public ReplayGrowth.Key[] growth, seepage;
         public SiteEvolution.Morphology morphology;
+        public SiteEvolution.CouplingInfo coupling;
         [NonSerialized] public Renderer main, damp;
         [NonSerialized] public SiteCrackMesh crackMesh;
+        [NonSerialized] public SiteSeepageMesh seepageMesh;
         public Vector3 position, normal;
         [NonSerialized] public GameObject graphic;
     }
@@ -163,9 +165,17 @@ public sealed partial class WallPlacement : MonoBehaviour
             var patch = new GameObject(item.id + "-wet");
             patch.transform.SetParent(transform,false);
             patch.transform.SetPositionAndRotation(item.position + item.normal * .029f,go.transform.rotation);
-            patch.AddComponent<MeshFilter>().sharedMesh = replay.water.GetComponent<MeshFilter>().sharedMesh;
+            var mf = patch.AddComponent<MeshFilter>();
             item.damp = patch.AddComponent<MeshRenderer>();
-            item.damp.sharedMaterial = replay.water.sharedMaterial;
+            if (item.coupling != null && item.coupling.enabled && item.morphology != null)
+            {
+                item.seepageMesh = SiteSeepageMesh.Attach(item.damp, item.morphology, item.coupling, (uint)Math.Abs(item.id.GetHashCode()));
+            }
+            else
+            {
+                mf.sharedMesh = replay.water.GetComponent<MeshFilter>().sharedMesh;
+                item.damp.sharedMaterial = replay.water.sharedMaterial;
+            }
         }
         Apply(item,replay.Seconds);
     }
@@ -251,8 +261,16 @@ public sealed partial class WallPlacement : MonoBehaviour
                     migrate |= !Same(oldGrowth,item.growth) || !Same(oldWater,item.seepage);
                 }
                 int start = (item.firstDay-1)*ReplayGrowth.Day;
-                if (item.type == types[0] && (item.morphology == null || !item.morphology.IsValid(start)))
-                    item.morphology = SiteEvolution.SolveDetailed(index, item.metres, item.heightOrX, start, false).morphology;
+                bool hasSeepage = item.seepage != null && item.seepage.Length > 0;
+                if (item.type == types[0] && hasSeepage && (item.coupling == null || !item.coupling.IsValid(start)))
+                {
+                    var oldGrowth = item.growth;
+                    var oldWater = item.seepage;
+                    SetTracks(item, true);
+                    migrate |= !Same(oldGrowth, item.growth) || !Same(oldWater, item.seepage);
+                }
+                else if (item.type == types[0] && (item.morphology == null || !item.morphology.IsValid(start)))
+                    item.morphology = SiteEvolution.SolveDetailed(index, item.metres, item.heightOrX, start, false, 1f, hasSeepage).morphology;
                 if (!ReplayGrowth.Valid(item.growth,start) || item.growth[0].second != start ||
                     (item.seepage != null && item.seepage.Length > 0 &&
                     (item.type != types[0] || !ReplayGrowth.Valid(item.seepage,start))))

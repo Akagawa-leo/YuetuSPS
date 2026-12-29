@@ -43,6 +43,61 @@ test('delayed water starts locally, with finite pressure and increasing wet volu
 });
 
 test('invalid inputs cannot silently use a preset track',()=>{
-  for(const fix of [{z:NaN},{start:-1},{wall:3},{rate:0},{days:4},{wet:1}])
+  for(const fix of [{z:NaN},{start:-1},{wall:3},{rate:0},{days:4},{wet:1},{coupled:1},{wet:true,coupled:true}])
     assert.throws(()=>solve({...point,...fix}));
+});
+
+test('A02 coupled crack-seepage establishes two-way physical causality',()=>{
+  const m001={wall:0,z:18,height:3.2,start:0,rate:1,wet:false,days:3};
+  const dry=solve(m001);
+  const mid=solve({...m001,coupled:true});
+  const midShifted=solve({...m001,start:86400,coupled:true});
+  const low=solve({...m001,height:1.2,coupled:true});
+  const high=solve({...m001,height:6.5,coupled:true});
+  const crown=solve({...m001,wall:2,height:1.0,coupled:true});
+  const slow=solve({...m001,rate:0.5,coupled:true});
+
+  // Output schema & breakthrough sanity
+  assert.equal(mid.engine,'CrackLabV4+tunnel42');
+  assert.equal(mid.seed,dry.seed);
+  assert.ok(mid.coupling && mid.coupling.enabled);
+  assert.ok(mid.morphology && mid.morphology.segments.length>=10);
+  assert.ok(Array.isArray(mid.seepageKeys) && mid.seepageKeys.length>10);
+  assert.equal(mid.coupling.breakthroughSecond,mid.seepageKeys[0].second);
+  assert.equal(mid.coupling.breakthroughSecond,43200,'mid-wall M001 breakthrough matches 12h baseline');
+  assert.ok(mid.seepageKeys.at(-1).volume>mid.seepageKeys[0].volume);
+  assert.ok(mid.seepageKeys.at(-1).pressure>0);
+  assert.ok(mid.coupling.peakConductanceGain>1.5);
+  assert.ok(mid.coupling.locusU>=-0.35 && mid.coupling.locusU<=0.35);
+  assert.ok(mid.coupling.locusV>=0.15 && mid.coupling.locusV<=0.85);
+
+  // Two-way feedback (Seepage -> Crack): wet crack degrades & grows strictly more than dry crack at same site
+  assert.ok(mid.keys.at(-1).degradation>dry.keys.at(-1).degradation,'moisture softening increases degradation');
+  assert.ok(mid.keys.at(-1).fraction>dry.keys.at(-1).fraction,'hydro-mechanical feedback accelerates crack severity');
+  assert.ok(mid.keys.at(-1).length>=dry.keys.at(-1).length,'coupled crack length >= dry crack length at M001');
+
+  // Elevation / hydrostatic head monotonicity (Low -> Mid -> High -> Crown)
+  assert.ok(low.coupling.headM>mid.coupling.headM && mid.coupling.headM>high.coupling.headM && high.coupling.headM>crown.coupling.headM);
+  assert.ok(low.coupling.breakthroughSecond<mid.coupling.breakthroughSecond,'higher head breaks through earlier');
+  assert.ok(mid.coupling.breakthroughSecond<high.coupling.breakthroughSecond,'lower head breaks through later');
+  assert.ok(high.coupling.breakthroughSecond<crown.coupling.breakthroughSecond,'crown breaks through latest');
+  assert.ok(low.coupling.peakVolumePerArea>mid.coupling.peakVolumePerArea);
+  assert.ok(mid.coupling.peakVolumePerArea>high.coupling.peakVolumePerArea);
+  assert.ok(high.coupling.peakVolumePerArea>crown.coupling.peakVolumePerArea);
+  assert.ok(low.coupling.peakPressurePa>mid.coupling.peakPressurePa && mid.coupling.peakPressurePa>crown.coupling.peakPressurePa);
+
+  // Crack evolution rate causality: slower crack growth delays hydraulic breakthrough
+  assert.ok(slow.coupling.breakthroughSecond>mid.coupling.breakthroughSecond);
+  assert.ok(slow.coupling.peakVolumePerArea<mid.coupling.peakVolumePerArea);
+
+  // Exact shift invariance
+  assert.equal(midShifted.coupling.breakthroughSecond,mid.coupling.breakthroughSecond+86400);
+  assert.deepEqual(mid.keys,midShifted.keys.map(k=>({...k,second:k.second-86400})));
+  assert.deepEqual(mid.seepageKeys,midShifted.seepageKeys.map(k=>({...k,second:k.second-86400})));
+  assert.deepEqual(mid.morphology.segments,midShifted.morphology.segments.map(s=>({...s,second:s.second-86400})));
+
+  // 3d vs 30d horizon consistency on the first 72h
+  const longRun=solve({...m001,days:30,coupled:true});
+  assert.equal(longRun.coupling.breakthroughSecond,mid.coupling.breakthroughSecond);
+  assert.deepEqual(longRun.seepageKeys.filter(k=>k.second<=72*3600),mid.seepageKeys);
 });

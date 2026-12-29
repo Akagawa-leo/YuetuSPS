@@ -113,6 +113,11 @@ public sealed partial class WallPlacement
         UI.Section("固定点位    /    查看时跳到首次出现时间");
         replay.DrawPlan(true);
         GUILayout.Label("预设点位不可移除。显示比例用于模拟演化。", UI.Caption);
+        if (!Locked)
+        {
+            bool coupledFixed = GUILayout.Toggle(replay.FixedCrackCoupled, "启用 C001 裂缝渗水物理联动");
+            if (coupledFixed != replay.FixedCrackCoupled) replay.SetFixedCrackCoupled(coupledFixed);
+        }
         if (ThreeDayReplay.SolverLab && !Locked && replay.Bridge.CrackLabView)
         {
             bool include = GUILayout.Toggle(replay.Bridge.CrackLabEnabled, "启用 22 m 处分叉裂缝");
@@ -134,7 +139,13 @@ public sealed partial class WallPlacement
             if (!managing) continue;
             GUILayout.BeginHorizontal();
             string axis = r.wall == sides[2] ? "横向 X" : "高度";
-            string leak = r.seepage?.Length > 0 ? "   ·   渗水 " + ReplayPlan.When(r.seepage[0].second) : "";
+            string leak = "";
+            if (r.seepage?.Length > 0)
+            {
+                leak = r.coupling != null && r.coupling.enabled
+                    ? $"   ·   耦合渗水 {ReplayPlan.When(r.seepage[0].second)} (水头 {r.coupling.headM:0.0} m · {r.coupling.peakPressurePa/1000f:0.0} kPa)"
+                    : "   ·   渗水 " + ReplayPlan.When(r.seepage[0].second);
+            }
             GUILayout.Label(axis + " " + F(r.heightOrX) + " m" + leak, UI.Caption);
             if (!Locked && !confirming && GUILayout.Button("移除", GUILayout.Width(56))) remove = i;
             GUILayout.EndHorizontal();
@@ -146,7 +157,11 @@ public sealed partial class WallPlacement
     {
         UI.Section("病害类型");
         kind = GUILayout.Toolbar(kind, types);
-        if (kind == 0) delayed = GUILayout.Toggle(delayed, "起裂 12 小时后在原处渗水");
+        if (kind == 0)
+        {
+            delayed = GUILayout.Toggle(delayed, "裂缝发展后物理联动渗水（水力耦合）");
+            if (delayed) GUILayout.Label("按裂缝开度、分叉与当地地下水头计算突破时刻及湿化反馈。", UI.Caption);
+        }
         UI.Section("首次出现日期   /   当天 00:00");
         int d = ReplayPlan.ChooseDay(first, PlanDays);
         if (d != first) Select(kind == 1, d);

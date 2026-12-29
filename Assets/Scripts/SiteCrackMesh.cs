@@ -156,6 +156,19 @@ public sealed class SiteCrackMesh : MonoBehaviour
         return new Vector2(x, y);
     }
 
+    /// <summary>
+    /// Computes the world-space position of a normalized CrackLab V4 locus (u, v) on this crack,
+    /// invariant to current reveal fraction so coupled seepage remains physically anchored to the fissure.
+    /// </summary>
+    public Vector3 LocusWorldPosition(Vector3 centre, float targetWidth, float targetHeight, float locusU, float locusV)
+    {
+        var tr = transform;
+        float physicalSpan = Mathf.Max(0.1f, targetHeight);
+        Vector2 p = ToWorldPlane(locusU, locusV, physicalSpan, targetWidth);
+        Vector3 bottom = centre - tr.up * (targetHeight * 0.5f);
+        return bottom + tr.right * p.x + tr.up * p.y;
+    }
+
     void AddSegment(SiteEvolution.Segment s, float physicalSpan, float targetWidth,
         float baseHalf, float ageGain, float invSx, float invSy, float localZ, Color32 color, bool halo)
     {

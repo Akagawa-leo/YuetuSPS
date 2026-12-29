@@ -86,17 +86,50 @@ public static class SiteEvolution
         }
     }
 
+    [Serializable] public class CouplingInfo
+    {
+        public bool enabled;
+        public int breakthroughSecond = -1;
+        public float headM;
+        public float breakthroughApertureMm;
+        public float breakthroughLengthMm;
+        public float peakPressurePa;
+        public float peakVolumePerArea;
+        public float peakConductanceGain;
+        public float peakDegradation;
+        public float locusU, locusV;
+
+        public bool IsValid(int start) =>
+            enabled &&
+            float.IsFinite(headM) && headM >= 0f &&
+            float.IsFinite(breakthroughApertureMm) && breakthroughApertureMm >= 0f &&
+            float.IsFinite(breakthroughLengthMm) && breakthroughLengthMm >= 0f &&
+            float.IsFinite(peakPressurePa) && peakPressurePa >= 0f &&
+            float.IsFinite(peakVolumePerArea) && peakVolumePerArea >= 0f &&
+            float.IsFinite(peakConductanceGain) && peakConductanceGain >= 0f &&
+            float.IsFinite(peakDegradation) && peakDegradation >= 0f &&
+            float.IsFinite(locusU) && locusU >= -0.5f && locusU <= 0.5f &&
+            float.IsFinite(locusV) && locusV >= 0f && locusV <= 1f &&
+            (breakthroughSecond < 0 || breakthroughSecond >= start);
+
+        public CouplingInfo Clone() => (CouplingInfo)MemberwiseClone();
+    }
+
     public sealed class Result
     {
         public ReplayGrowth.Key[] keys;
+        public ReplayGrowth.Key[] seepageKeys;
         public Morphology morphology;
+        public CouplingInfo coupling;
         public string engine;
         public uint seed;
 
         public Result Clone() => new Result
         {
             keys = keys == null ? null : (ReplayGrowth.Key[])keys.Clone(),
+            seepageKeys = seepageKeys == null ? null : (ReplayGrowth.Key[])seepageKeys.Clone(),
             morphology = morphology?.Clone(),
+            coupling = coupling?.Clone(),
             engine = engine,
             seed = seed
         };
@@ -106,13 +139,15 @@ public static class SiteEvolution
     {
         public int wall, start, days;
         public float z, height, rate;
-        public bool wet;
+        public bool wet, coupled;
     }
 
     [Serializable] class Output
     {
         public ReplayGrowth.Key[] keys = null;
+        public ReplayGrowth.Key[] seepageKeys = null;
         public Morphology morphology = null;
+        public CouplingInfo coupling = null;
         public string engine = null;
         public uint seed;
     }
@@ -120,10 +155,11 @@ public static class SiteEvolution
     static readonly Dictionary<string, Result> cache = new();
 
     public static ReplayGrowth.Key[] Solve(int wall, float z, float height, int start, bool wet, float rate = 1) =>
-        SolveDetailed(wall, z, height, start, wet, rate).keys;
+        SolveDetailed(wall, z, height, start, wet, rate, false).keys;
 
-    public static Result SolveDetailed(int wall, float z, float height, int start, bool wet, float rate = 1)
+    public static Result SolveDetailed(int wall, float z, float height, int start, bool wet, float rate = 1, bool coupled = false)
     {
+        if (coupled && wet) throw new ArgumentException("Coupled seepage applies to cracks only");
         var request = JsonUtility.ToJson(new Input
         {
             wall = wall,
@@ -132,6 +168,7 @@ public static class SiteEvolution
             start = start,
             days = ThreeDayReplay.Soak ? 30 : 3,
             wet = wet,
+            coupled = coupled,
             rate = rate
         });
         if (cache.TryGetValue(request, out var saved)) return saved.Clone();
@@ -164,10 +201,19 @@ public static class SiteEvolution
         }
         if (process.ExitCode != 0) throw new InvalidDataException(errors.Result);
         var parsed = JsonUtility.FromJson<Output>(output.Result);
-        if (parsed == null || parsed.engine != (wet ? "tunnel42" : "CrackLabV4") ||
+        string expectedEngine = wet ? "tunnel42" : coupled ? "CrackLabV4+tunnel42" : "CrackLabV4";
+        bool couplingOk = !coupled || (
+            parsed != null &&
+            parsed.coupling != null &&
+            parsed.coupling.IsValid(start) &&
+            (parsed.coupling.breakthroughSecond < 0 ||
+                (ReplayGrowth.Valid(parsed.seepageKeys, start) &&
+                 parsed.seepageKeys[0].second == parsed.coupling.breakthroughSecond)));
+        if (parsed == null || parsed.engine != expectedEngine ||
             !ReplayGrowth.Valid(parsed.keys, start) || parsed.keys[0].second != start ||
             parsed.keys[^1].second < ThreeDayReplay.EndTime ||
-            (!wet && (parsed.morphology == null || !parsed.morphology.IsValid(start))))
+            (!wet && (parsed.morphology == null || !parsed.morphology.IsValid(start))) ||
+            !couplingOk)
             throw new InvalidDataException("病害求解结果无效 " + request);
         string dir = Path.Combine(root, "LocalData", "SiteEvolution");
         Directory.CreateDirectory(dir);
@@ -177,7 +223,9 @@ public static class SiteEvolution
         var entry = new Result
         {
             keys = parsed.keys,
+            seepageKeys = coupled ? (parsed.seepageKeys ?? Array.Empty<ReplayGrowth.Key>()) : null,
             morphology = wet ? null : parsed.morphology,
+            coupling = coupled ? parsed.coupling : null,
             engine = parsed.engine,
             seed = parsed.seed
         };

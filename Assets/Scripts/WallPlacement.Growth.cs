@@ -9,40 +9,56 @@ public sealed partial class WallPlacement
     bool delayed, labels = true;
     MaterialPropertyBlock mask;
     public void DelayWater(bool enabled) { if (!Locked) delayed = enabled; }
+    public void CoupleWater(bool enabled) => DelayWater(enabled);
     static void SetTracks(Item r, bool leak)
     {
         int t = (r.firstDay-1)*Day;
         int wall = Array.IndexOf(sides,r.wall);
         bool wet = r.type == types[1];
-        var solved = SiteEvolution.SolveDetailed(wall,r.metres,r.heightOrX,t,wet);
+        bool coupled = !wet && leak;
+        var solved = SiteEvolution.SolveDetailed(wall,r.metres,r.heightOrX,t,wet,1f,coupled);
         r.growth = solved.keys;
         r.morphology = wet ? null : solved.morphology;
-        r.seepage = leak ? SiteEvolution.Solve(wall,r.metres,r.heightOrX,t+Day/2,true) : Array.Empty<Key>();
+        r.coupling = coupled ? solved.coupling : null;
+        r.seepage = coupled ? (solved.seepageKeys ?? Array.Empty<Key>()) : Array.Empty<Key>();
     }
     void Apply(Item r, double t)
     {
         float f = At(r.growth,t);
         if (r.graphic.activeSelf != (f>0)) r.graphic.SetActive(f>0);
+        Vector3 crackCentre = r.position + .035f*r.normal + r.graphic.transform.up*((1-r.growth[0].fraction)*.5f);
         if (f>0)
         {
             if (r.type == types[1]) r.graphic.transform.localScale = new Vector3(.88f,.75f,1)*Mathf.Sqrt(f);
             else
             {
                 // Keep the centre of the initial segment on the user's hit.
-                var centre = r.position + .035f*r.normal + r.graphic.transform.up*((1-r.growth[0].fraction)*.5f);
                 if (r.crackMesh && r.morphology != null)
-                    r.crackMesh.Render(t, centre, .33f, 1f, f);
+                    r.crackMesh.Render(t, crackCentre, .33f, 1f, f);
                 else
                 {
                     mask ??= new MaterialPropertyBlock();
-                    Reveal(r.main,mask,centre,.33f,1,f);
+                    Reveal(r.main,mask,crackCentre,.33f,1,f);
                 }
             }
         }
         if (!r.damp) return;
         float w = At(r.seepage,t);
         if (r.damp.gameObject.activeSelf != (w>0)) r.damp.gameObject.SetActive(w>0);
-        if (w>0) r.damp.transform.localScale = new Vector3(.88f,.75f,1)*Mathf.Sqrt(w);
+        if (w>0)
+        {
+            if (r.seepageMesh && r.coupling != null && r.coupling.enabled)
+            {
+                bool sideWall = Mathf.Abs(r.normal.y) <= .8f;
+                r.seepageMesh.Render(t, crackCentre, .33f, 1f, w, new Vector3(.88f, .75f, 1f), r.normal, r.crackMesh, sideWall);
+            }
+            else
+            {
+                float scale = Mathf.Sqrt(w);
+                r.damp.transform.localScale = new Vector3(.88f,.75f,1)*scale;
+                r.damp.transform.position = r.position + r.normal * .029f;
+            }
+        }
     }
     public void DisplayTime(double t)
     {
@@ -57,7 +73,16 @@ public sealed partial class WallPlacement
             : (r.crackMesh && r.crackMesh.VisibleSegments > 0
                 ? $"裂缝 {r.crackMesh.VisibleSegments}段/{r.crackMesh.VisibleBranchSegments}分叉 ({f.ToString("P0",Inv)})"
                 : "裂缝 "+f.ToString("P0",Inv));
-        if (w>0) value += " · 湿区 "+w.ToString("P0",Inv);
+        if (w>0)
+        {
+            value += r.coupling != null && r.coupling.enabled
+                ? $" · 联动渗水 {w.ToString("P0",Inv)} ({r.coupling.peakPressurePa/1000f:0.0} kPa)"
+                : " · 湿区 "+w.ToString("P0",Inv);
+        }
+        else if (r.coupling != null && r.coupling.enabled && r.coupling.breakthroughSecond >= 0)
+        {
+            value += " · 渗水待突破";
+        }
         return value;
     }
     public void Markers()

@@ -68,6 +68,8 @@ public partial class ThreeDayReplay
         if (placement.Count > 0) placement.DrawMarkerToggle();
         if (Month == null)
         {
+            bool coupledFixed = GUILayout.Toggle(FixedCrackCoupled, "C001 裂缝渗水物理联动");
+            if (coupledFixed != FixedCrackCoupled) SetFixedCrackCoupled(coupledFixed);
             if (GUILayout.Button(Bridge.FullTunnelActive ? "停止全隧道求解" : "启动全隧道求解"))
                 Bridge.ToggleFullTunnel();
             GUILayout.Label("开启后独立计时，可能新增裂缝。关闭后可巡检。", Interface.Caption);
@@ -96,6 +98,8 @@ public partial class ThreeDayReplay
         }
         else
         {
+            if (FixedCrackCoupled && FixedCrackSeepage != null && FixedCrackSeepage.Length > 0)
+                Check(FixedCrackSeepage[0].second, data.crack.id + " 联动渗水");
             Check(WaterStart, data.water.id + " 渗水");
             if (Bridge.CrackLabEnabled) Check(Bridge.FirstCrackSecond, "CL-001 起裂");
             placement.CheckStarts(Check);
@@ -121,6 +125,13 @@ public partial class ThreeDayReplay
         string crackMeta = fixedCrackMesh && fixedCrackMesh.VisibleSegments > 0
             ? $"{fixedCrackMesh.VisibleSegments}段 · {fixedCrackMesh.VisibleBranchSegments}分叉"
             : $"显示 {Mathf.RoundToInt(fraction*100)}%";
+        if (FixedCrackCoupled && FixedCrackCoupling != null && FixedCrackCoupling.enabled)
+        {
+            float cWet = ReplayGrowth.At(FixedCrackSeepage, Seconds);
+            crackMeta += cWet > 0f
+                ? $" · 联动渗水 {Mathf.RoundToInt(cWet*100)}%"
+                : (FixedCrackCoupling.breakthroughSecond >= 0 ? " · 渗水待突破" : "");
+        }
         if (PlanCard(data.crack.id + "   裂缝", "右墙", data.crack.metres, 0, crackMeta, managing)) Look(0);
         if (Bridge.CrackLabEnabled && Bridge.CrackLabView)
         {

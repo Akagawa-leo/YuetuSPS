@@ -335,6 +335,9 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             }
             // Built-in three-day fixture ground truth (post-hoc audit only).
             AddTarget("C001", "crack", 16f, 0);
+            if (replay.FixedCrackCoupled && replay.FixedCrackSeepage != null && replay.FixedCrackSeepage.Length > 0 &&
+                replay.FixedCrackSeepage[0].second <= (day - 1) * ReplayGrowth.Day)
+                AddTarget("C001-wet", "water", 16f, replay.FixedCrackSeepage[0].second);
             if (day >= 3) AddTarget("W001", "water", 30f, replay.FixedWater[0].second);
 
             if (entry.targetsRecorded ? entry.crackLabVisible :
@@ -397,6 +400,8 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             return;
         }
         DrawRendererAnnotation(activeCamera, replay.crack, "裂缝 · C001 · 16 m", new Color(1f, 0.81f, 0.30f));
+        if (replay.FixedCrackCoupled && replay.FixedCrackDamp && replay.FixedCrackDamp.enabled)
+            DrawRendererAnnotation(activeCamera, replay.FixedCrackDamp, "联动渗水 · C001-wet · 16 m", new Color(0.34f, 0.87f, 1f));
         DrawRendererAnnotation(activeCamera, replay.water, "渗水 · W001 · 30 m", new Color(0.34f, 0.87f, 1f));
         if (CrackLabEnabled && CrackLabView)
         {

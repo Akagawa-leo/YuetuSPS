@@ -178,6 +178,8 @@ public static class ReplaySetup
                     PlacementCheck.Run(replay);
                 else if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkC02") >= 0)
                     GrowthCheck.Run(replay);
+                else if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkA02") >= 0)
+                    A02CoupledCheck.Run(replay);
                 else if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-checkC03") >= 0)
                 {
                     CartCheck.Run(replay);

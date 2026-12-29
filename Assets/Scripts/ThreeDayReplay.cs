@@ -67,9 +67,17 @@ public partial class ThreeDayReplay : MonoBehaviour
     public Vector3 WaterSize => waterSize;
     public ReplayGrowth.Key[] FixedCrack {get; private set;}
     public SiteEvolution.Morphology FixedCrackMorphology {get; private set;}
+    public ReplayGrowth.Key[] FixedCrackSeepage {get; private set;}
+    public SiteEvolution.CouplingInfo FixedCrackCoupling {get; private set;}
+    public bool FixedCrackCoupled {get; private set;}
+    public Renderer FixedCrackDamp => fixedCrackDamp;
     public SiteCrackMesh FixedCrackMesh => fixedCrackMesh;
     public ReplayGrowth.Key[] FixedWater {get; private set;}
     SiteCrackMesh fixedCrackMesh;
+    Renderer fixedCrackDamp;
+    SiteSeepageMesh fixedCrackSeepageMesh;
+    public static readonly bool CoupledCrackArg =
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-coupledCrack")>=0;
     public bool SuppressFixedDefects {get; set;}
     public float VisibleFraction => fraction;
     public static readonly bool Soak = Long ||
@@ -92,10 +100,8 @@ public partial class ThreeDayReplay : MonoBehaviour
         waterSize = water.transform.localScale;
         if (!RandomMonth.Active || RandomMonth.Five)
         {
-            var solvedCrack = SiteEvolution.SolveDetailed(0, data.crack.metres, data.crack.height, 0, false);
-            FixedCrack = solvedCrack.keys;
-            FixedCrackMorphology = solvedCrack.morphology;
-            fixedCrackMesh = SiteCrackMesh.Attach(crack, FixedCrackMorphology);
+            bool coupleFixed = CoupledCrackArg && !RandomMonth.Active;
+            SolveFixedCrack(coupleFixed);
             FixedWater = SiteEvolution.Solve(0, data.water.metres, data.water.height, WaterStart, true);
         }
         placement = gameObject.AddComponent<WallPlacement>();
@@ -140,6 +146,42 @@ public partial class ThreeDayReplay : MonoBehaviour
         timeline.AdvanceTo(second);
         RenderTime();
     }
+    void SolveFixedCrack(bool coupled)
+    {
+        var solvedCrack = SiteEvolution.SolveDetailed(0, data.crack.metres, data.crack.height, 0, false, 1f, coupled);
+        FixedCrackCoupled = coupled;
+        FixedCrack = solvedCrack.keys;
+        FixedCrackMorphology = solvedCrack.morphology;
+        FixedCrackSeepage = coupled ? (solvedCrack.seepageKeys ?? Array.Empty<ReplayGrowth.Key>()) : Array.Empty<ReplayGrowth.Key>();
+        FixedCrackCoupling = coupled ? solvedCrack.coupling : null;
+        fixedCrackMesh = SiteCrackMesh.Attach(crack, FixedCrackMorphology);
+        if (coupled && FixedCrackSeepage.Length > 0 && water)
+        {
+            if (!fixedCrackDamp)
+            {
+                var patch = new GameObject(data.crack.id + "-wet");
+                patch.transform.SetParent(transform, false);
+                patch.transform.SetPositionAndRotation(Position(data.crack) + Vector3.right * .006f, water.transform.rotation);
+                patch.AddComponent<MeshFilter>();
+                fixedCrackDamp = patch.AddComponent<MeshRenderer>();
+                fixedCrackDamp.enabled = false;
+            }
+            fixedCrackSeepageMesh = SiteSeepageMesh.Attach(fixedCrackDamp, FixedCrackMorphology, FixedCrackCoupling, solvedCrack.seed);
+        }
+        else if (!coupled && fixedCrackDamp)
+        {
+            fixedCrackDamp.enabled = false;
+        }
+    }
+
+    public void SetFixedCrackCoupled(bool enabled)
+    {
+        if (Month != null || data == null || FixedCrackCoupled == enabled) return;
+        SolveFixedCrack(enabled);
+        if (Rig) Rig.InvalidateDetection();
+        RenderTime();
+    }
+
     void RenderTime()
     {
         double t = Seconds;
@@ -148,20 +190,38 @@ public partial class ThreeDayReplay : MonoBehaviour
         var state = data.days[Math.Min(day,3)-1];
         if (FixedCrack!=null && !SuppressFixedDefects)
         {
+            Vector3 crackCentre = Position(data.crack);
             fraction=ReplayGrowth.At(FixedCrack,t);
             if (fixedCrackMesh)
-                fixedCrackMesh.Render(t, Position(data.crack), 1.8f*182/547, 1.8f, fraction);
+                fixedCrackMesh.Render(t, crackCentre, 1.8f*182/547, 1.8f, fraction);
             else
             {
                 mask ??= new MaterialPropertyBlock();
-                ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
+                ReplayGrowth.Reveal(crack,mask,crackCentre,1.8f*182/547,1.8f,fraction);
+            }
+            if (fixedCrackDamp)
+            {
+                float wetFrac = FixedCrackCoupled ? ReplayGrowth.At(FixedCrackSeepage, t) : 0f;
+                if (FixedCrackCoupled && fixedCrackSeepageMesh)
+                {
+                    fixedCrackSeepageMesh.Render(t, crackCentre, 1.8f * 182 / 547, 1.8f, wetFrac,
+                        waterSize, -Vector3.right, fixedCrackMesh, true);
+                }
+                else
+                {
+                    fixedCrackDamp.enabled = false;
+                }
             }
             float scale=ReplayGrowth.At(FixedWater,t);
             water.transform.position=Position(data.water);
             water.transform.localScale=new Vector3(waterSize.x*scale,waterSize.y*scale,waterSize.z);
             water.enabled=scale>0;
         }
-        else crack.enabled=water.enabled=false;
+        else
+        {
+            crack.enabled=water.enabled=false;
+            if (fixedCrackDamp) fixedCrackDamp.enabled=false;
+        }
         Month?.Display(t);
         if (placement) placement.DisplayTime(t);
         if (Bridge) Bridge.SyncTime(t);

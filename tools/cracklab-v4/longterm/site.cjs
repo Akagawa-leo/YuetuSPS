@@ -3,7 +3,12 @@
 // Use the same V4 and tunnel42 settings as month.cjs, without running its exporter.
 const {CrackLabV4}=require('../v4-core.js');
 const {createTunnel}=require('../tunnel42/tunnel.cjs');
+const {makeGrid}=require('../tunnel42/grid.cjs');
+const {makeEnvironment}=require('../tunnel42/environment.cjs');
+const {makeWater}=require('../tunnel42/water.cjs');
 const {config,hydro}=require('../../../Assets/Resources/Long30.json');
+
+const ROUND4 = v => Math.round(v * 10000) / 10000;
 
 function extractMorphology(edges, stepSeconds, start, rate) {
   if (!Array.isArray(edges) || edges.length === 0) return null;
@@ -100,7 +105,6 @@ function extractMorphology(edges, stepSeconds, start, rate) {
   const ox = bestEdges[0].from[0];
   const oy = bestEdges[0].from[1];
   const spanMm = Math.max(maxY - minY, maxX - minX, 1);
-  const round4 = v => Math.round(v * 10000) / 10000;
   // Horizon-independent separable smooth compression centered at nucleation origin (0, 0.5):
   // near-isotropic linear slope at origin (0.45/24 ~= 0.48/22), preserves full lateral fork separation
   // even at long vertical tip extensions, stays strictly inside (-0.45, 0.45) x (0.02, 0.98),
@@ -122,22 +126,22 @@ function extractMorphology(edges, stepSeconds, start, rate) {
     minV = Math.min(minV, av, bv);
     maxV = Math.max(maxV, av, bv);
     return {
-      ax: round4(au),
-      ay: round4(av),
-      bx: round4(bu),
-      by: round4(bv),
+      ax: ROUND4(au),
+      ay: ROUND4(av),
+      bx: ROUND4(bu),
+      by: ROUND4(bv),
       second: segSeconds[i],
-      opening: round4(Math.max(0.0005, Number.isFinite(e.opening) ? e.opening : (e.maxOpening || 0.002))),
+      opening: ROUND4(Math.max(0.0005, Number.isFinite(e.opening) ? e.opening : (e.maxOpening || 0.002))),
       branch: edgeOrder[i],
       tip: (deg.get(k2) || 0) <= 1
     };
   });
   segments.sort((a, b) => a.second - b.second);
-  const heightNorm = round4(Math.max(0, maxV - minV));
-  const widthNorm = round4(Math.max(0, maxU - minU));
+  const heightNorm = ROUND4(Math.max(0, maxV - minV));
+  const widthNorm = ROUND4(Math.max(0, maxU - minU));
   return {
     root: bestRoot,
-    spanMm: round4(spanMm),
+    spanMm: ROUND4(spanMm),
     widthNorm,
     heightNorm,
     forks,
@@ -145,13 +149,219 @@ function extractMorphology(edges, stepSeconds, start, rate) {
   };
 }
 
-function solve({wall,z,height,start,wet,rate,days}) {
+function evalCrackHydraulics(solver) {
+  let num = 0, den = 0;
+  for (const e of solver.edges) {
+    const l = Math.max(0.1, e.length || 1);
+    const w = Math.max(0.0005, e.opening || e.maxOpening || 0.002);
+    num += l * w * w * w;
+    den += l;
+  }
+  const wEff = den > 0 ? Math.cbrt(num / den) : 0.002;
+  let creepMax = 0;
+  for (let i = 0; i < solver.creepStrain.length; i++) {
+    if (solver.creepStrain[i] > creepMax) creepMax = solver.creepStrain[i];
+  }
+  return {
+    length: solver.length,
+    branches: solver.branches,
+    degradation: solver.degradation || 0,
+    creepMax,
+    wEff
+  };
+}
+
+function computeSeepageLocus(morphology, breakthroughSecond) {
+  if (!morphology || !Array.isArray(morphology.segments) || morphology.segments.length === 0) {
+    return { u: 0, v: 0.5 };
+  }
+  const active = breakthroughSecond >= 0
+    ? morphology.segments.filter(s => s.second <= breakthroughSecond)
+    : [];
+  const pool = active.length > 0 ? active : morphology.segments.slice(0, Math.min(4, morphology.segments.length));
+  let sumW = 0, sumU = 0, sumV = 0;
+  for (const s of pool) {
+    const len = Math.max(1e-4, Math.hypot(s.bx - s.ax, s.by - s.ay));
+    const op = Math.max(0.0005, s.opening || 0.002);
+    const w = op * op * op * len * (s.branch > 0 ? 1.5 : 1.0);
+    sumW += w;
+    sumU += w * 0.5 * (s.ax + s.bx);
+    sumV += w * 0.5 * (s.ay + s.by);
+  }
+  if (!(sumW > 0)) return { u: 0, v: 0.5 };
+  const u = Math.max(-0.35, Math.min(0.35, sumU / sumW));
+  const v = Math.max(0.15, Math.min(0.85, sumV / sumW));
+  return { u: ROUND4(u), v: ROUND4(v) };
+}
+
+function solveCoupled({wall, z, height, start, rate, days, seed, theta}) {
+  const g = makeGrid({...hydro.grid, length: 56});
+  const event = {...hydro.events[0], z, theta};
+  const envGen = makeEnvironment(g, {...hydro.environment, seed}, [event]);
+  const water = makeWater(g, hydro.water);
+  const cellId = g.cellAt(z, theta);
+  const cell = g.cells[cellId];
+  const solver = new CrackLabV4({...config, seed, branch: true, maxSubstep: 86400});
+
+  const W_REF = 0.0045; // reference fracture aperture (mm)
+  const L_REF = 25.0;   // reference crack length (mm)
+  const H_REF = 8.5;    // reference hydrostatic head (m)
+  const BASE_GM = solver.options.gm;
+  const BASE_GI = solver.options.gi;
+  const BASE_DEG = config.longTerm.degradationRate;
+  const BASE_CREEP = config.longTerm.creepRate;
+
+  const keys = [];
+  const seepageKeys = [];
+  let lastCrackTime = 0;
+  let penProgress = 0;
+  let breakthroughSecond = -1;
+  let breakthroughApertureMm = 0;
+  let breakthroughLengthMm = 0;
+  let initialHeadM = 0;
+  let peakPressurePa = 0;
+  let peakVolumePerArea = 0;
+  let peakConductanceGain = 0;
+  let latestPressurePa = 0;
+  let latestVolumePerArea = 0;
+  let appliedHydroEffect = 0;
+  let cur = { length: 0, branches: 0, degradation: 0, creepMax: 0, wEff: 0.004 };
+
+  for (let h = 0; h <= days * 24; h++) {
+    const time = (1 + h * rate) * 3600;
+    const second = start + h * 3600;
+    const isCrackStep = (h === 0) || (h < 120 ? (h % 6 === 0) : (h % 24 === 0));
+
+    if (isCrackStep) {
+      // Two-way hydro-mechanical feedback (Seepage -> Crack):
+      // Pore-water pressure and lining saturation soften concrete fracture energy (Rehbinder effect)
+      // and accelerate hydro-chemical degradation & tensile creep inside CrackLabV4.
+      if (breakthroughSecond >= 0 && (latestPressurePa > 0 || latestVolumePerArea > 0)) {
+        const sat = Math.min(1, latestVolumePerArea / 0.012);
+        const hydroStress = Math.min(1, latestPressurePa / 40000);
+        const hydroEffect = 0.6 * sat + 0.4 * hydroStress;
+        if (Math.abs(hydroEffect - appliedHydroEffect) > 0.02) {
+          solver.setLoad({
+            gm: BASE_GM * (1 - 0.14 * hydroEffect),
+            gi: BASE_GI * (1 - 0.16 * hydroEffect),
+            longTerm: {
+              ...config.longTerm,
+              degradationRate: BASE_DEG * (1 + 2.6 * hydroEffect),
+              creepRate: BASE_CREEP * (1 + 1.2 * hydroEffect)
+            }
+          });
+          appliedHydroEffect = hydroEffect;
+        }
+      }
+      solver.step(time - lastCrackTime);
+      lastCrackTime = time;
+      cur = evalCrackHydraulics(solver);
+      const row = {
+        second,
+        length: cur.length,
+        branches: cur.branches,
+        degradation: cur.degradation,
+        creep: cur.creepMax,
+        fraction: 1 - Math.exp(-Math.sqrt(cur.length / 65) - cur.degradation)
+      };
+      if (!Object.values(row).every(Number.isFinite) || row.fraction <= 0) {
+        throw Error('Invalid coupled crack output ' + JSON.stringify(row));
+      }
+      row.fraction = Math.min(1, row.fraction);
+      keys.push(row);
+    }
+
+    // Crack -> Seepage (Darcy lining penetration & Poiseuille cubic-law transmissibility)
+    const eBase = envGen.at(time);
+    const headM = Math.max(0, eBase.externalHeadM[cellId] - cell.y);
+    if (h === 0) initialHeadM = headM;
+
+    const ap2 = Math.pow(cur.wEff / W_REF, 2);
+    const ap3 = Math.pow(cur.wEff / W_REF, 3);
+    const lenRatio = cur.length / L_REF;
+    const branchFactor = 1 + 0.18 * cur.branches;
+    const degFactor = 1 + 3.0 * cur.degradation;
+    const penDrive = Math.max(0.05, ap2 * Math.sqrt(Math.max(0.1, lenRatio)) * branchFactor * degFactor);
+    const transmissibility = Math.max(0.05, ap3 * lenRatio * branchFactor * degFactor);
+
+    if (h > 0 && breakthroughSecond < 0 && headM > 0) {
+      const dPen = Math.pow(headM / H_REF, 1.45) * (0.049 + 0.060 * penDrive) * rate;
+      penProgress = Math.min(2, penProgress + dPen);
+      if (penProgress >= 1.0) {
+        breakthroughSecond = second;
+        breakthroughApertureMm = cur.wEff;
+        breakthroughLengthMm = cur.length;
+      }
+    }
+
+    if (breakthroughSecond >= 0) {
+      const conductanceGain = Math.min(14.0, 1.05 + 1.05 * transmissibility);
+      if (conductanceGain > peakConductanceGain) peakConductanceGain = conductanceGain;
+      const eCoupled = {
+        sourceG: new Float64Array(g.cells.length),
+        conductivity: new Float64Array(eBase.conductivity),
+        externalHeadM: eBase.externalHeadM,
+        drainFactor: eBase.drainFactor
+      };
+      // Groundwater breaches specifically through the cracked cell; neighboring cells wet via Darcy diffusion.
+      eCoupled.sourceG[cellId] = eBase.sourceG[cellId] * conductanceGain;
+      eCoupled.conductivity[cellId] = eBase.conductivity[cellId] * (1 + 0.5 * Math.max(0, conductanceGain - 1));
+      water.advance(3600 * rate, eCoupled);
+      const wSnap = water.snapshot();
+      latestVolumePerArea = wSnap.volumeM3[cellId] / cell.area;
+      latestPressurePa = wSnap.pressurePa[cellId];
+      if (latestVolumePerArea > peakVolumePerArea) peakVolumePerArea = latestVolumePerArea;
+      if (latestPressurePa > peakPressurePa) peakPressurePa = latestPressurePa;
+
+      const sRow = {
+        second,
+        volume: latestVolumePerArea,
+        pressure: latestPressurePa,
+        fraction: Math.sqrt(latestVolumePerArea / 0.025)
+      };
+      if (!Object.values(sRow).every(Number.isFinite) || sRow.fraction <= 0) {
+        throw Error('Invalid coupled seepage output ' + JSON.stringify(sRow));
+      }
+      sRow.fraction = Math.min(1, sRow.fraction);
+      seepageKeys.push(sRow);
+    }
+  }
+
+  const finalSnap = solver.snapshot();
+  const morphology = extractMorphology(finalSnap.edges, keys.map(k => k.second), start, rate);
+  if (!morphology || morphology.segments.length === 0) throw Error('Missing crack morphology');
+  const locus = computeSeepageLocus(morphology, breakthroughSecond);
+  const coupling = {
+    enabled: true,
+    breakthroughSecond,
+    headM: ROUND4(initialHeadM),
+    breakthroughApertureMm: ROUND4(breakthroughApertureMm),
+    breakthroughLengthMm: ROUND4(breakthroughLengthMm),
+    peakPressurePa: ROUND4(peakPressurePa),
+    peakVolumePerArea: ROUND4(peakVolumePerArea),
+    peakConductanceGain: ROUND4(peakConductanceGain),
+    peakDegradation: ROUND4(cur.degradation),
+    locusU: locus.u,
+    locusV: locus.v
+  };
+  return {
+    engine: 'CrackLabV4+tunnel42',
+    seed,
+    keys,
+    morphology,
+    seepageKeys,
+    coupling
+  };
+}
+
+function solve({wall,z,height,start,wet,rate,days,coupled=false}) {
   if (![z,height,start,rate,days].every(Number.isFinite) || ![0,1,2].includes(wall) ||
       z<0 || z>56 || (wall===2?Math.abs(height)>6:height<0||height>10) || start<0 || !Number.isInteger(start) || rate<=0 || rate>1 ||
-      ![3,30].includes(days) || typeof wet!=='boolean') throw Error('Invalid site');
+      ![3,30].includes(days) || typeof wet!=='boolean' || typeof coupled!=='boolean' || (coupled && wet)) throw Error('Invalid site');
   const seed=(Math.imul(Math.round(z*1000)+1,7919) ^
     Math.imul(Math.round(height*1000)+10000,104729) ^ ((wall+1)*65537))>>>0;
   const theta=wall===2?Math.atan2(height,5):(wall===1?-1:1)*Math.atan2(5,height-5);
+  if (coupled) return solveCoupled({wall, z, height, start, rate, days, seed, theta});
   const event={...hydro.events[0],z,theta};
   const tunnel=wet && createTunnel({...hydro,grid:{...hydro.grid,length:56},
     environment:{...hydro.environment,seed},events:[event]});
