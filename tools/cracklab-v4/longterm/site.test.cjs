@@ -14,6 +14,23 @@ test('fixed / manual / random requests have the same evolution for identical inp
   assert.ok(a.keys.at(-1).degradation>a.keys[0].degradation);
   assert.notDeepEqual(a.keys,solve({...point,wall:1}).keys);
   assert.notDeepEqual(a.keys,solve({...point,rate:.8}).keys);
+  // A01: real crack morphology (segments, bends, forks, shift invariance)
+  assert.ok(a.morphology && a.morphology.segments.length>=10);
+  assert.ok(a.morphology.forks>=1);
+  assert.ok(a.morphology.widthNorm>0 && a.morphology.heightNorm>0);
+  assert.equal(a.morphology.segments[0].second,0);
+  assert.ok(a.morphology.segments.some(s=>s.branch>=1));
+  for(let i=1;i<a.morphology.segments.length;i++)
+    assert.ok(a.morphology.segments[i].second>=a.morphology.segments[i-1].second);
+  assert.deepEqual(a.morphology.segments,b.morphology.segments.map(s=>({...s,second:s.second-86400})));
+  assert.notDeepEqual(a.morphology.segments,solve({...point,wall:1}).morphology.segments);
+  // Horizon consistency: same physical crack keeps matching normalized path between 3d and 30d runs
+  const longRun=solve({...point,days:30});
+  assert.equal(longRun.morphology.root,a.morphology.root);
+  const geom=s=>({ax:s.ax,ay:s.ay,bx:s.bx,by:s.by,second:s.second,branch:s.branch});
+  const d2Short=a.morphology.segments.filter(s=>s.second<=86400).map(geom);
+  const d2Long=longRun.morphology.segments.filter(s=>s.second<=86400).map(geom);
+  assert.deepEqual(d2Long,d2Short);
 });
 
 test('delayed water starts locally, with finite pressure and increasing wet volume',()=>{

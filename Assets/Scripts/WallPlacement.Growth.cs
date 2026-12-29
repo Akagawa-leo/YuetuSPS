@@ -13,7 +13,10 @@ public sealed partial class WallPlacement
     {
         int t = (r.firstDay-1)*Day;
         int wall = Array.IndexOf(sides,r.wall);
-        r.growth = SiteEvolution.Solve(wall,r.metres,r.heightOrX,t,r.type == types[1]);
+        bool wet = r.type == types[1];
+        var solved = SiteEvolution.SolveDetailed(wall,r.metres,r.heightOrX,t,wet);
+        r.growth = solved.keys;
+        r.morphology = wet ? null : solved.morphology;
         r.seepage = leak ? SiteEvolution.Solve(wall,r.metres,r.heightOrX,t+Day/2,true) : Array.Empty<Key>();
     }
     void Apply(Item r, double t)
@@ -27,8 +30,13 @@ public sealed partial class WallPlacement
             {
                 // Keep the centre of the initial segment on the user's hit.
                 var centre = r.position + .035f*r.normal + r.graphic.transform.up*((1-r.growth[0].fraction)*.5f);
-                mask ??= new MaterialPropertyBlock();
-                Reveal(r.main,mask,centre,.33f,1,f);
+                if (r.crackMesh && r.morphology != null)
+                    r.crackMesh.Render(t, centre, .33f, 1f, f);
+                else
+                {
+                    mask ??= new MaterialPropertyBlock();
+                    Reveal(r.main,mask,centre,.33f,1,f);
+                }
             }
         }
         if (!r.damp) return;
@@ -44,7 +52,11 @@ public sealed partial class WallPlacement
     {
         float f = At(r.growth,t), w = At(r.seepage,t);
         if (f==0) return "第 "+r.firstDay+" 天出现";
-        string value = (r.type==types[1] ? "湿区" : "裂缝")+" "+f.ToString("P0",Inv);
+        string value = r.type==types[1]
+            ? "湿区 "+f.ToString("P0",Inv)
+            : (r.crackMesh && r.crackMesh.VisibleSegments > 0
+                ? $"裂缝 {r.crackMesh.VisibleSegments}段/{r.crackMesh.VisibleBranchSegments}分叉 ({f.ToString("P0",Inv)})"
+                : "裂缝 "+f.ToString("P0",Inv));
         if (w>0) value += " · 湿区 "+w.ToString("P0",Inv);
         return value;
     }

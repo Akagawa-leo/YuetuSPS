@@ -118,8 +118,10 @@ public partial class ThreeDayReplay
             }
             return;
         }
-        if (PlanCard(data.crack.id + "   裂缝", "右墙", data.crack.metres, 0,
-            $"显示 {Mathf.RoundToInt(fraction*100)}%", managing)) Look(0);
+        string crackMeta = fixedCrackMesh && fixedCrackMesh.VisibleSegments > 0
+            ? $"{fixedCrackMesh.VisibleSegments}段 · {fixedCrackMesh.VisibleBranchSegments}分叉"
+            : $"显示 {Mathf.RoundToInt(fraction*100)}%";
+        if (PlanCard(data.crack.id + "   裂缝", "右墙", data.crack.metres, 0, crackMeta, managing)) Look(0);
         if (Bridge.CrackLabEnabled && Bridge.CrackLabView)
         {
             int count = Bridge.CrackLabView.DisplayedEdges;

@@ -66,7 +66,10 @@ public partial class ThreeDayReplay : MonoBehaviour
     Vector3 waterSize;
     public Vector3 WaterSize => waterSize;
     public ReplayGrowth.Key[] FixedCrack {get; private set;}
+    public SiteEvolution.Morphology FixedCrackMorphology {get; private set;}
+    public SiteCrackMesh FixedCrackMesh => fixedCrackMesh;
     public ReplayGrowth.Key[] FixedWater {get; private set;}
+    SiteCrackMesh fixedCrackMesh;
     public float VisibleFraction => fraction;
     public static readonly bool Soak = Long ||
         Array.IndexOf(Environment.GetCommandLineArgs(),"-soak30")>=0;
@@ -88,8 +91,11 @@ public partial class ThreeDayReplay : MonoBehaviour
         waterSize = water.transform.localScale;
         if (!RandomMonth.Active || RandomMonth.Five)
         {
-            FixedCrack=SiteEvolution.Solve(0,data.crack.metres,data.crack.height,0,false);
-            FixedWater=SiteEvolution.Solve(0,data.water.metres,data.water.height,WaterStart,true);
+            var solvedCrack = SiteEvolution.SolveDetailed(0, data.crack.metres, data.crack.height, 0, false);
+            FixedCrack = solvedCrack.keys;
+            FixedCrackMorphology = solvedCrack.morphology;
+            fixedCrackMesh = SiteCrackMesh.Attach(crack, FixedCrackMorphology);
+            FixedWater = SiteEvolution.Solve(0, data.water.metres, data.water.height, WaterStart, true);
         }
         placement = gameObject.AddComponent<WallPlacement>();
         Rig = gameObject.AddComponent<InspectionRig>();
@@ -142,8 +148,13 @@ public partial class ThreeDayReplay : MonoBehaviour
         if (FixedCrack!=null)
         {
             fraction=ReplayGrowth.At(FixedCrack,t);
-            mask ??= new MaterialPropertyBlock();
-            ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
+            if (fixedCrackMesh)
+                fixedCrackMesh.Render(t, Position(data.crack), 1.8f*182/547, 1.8f, fraction);
+            else
+            {
+                mask ??= new MaterialPropertyBlock();
+                ReplayGrowth.Reveal(crack,mask,Position(data.crack),1.8f*182/547,1.8f,fraction);
+            }
             float scale=ReplayGrowth.At(FixedWater,t);
             water.transform.position=Position(data.water);
             water.transform.localScale=new Vector3(waterSize.x*scale,waterSize.y*scale,waterSize.z);

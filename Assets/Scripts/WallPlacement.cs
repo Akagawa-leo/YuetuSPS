@@ -13,7 +13,9 @@ public sealed partial class WallPlacement : MonoBehaviour
         public float metres, heightOrX;
         public int firstDay;
         public ReplayGrowth.Key[] growth, seepage;
+        public SiteEvolution.Morphology morphology;
         [NonSerialized] public Renderer main, damp;
+        [NonSerialized] public SiteCrackMesh crackMesh;
         public Vector3 position, normal;
         [NonSerialized] public GameObject graphic;
     }
@@ -137,22 +139,31 @@ public sealed partial class WallPlacement : MonoBehaviour
     void Draw(Item item)
     {
         bool wet = item.type == types[1];
-        var source = wet ? replay.water : replay.crack;
         var go = new GameObject(item.id);
         go.transform.SetParent(transform, false);
-        go.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
-        item.main = go.AddComponent<MeshRenderer>();
-        item.main.sharedMaterial = source.sharedMaterial;
         go.transform.SetPositionAndRotation(item.position + item.normal * .035f,
             Quaternion.LookRotation(-item.normal, Mathf.Abs(item.normal.y) > .8f ? Vector3.forward : Vector3.up));
-        go.transform.localScale = wet ? new Vector3(.88f,.75f,1) : new Vector3(.33f,1,1);
+        if (wet)
+        {
+            go.AddComponent<MeshFilter>().sharedMesh = replay.water.GetComponent<MeshFilter>().sharedMesh;
+            item.main = go.AddComponent<MeshRenderer>();
+            item.main.sharedMaterial = replay.water.sharedMaterial;
+            go.transform.localScale = new Vector3(.88f,.75f,1);
+        }
+        else
+        {
+            go.AddComponent<MeshFilter>();
+            item.main = go.AddComponent<MeshRenderer>();
+            item.crackMesh = SiteCrackMesh.Attach(item.main, item.morphology);
+            go.transform.localScale = new Vector3(.33f,1,1);
+        }
         item.graphic = go;
         if (item.seepage != null && item.seepage.Length > 0)
         {
             var patch = new GameObject(item.id + "-wet");
             patch.transform.SetParent(transform,false);
             patch.transform.SetPositionAndRotation(item.position + item.normal * .029f,go.transform.rotation);
-            patch.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+            patch.AddComponent<MeshFilter>().sharedMesh = replay.water.GetComponent<MeshFilter>().sharedMesh;
             item.damp = patch.AddComponent<MeshRenderer>();
             item.damp.sharedMaterial = replay.water.sharedMaterial;
         }
@@ -240,6 +251,8 @@ public sealed partial class WallPlacement : MonoBehaviour
                     migrate |= !Same(oldGrowth,item.growth) || !Same(oldWater,item.seepage);
                 }
                 int start = (item.firstDay-1)*ReplayGrowth.Day;
+                if (item.type == types[0] && (item.morphology == null || !item.morphology.IsValid(start)))
+                    item.morphology = SiteEvolution.SolveDetailed(index, item.metres, item.heightOrX, start, false).morphology;
                 if (!ReplayGrowth.Valid(item.growth,start) || item.growth[0].second != start ||
                     (item.seepage != null && item.seepage.Length > 0 &&
                     (item.type != types[0] || !ReplayGrowth.Valid(item.seepage,start))))

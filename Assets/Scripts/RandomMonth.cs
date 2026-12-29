@@ -32,7 +32,9 @@ public sealed class RandomMonth
         public int FirstVisible => track[0].second;
         public string origin="random";
         [NonSerialized] public ReplayGrowth.Key[] track;
+        [NonSerialized] public SiteEvolution.Morphology morphology;
         [NonSerialized] public Renderer surface;
+        [NonSerialized] public SiteCrackMesh crackMesh;
         [NonSerialized] public Vector3 centre;
         public (float reveal,float width,float height) State(double t)
         {
@@ -68,14 +70,24 @@ public sealed class RandomMonth
                     angle=wet?Range(-38,38):Range(-16,16),bend=Range(-.14f,.14f),phase=Range(0,6.28f),
                     mirror=random.Next(2)==1,rate=Range(.76f,.99f),
                     onset=(i<4?0:random.Next(5)*24+random.Next(4,10))*3600,centre=hit.point+hit.normal*.085f};
-                site.track=SiteEvolution.Solve(left?1:0,z,height,site.onset+1,wet,site.rate);
-                var source=wet?replay.water:replay.crack;
+                var solved=SiteEvolution.SolveDetailed(left?1:0,z,height,site.onset+1,wet,site.rate);
+                site.track=solved.keys;
+                site.morphology=wet?null:solved.morphology;
                 var go=new GameObject(site.id);
                 go.transform.SetParent(replay.transform,false);
                 go.transform.SetPositionAndRotation(site.centre,Quaternion.LookRotation(-hit.normal,Vector3.up)*Quaternion.Euler(0,0,site.angle));
-                go.AddComponent<MeshFilter>().sharedMesh=Warp(site);
-                site.surface=go.AddComponent<MeshRenderer>();
-                site.surface.sharedMaterial=source.sharedMaterial;
+                if(wet)
+                {
+                    go.AddComponent<MeshFilter>().sharedMesh=Warp(site);
+                    site.surface=go.AddComponent<MeshRenderer>();
+                    site.surface.sharedMaterial=replay.water.sharedMaterial;
+                }
+                else
+                {
+                    go.AddComponent<MeshFilter>();
+                    site.surface=go.AddComponent<MeshRenderer>();
+                    site.crackMesh=SiteCrackMesh.Attach(site.surface,site.morphology,site.mirror,site.bend,site.phase);
+                }
                 sites.Add(site);
                 break;
             }
@@ -118,7 +130,12 @@ public sealed class RandomMonth
             r.enabled=state.reveal>0;
             if(!r.enabled) continue;
             if(site.category=="crack")
-                ReplayGrowth.Reveal(r,block,site.centre,site.width,site.size,state.reveal);
+            {
+                if(site.crackMesh!=null)
+                    site.crackMesh.Render(seconds,site.centre,site.width,site.size,state.reveal);
+                else
+                    ReplayGrowth.Reveal(r,block,site.centre,site.width,site.size,state.reveal);
+            }
             else r.transform.localScale=new Vector3(state.width,state.height,1);
         }
     }
