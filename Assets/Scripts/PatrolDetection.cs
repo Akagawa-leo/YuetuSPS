@@ -333,14 +333,29 @@ public sealed partial class PatrolDetection : MonoBehaviour
     }
     public void Controls()
     {
-        StopPanel();
-        GUILayout.BeginHorizontal();
-        if(GUILayout.Button(Running?"关闭 YOLO":"开启 YOLO"))
+        var ui=replay.Interface;
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("01   三路识别");
+        GUILayout.Label("YOLO 同步分析前、左、右镜头。关闭后只显示画面。",ui.Caption);
+        if(GUILayout.Button(Running?"关闭 YOLO 检测":"开启 YOLO 检测",Running?GUI.skin.button:ui.Primary))
         { if(Running) End();else Begin(); }
-        Boxes=GUILayout.Toggle(Boxes,"候选框");
-        DebugCandidates=GUILayout.Toggle(DebugCandidates,"调试原始框");
-        if(Running && GUILayout.Button("停车留图")) StopAndSave();
-        GUILayout.EndHorizontal();
+        bool enabled=GUI.enabled;
+        GUI.enabled=enabled && Running;
+        StopPanel();
+        GUILayout.Label("自动停车只对当天新确认的目标生效。",ui.Caption);
+        if(GUILayout.Button("立即停车并保存三路照片")) StopAndSave();
+        GUI.enabled=enabled;
+        GUILayout.EndVertical();
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("02   画面显示   /   不影响停车判断");
+        Boxes=GUILayout.Toggle(Boxes,"在画面上标出已确认目标（黄框）");
+        GUI.enabled=enabled && Boxes;
+        DebugCandidates=GUILayout.Toggle(DebugCandidates,"调试显示：待确认蓝框、已排除灰框");
+        GUI.enabled=enabled;
+        if(replay.Bridge)
+            replay.Bridge.ShowAnnotations=GUILayout.Toggle(replay.Bridge.ShowAnnotations,"显示仿真病害位置（仅供人工核对）");
+        GUILayout.EndVertical();
+        ui.Section("03   本帧识别结果");
         if(Failure!=null) GUILayout.Label(Failure);
         else if(!Running) GUILayout.Label("检测已关闭");
         else if(Latest==null) GUILayout.Label("正在读取三路画面…");

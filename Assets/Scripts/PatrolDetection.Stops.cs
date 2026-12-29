@@ -226,6 +226,6 @@ public sealed partial class PatrolDetection
     public void StopPanel()
     {
         Automatic=GUILayout.Toggle(Automatic,"自动停车 · 当日去重");
-        GUILayout.Label($"今日已存 {Today} 处   /   {Status}");
+        if(!string.IsNullOrEmpty(Status)) GUILayout.Label("上次停车   "+Status,replay.Interface.Caption);
     }
 }

@@ -362,19 +362,20 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             ArchiveComparison.visible = false;
         }
         var all = store.All().Where(r => r.source == Source.Inference && !string.IsNullOrEmpty(r.archive)).ToList();
-        var multiDay = all.GroupBy(r => r.archive)
+        var grouped = all.GroupBy(r => r.archive)
             .OrderByDescending(g => g.Select(r => r.day).Distinct().Count())
             .ThenByDescending(g => g.Max(r => r.capturedSec))
-            .FirstOrDefault();
+            .Select(g=>g.First()).ToArray();
 
         ArchiveComparison.basePath = StoreBase;
         ArchiveComparison.labelFont = replay.labelFont;
         ArchiveComparison.experiment = storeExperiment;
         ArchiveComparison.source = Source.Inference;
-        ArchiveComparison.archive = multiDay != null ? multiDay.Key : "A-none";
+        ArchiveComparison.archive = grouped.Length>0 ? grouped[0].archive : "A-none";
         ArchiveComparison.earlier = VirtualDay(2);
         ArchiveComparison.later = VirtualDay(3);
         ArchiveComparison.completedDays = completed.Values.Select(t=>t.day).Distinct().OrderBy(d=>d).Select(VirtualDay).ToArray();
+        ArchiveComparison.SetChoices(grouped);
         ArchiveComparison.onClose = CloseArchiveComparison;
         ArchiveComparison.visible = true;
         ArchiveComparison.Refresh();
@@ -389,10 +390,11 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
     /// Human-only operator annotation overlay using A's OperatorAnnotations.TryProject.
     /// Drawn solely in OnGUI on Display 1; camera RenderTextures used by YOLO stay 100% clean.
     /// </summary>
-    public void DrawOperatorOverlay(Camera activeCamera)
+    public void DrawOperatorOverlay(Camera activeCamera, Rect? target=null)
     {
         LastRenderedAnnotationCount = 0;
         if (!ShowAnnotations || !activeCamera || Event.current.type != EventType.Repaint) return;
+        overlayRect=target ?? new Rect(0,0,Screen.width,Screen.height);
         if(replay.Month!=null)
         {
             foreach(var s in replay.Month.sites)
@@ -411,6 +413,7 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         }
     }
 
+    Rect overlayRect;
     void DrawRendererAnnotation(Camera cam, Renderer rend, string label, Color color)
     {
         if (!rend || !rend.enabled || !rend.gameObject.activeInHierarchy) return;
@@ -424,10 +427,10 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
         quadCorners[3] = tr.TransformPoint(b.min.x, b.max.y, b.center.z);
         if (!OperatorAnnotations.TryProject(cam, quadCorners, new Rect(0, 0, 1, 1), out Rect box)) return;
 
-        float x = box.xMin * Screen.width;
-        float y = (1f - box.yMax) * Screen.height;
-        float w = box.width * Screen.width;
-        float h = box.height * Screen.height;
+        float x = overlayRect.x + box.xMin * overlayRect.width;
+        float y = overlayRect.y + (1f - box.yMax) * overlayRect.height;
+        float w = box.width * overlayRect.width;
+        float h = box.height * overlayRect.height;
         var prev = GUI.color;
         GUI.color = color;
         GUI.DrawTexture(new Rect(x, y, w, 2), Texture2D.whiteTexture);

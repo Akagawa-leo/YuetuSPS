@@ -21,6 +21,58 @@ namespace Yuetu.Inspection
         readonly string[] captions = new string[2];
         string message;
         Vector2 scroll;
+        bool advanced;
+        Observation[] choices;
+        int choice;
+        public void SetChoices(Observation[] records)
+        {
+            choices=records;
+            advanced=false;
+            scroll=Vector2.zero;
+            choice=0;
+            if(records.Length>0) Pick(0);
+        }
+
+        void Pick(int index)
+        {
+            choice=index;
+            archive=choices[index].archive;
+            string[] dates=new Archive(basePath,experiment).All()
+                .Where(o=>o.source==source && o.archive==archive)
+                .Select(o=>o.day).Distinct().OrderBy(d=>d).ToArray();
+            if(dates.Length>=2)
+            {
+                earlier=dates[0];
+                later=dates[dates.Length-1];
+            }
+            else if(dates.Length==1)
+            {
+                var other=completedDays.LastOrDefault(d=>d!=dates[0]) ??
+                    (dates[0]=="2026-01-02"?"2026-01-03":"2026-01-02");
+                bool first=string.CompareOrdinal(dates[0],other)<0;
+                earlier=first?dates[0]:other;
+                later=first?other:dates[0];
+            }
+        }
+
+        void Browse()
+        {
+            if(choices.Length==0)
+                GUILayout.Label("暂无可对比的档案。返回行车控制，分别在两个日期完成巡检并保存同一处病害。");
+            else
+            {
+                var item=choices[choice];
+                string side=item.camera=="left"?"左墙":item.camera=="right"?"右墙":"前方";
+                string type=item.category=="crack"?"裂缝":"渗水";
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("上一处",GUILayout.Width(84)))
+                { Pick((choice+choices.Length-1)%choices.Length); Refresh(); }
+                GUILayout.Label($"{choice+1} / {choices.Length}    {side}   {Number(item.zM)} m    {type}");
+                if(GUILayout.Button("下一处",GUILayout.Width(84)))
+                { Pick((choice+1)%choices.Length); Refresh(); }
+                GUILayout.EndHorizontal();
+            }
+        }
 
         public static Archive Open(string experiment)
         {
@@ -62,7 +114,8 @@ namespace Yuetu.Inspection
                         captions[i] += completedDays.Contains(day) ? "未检出" : "无巡检完成记录";
                         continue;
                     }
-                    captions[i] += r.category + "  " + r.camera + "  " + r.capturedSec + " s";
+                    var camera = r.camera=="left"?"左侧镜头":r.camera=="right"?"右侧镜头":"前方镜头";
+                    captions[i] += camera+"    "+TimeSpan.FromSeconds(r.capturedSec).ToString(@"hh\:mm\:ss");
                     if (File.Exists(store.Photo(r.id)))
                     {
                         var texture = new Texture2D(2, 2);
@@ -88,40 +141,71 @@ namespace Yuetu.Inspection
 
         static string Number(double? v) { return v.HasValue ? v.Value.ToString("0.###") : "—"; }
 
+        static void Field(string label,ref string value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label,GUILayout.Width(84));
+            value=GUILayout.TextField(value);
+            GUILayout.EndHorizontal();
+        }
+
         void OnGUI()
         {
             if (!visible) return;
+            var replay=GetComponent<ThreeDayReplay>();
+            var ui=replay ? replay.Interface : null;
+            ui?.BeginSheet(labelFont);
             var oldFont = GUI.skin.font;
             if (labelFont) GUI.skin.font = labelFont;
-            GUILayout.BeginArea(new Rect(8, 84, Mathf.Min(840, Screen.width - 16), Screen.height - 92), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10,10,Screen.width-20,Screen.height-20), GUI.skin.box);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("巡检档案   /   双日照片对比");
+            if (onClose != null && GUILayout.Button("返回记录  Esc", ui?.Primary ?? GUI.skin.button, GUILayout.Width(140))) onClose();
+            GUILayout.EndHorizontal();
             scroll = GUILayout.BeginScrollView(scroll);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("双日期对比    实验 / 档案 / 起始日 / 截止日    " + source);
-            if (onClose != null && GUILayout.Button("返回巡检", GUILayout.Width(96))) onClose();
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            experiment = GUILayout.TextField(experiment);
-            archive = GUILayout.TextField(archive);
-            earlier = GUILayout.TextField(earlier);
-            later = GUILayout.TextField(later);
-            if (GUILayout.Button("查询")) Refresh();
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < 2; ++i)
+            if(choices!=null)
             {
-                GUILayout.BeginVertical(GUILayout.Width(Mathf.Min(390, Screen.width * .43f)));
-                GUILayout.Label(captions[i]);
-                Rect box = GUILayoutUtility.GetRect(10, 200, GUILayout.ExpandWidth(true));
-                if (images[i]) GUI.DrawTexture(box, images[i], ScaleMode.ScaleToFit);
-                var r = rows[i];
-                if (r != null) GUILayout.Label(Values(r.lengthMm, r.widthMm, r.areaCm2) + "\n" + r.missingReason);
-                GUILayout.EndVertical();
+                if(!advanced) Browse();
+                if(GUILayout.Button(advanced?"返回已有档案":"高级查询   /   手动填写编号和日期"))
+                {
+                    advanced=!advanced;
+                    if(!advanced) GetComponent<ThreeDayReplay>().Bridge.OpenArchiveComparison();
+                }
             }
-            GUILayout.EndHorizontal();
-            GUILayout.Label(message);
+            if(advanced || choices==null)
+            {
+                Field("实验编号",ref experiment);
+                Field("档案编号",ref archive);
+                Field("起始日",ref earlier);
+                Field("截止日",ref later);
+                if(GUILayout.Button("查询两天的照片")) Refresh();
+            }
+            if(choices==null || choices.Length>0 || advanced)
+            {
+                GUILayout.Label(message);
+                if(rows[0]!=null && rows[1]!=null)
+                    GUILayout.Label("对比值来自照片中的可见部分，视角和遮挡会影响测量。");
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < 2; ++i)
+                {
+                    GUILayout.BeginVertical(GUILayout.Width(Mathf.Max(110,(Screen.width-84)*.5f)));
+                    GUILayout.Label(captions[i]);
+                    if(images[i])
+                    {
+                        Rect box = GUILayoutUtility.GetRect(10, Mathf.Min(Screen.height*.45f,(Screen.width-84)*.28125f), GUILayout.ExpandWidth(true));
+                        GUI.DrawTexture(box,images[i],ScaleMode.ScaleToFit);
+                    }
+                    var r = rows[i];
+                    if (r != null) GUILayout.Label(Values(r.lengthMm, r.widthMm, r.areaCm2) + "\n" + r.missingReason);
+                    GUILayout.EndVertical();
+                }
+                GUILayout.EndHorizontal();
+            }
             GUILayout.EndScrollView();
             GUILayout.EndArea();
             GUI.skin.font = oldFont;
+            ui?.EndSheet();
         }
     }
 }

@@ -38,12 +38,35 @@ public readonly struct PatrolLayout
         return new Rect(right - FeedWidth, top + 30 * Scale + index * (h + 40 * Scale), FeedWidth, h);
     }
 
+    public Rect MainArea(Rect safe, bool feeds)
+    {
+        float pad=12*Scale;
+        float rightEdge=feeds && !stacked ? Feed(0).x-pad : safe.xMax-pad;
+        float bottom=stacked && feeds ? Feed(0).y-36*Scale : safe.yMax-pad;
+        return new Rect(Pixels.xMax+pad, Pixels.y, Mathf.Max(0,rightEdge-Pixels.xMax-pad),
+            Mathf.Max(0,bottom-Pixels.y));
+    }
+
+    public static Rect FitVideo(Rect space)
+    {
+        float w=Mathf.Max(0,Mathf.Min(space.width,space.height*16/9));
+        return new Rect(space.center.x-w/2,space.center.y-w*9/32,w,w*9/16);
+    }
+
+    public static Rect Safe
+    {
+        get
+        {
+            Rect safe=Screen.safeArea;
+            if(safe.width<=0 || safe.height<=0) return new Rect(0,0,Screen.width,Screen.height);
+            safe.y=Screen.height-safe.yMax;
+            return safe;
+        }
+    }
+
     public static PatrolLayout Current(float height, bool feeds = false)
     {
-        Rect safe = Screen.safeArea;
-        if (safe.width <= 0 || safe.height <= 0) safe = new Rect(0,0,Screen.width,Screen.height);
-        safe.y = Screen.height - safe.yMax;
-        return new PatrolLayout(safe, height, feeds);
+        return new PatrolLayout(Safe, height, feeds);
     }
 }
 
@@ -199,6 +222,36 @@ public sealed class PatrolUI
         feedLabel.font = font;
     }
 
+    public static void Fill(Rect rect,Color color)
+    {
+        var old=GUI.color;
+        GUI.color=color;
+        GUI.DrawTexture(rect,Texture2D.whiteTexture);
+        GUI.color=old;
+    }
+
+    public void BeginSheet(Font font)
+    {
+        if(!skin) Build(font);
+        previous=GUI.skin;
+        GUI.skin=skin;
+        Fill(new Rect(0,0,Screen.width,Screen.height),Ink);
+    }
+
+    public void EndSheet() => GUI.skin=previous;
+
+    public void BeginFocus(Font font,Rect safe)
+    {
+        if(!skin) Build(font);
+        previous=GUI.skin;
+        matrix=GUI.matrix;
+        GUI.skin=skin;
+        float scale=Mathf.Min(1,safe.width/470);
+        GUI.matrix=matrix*Matrix4x4.Scale(new Vector3(scale,scale,1));
+        GUILayout.BeginArea(new Rect(safe.x/scale,safe.y/scale,safe.width/scale,58),skin.box);
+        GUILayout.BeginHorizontal();
+    }
+
     public void Begin(PatrolLayout layout, Font font, string title, string state)
     {
         if (!skin) Build(font);
@@ -235,7 +288,22 @@ public sealed class PatrolUI
         rect.xMin += 12 * scale;
         feedLabel.fontSize = Mathf.RoundToInt(14 * scale);
         feedLabel.normal.textColor = selected ? Ice : Text;
-        GUI.Label(rect, $"0{index+1}    {name}镜头", feedLabel);
+        GUI.Label(rect, rect.width < 124*scale ? name : $"0{index+1}    {name}镜头", feedLabel);
+        if(rect.width>188*scale)
+        {
+            feedLabel.alignment=TextAnchor.MiddleRight;
+            feedLabel.fontSize=Mathf.RoundToInt(12*scale);
+            rect.xMax-=10*scale;
+            GUI.Label(rect,selected?"正在主屏显示":"点击切换",feedLabel);
+            feedLabel.alignment=TextAnchor.MiddleLeft;
+        }
+        if(selected)
+        {
+            var edge=new Color32(97,161,255,255);
+            Fill(new Rect(image.x-2,image.y,2,image.height),edge);
+            Fill(new Rect(image.xMax,image.y,2,image.height),edge);
+            Fill(new Rect(image.x-2,image.yMax,image.width+4,2),edge);
+        }
     }
 
     public void Release()

@@ -7,8 +7,9 @@ using UnityEngine;
 public static class UI01Review
 {
     const string Gate = "UI01.Capture";
+    static bool PatrolReview => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ui03Review") >= 0;
     static bool PlanReview => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ui02Review") >= 0;
-    static string Output => Path.GetFullPath(Path.Combine(Application.dataPath, PlanReview ? "../LocalData/UI02" : "../LocalData/UI01"));
+    static string Output => Path.GetFullPath(Path.Combine(Application.dataPath, PatrolReview ? "../LocalData/UI03" : PlanReview ? "../LocalData/UI02" : "../LocalData/UI01"));
 
     public static void Run()
     {
@@ -110,6 +111,64 @@ public static class UI01Review
         }
         else if (maximize) game.maximized = true;
         yield return new WaitForSecondsRealtime(1);
+        if(PatrolReview)
+        {
+            var rig=replay.Rig;
+            replay.Show(3,0);
+            rig.Enter();
+            float end=Time.realtimeSinceStartup+40;
+            while(rig.Detector.Latest==null && Time.realtimeSinceStartup<end) yield return null;
+            bool ok=rig.Detector.Latest!=null;
+            yield return Capture("Drive");
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-ui03Live")>=0)
+            {
+                foreach(int d in new[]{2,3})
+                {
+                    replay.Show(d,0);
+                    float limit=Time.realtimeSinceStartup+140;
+                    replay.ResumePatrol();
+                    while(Time.realtimeSinceStartup<limit && !rig.Detector.Held &&
+                        (rig.Elapsed<InspectionRig.Duration || rig.Detector.Saving ||
+                         rig.Detector.Latest==null || rig.Detector.Latest.seconds!=replay.Seconds))
+                        yield return null;
+                    ok &= rig.Vehicle.State.Finished && rig.Detector.Today>=2;
+                    yield return Capture("Finish"+d);
+                    Debug.Log($"UI03_LIVE day={d} saved={rig.Detector.Today} finished={rig.Vehicle.State.Finished}");
+                }
+            }
+            rig.Switch(InspectionRig.View.Right);
+            rig.SelectModule(InspectionRig.Module.Detection);
+            yield return Capture("Detection");
+            rig.FocusView(true);
+            yield return Capture("Focus");
+            rig.Back();
+            ok &= !rig.Focused && rig.Page==InspectionRig.Module.Detection;
+            rig.SelectModule(InspectionRig.Module.Records);
+            replay.Bridge.ExportInspectionReports();
+            yield return Capture("Records");
+            rig.Compare(2);
+            yield return Capture("Simulation");
+            rig.Back();
+            rig.Detector.OpenHistory();
+            yield return Capture("History");
+            rig.Back();
+            ok &= !rig.Detector.ViewingArchive;
+            replay.Bridge.OpenArchiveComparison();
+            yield return Capture("Archive");
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-ui03Live")>=0)
+                ok &= replay.Bridge.ArchiveComparison.HasImage(0) && replay.Bridge.ArchiveComparison.HasImage(1);
+            rig.Back();
+            ok &= !replay.Bridge.ViewingArchiveComparison;
+            rig.Back();
+            ok &= rig.Active && rig.Page==InspectionRig.Module.Drive;
+            rig.Back();
+            yield return Capture("Return");
+            ok &= !rig.Active && !replay.Playing;
+            if(maximize && game.maximized) game.maximized=false;
+            Debug.Log("UI03_COMPLETE navigation="+ok);
+            EditorApplication.Exit(ok?0:2);
+            yield break;
+        }
         if (PlanReview && replay.Month == null)
         {
             replay.Show(1,0);

@@ -101,6 +101,8 @@ public sealed class InspectionRig : MonoBehaviour
         if(Active) return;
         savedPosition=observer.transform.position;
         savedRotation=observer.transform.rotation;
+        compact=false;
+        SelectModule(Module.Drive);
         Active=true;
         Detector.PrepareSession();
         replay.Pause();
@@ -182,105 +184,250 @@ public sealed class InspectionRig : MonoBehaviour
         }
         finally { cam.targetTexture=live; replay.Seek(saved); }
     }
-    public void Panel()
+    public enum Module { Drive, Detection, Records }
+    static readonly string[] tabs={"行车控制","检测设置","记录与对比"};
+    static readonly string[] cameras={"前方镜头","左侧镜头","右侧镜头"};
+    public Module Page { get; private set; }
+    public bool Focused => compact;
+    double copiedUntil;
+    public void SelectModule(Module page)
     {
-        if(replay.Bridge && replay.Bridge.ViewingArchiveComparison) return;
-        if(Detector.ViewingArchive){Detector.HistoryPanel();return;}
-        if(comparing)
+        Page=page;
+        panelScroll=Vector2.zero;
+    }
+    public void FocusView(bool focus) => compact=focus;
+    public void Back()
+    {
+        if(replay.Bridge && replay.Bridge.ViewingArchiveComparison) replay.Bridge.CloseArchiveComparison();
+        else if(Detector.ViewingArchive) Detector.CloseHistory();
+        else if(comparing) comparing=false;
+        else if(compact) compact=false;
+        else if(Page!=Module.Drive) SelectModule(Module.Drive);
+        else if(!Detector.Saving) Leave();
+    }
+
+    void ComparePanel(PatrolUI ui)
+    {
+        ui.BeginSheet(replay.labelFont);
+        var safe=PatrolLayout.Safe;
+        float w=(safe.width-36)/2;
+        GUI.Label(new Rect(safe.x+14,safe.y+10,safe.width-170,36),
+            $"仿真对比  /  {views[compareChannel]}镜头  ·  {comparedAt:F1} m");
+        if(GUI.Button(new Rect(safe.xMax-154,safe.y+12,140,31),"返回记录  Esc",ui.Primary)) Back();
+        GUI.Label(new Rect(safe.x+14,safe.y+50,safe.width-28,40),"同一位置的两天模拟画面。这里不会写入停车档案。",ui.Caption);
+        for(int i=0;i<2;i++)
         {
-            float width=Mathf.Min((Screen.width-48)*.5f,(Screen.height-140)*16/9f);
-            float x=Screen.width*.5f-width-6, y=Screen.height*.5f-width*9/32;
-            GUI.Box(new Rect(x-9,y-55,width*2+30,width*9/16+115),
-                $"同里程仿真对比   /   {comparedAt:F1} m   ·   {views[compareChannel]}镜头   ·   非检测记录");
-            for(int i=0;i<2;i++)
-            {
-                float left=x+(width+12)*i;
-                GUI.Label(new Rect(left,y-25,width,25),"第 "+(i+2)+" 天");
-                GUI.DrawTexture(new Rect(left,y,width,width*9/16),pair[i]);
-            }
-            if(GUI.Button(new Rect(Screen.width/2-80,y+width*9/16+12,160,30),"返回巡检")) comparing=false;
-            return;
+            var space=new Rect(safe.x+12+i*(w+12),safe.y+122,w,safe.height-148);
+            var image=PatrolLayout.FitVideo(space);
+            GUI.Label(new Rect(image.x,image.y-33,w,30),$"第 {i+2} 天",ui.Clock);
+            GUI.DrawTexture(image,pair[i]);
         }
-        if(Current<=View.Right && Detector.Running && Detector.Boxes && Detector.Latest!=null)
+        ui.EndSheet();
+    }
+
+    void ToggleMotion()
+    {
+        if(replay.Playing)
         {
-            float width=Mathf.Min(Screen.width,Screen.height*16f/9f);
-            float height=width*9/16;
-            var old=GUI.color;
-            GUI.color=Color.black;
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-            GUI.color=old;
-            Detector.Draw(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),(int)Current);
+            if(Detector.Running) Detector.StopAndSave();
+            else replay.Pause();
         }
-        if(replay.Bridge) replay.Bridge.DrawOperatorOverlay(observer);
-        var ui = replay.Interface;
-        var layout = PatrolLayout.Current(compact && !Detector.Saving ? 160 : 598, showFeeds);
-        string state = Detector.Held ? "等待重试" : Detector.Saving ? "停车留图" :
-            replay.Playing ? "巡检中" : Elapsed >= Duration ? "已返回" : Elapsed > 0 ? "已暂停" : "待出发";
-        ui.Begin(layout, replay.labelFont, "小车巡检", state);
-        GUILayout.Label(Detector.Performance,ui.Caption);
-        bool previousEnabled=GUI.enabled;
-        if(Detector.Held && GUILayout.Button("保持停车 · 处理故障后点击重试")) Detector.RetryHeld();
-        GUI.enabled=!Detector.Saving;
-        GUILayout.BeginHorizontal();
-        GUILayout.Label($"第 {replay.Day} 天   ·   {Metres:F1} m   ·   {views[(int)Current]}");
-        if(GUILayout.Button(compact?"展开":"收起",GUILayout.Width(54))) compact=!compact;
-        GUILayout.EndHorizontal();
-        GUILayout.BeginHorizontal();
-        if(GUILayout.Button("退出巡检")) Leave();
-        if(ThreeDayReplay.Long && GUILayout.Button("前一天")) { Detector.CancelPatrolTask(); replay.Seek(Math.Max(1,replay.Day-2)*ReplayGrowth.Day); }
-        if(ThreeDayReplay.Long && GUILayout.Button("后一天")) { Detector.CancelPatrolTask(); replay.Seek(Math.Min(29,replay.Day)*ReplayGrowth.Day); }
-        if(!ThreeDayReplay.Long && GUILayout.Button("第 2 天")) { Detector.CancelPatrolTask(); replay.Seek(ReplayGrowth.Day); }
-        if(!ThreeDayReplay.Long && GUILayout.Button("第 3 天")) { Detector.CancelPatrolTask(); replay.Seek(2*ReplayGrowth.Day); }
-        if(GUILayout.Button(replay.Playing?"暂停":Elapsed>=Duration?"再跑一次":"出发 / 继续", ui.Primary))
+        else
         {
-            if(replay.Playing) { if(Detector.Running) Detector.StopAndSave(); else replay.Pause(); }
-            else { if(Elapsed>=Duration) Scrub(0); replay.ResumePatrol(); }
+            if(Elapsed>=Duration) Scrub(0);
+            replay.ResumePatrol();
         }
-        GUILayout.EndHorizontal();
-        var direction=Elapsed>=Duration?"已返回":Returning?"倒车返程":"去程";
-        if(!compact || Detector.Saving)
-        {
-        panelScroll = GUILayout.BeginScrollView(panelScroll);
-        GUILayout.Label($"{direction}    {Elapsed:F1} / {Duration} s    {(replay.Playing?Speed:0):F1} m/s    ·    单程 {Length} m");
+    }
+    void Drive(PatrolUI ui)
+    {
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("01   路线与时间");
+        var direction=Elapsed>=Duration?"已返回":Returning?"返程":"去程";
+        GUILayout.Label($"{direction}   {Elapsed:F1} / {Duration} 秒     单程 {Length} 米     {Rate}×");
         float cursor=GUILayout.HorizontalSlider(Elapsed,0,Duration);
         if(cursor!=Elapsed) Scrub(cursor);
-        ui.Section("视角与回放");
+        GUILayout.Label("拖动进度条或换日会暂停并重新定位。",ui.Caption);
+        GUILayout.BeginHorizontal();
+        if(GUILayout.Button(ThreeDayReplay.Long?"前一天":"第 2 天"))
+        {
+            Detector.CancelPatrolTask();
+            replay.Seek((ThreeDayReplay.Long?Math.Max(1,replay.Day-2):1)*ReplayGrowth.Day);
+        }
+        if(GUILayout.Button(ThreeDayReplay.Long?"后一天":"第 3 天"))
+        {
+            Detector.CancelPatrolTask();
+            replay.Seek((ThreeDayReplay.Long?Math.Min(29,replay.Day):2)*ReplayGrowth.Day);
+        }
+        rateIndex=GUILayout.Toolbar(rateIndex,rateNames,GUILayout.Width(156));
+        GUILayout.EndHorizontal();
+        GUILayout.EndVertical();
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("02   主画面");
         int selected=GUILayout.Toolbar((int)Current,views);
-        if(selected!=(int)Current) Switch((View)selected);
+        if(selected!=(int)Current)
+        {
+            Switch((View)selected);
+            if(selected<=2 && PatrolLayout.Current(624,showFeeds).MainArea(PatrolLayout.Safe,showFeeds).width<160)
+                FocusView(true);
+        }
         GUILayout.BeginHorizontal();
-        rateIndex=GUILayout.Toolbar(rateIndex,rateNames);
         showFeeds=GUILayout.Toggle(showFeeds,"三路预览");
+        GUILayout.Label(showFeeds?"点击预览可切换主画面":"隐藏预览不关闭检测",ui.Value);
         GUILayout.EndHorizontal();
+        GUILayout.Label("跟随看车身，俯视看位置，全线看往返路线。",ui.Caption);
+        GUILayout.EndVertical();
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("03   识别与停车");
+        GUILayout.Label(!Detector.Running?"识别已关，车辆不会自动停车。":
+            Detector.Automatic?"发现新病害后自动停车、拍照并继续。":"识别已开，需手动停车留图。",ui.Caption);
         GUILayout.BeginHorizontal();
-        compareChannel=GUILayout.Toolbar(compareChannel,new[]{"前","左","右"});
-        if(GUILayout.Button("仿真对比")) Compare(compareChannel);
-        if(GUILayout.Button("历史档案")) Detector.OpenHistory();
+        if(GUILayout.Button("调整检测设置")) SelectModule(Module.Detection);
+        bool enabled=GUI.enabled;
+        GUI.enabled=enabled && Detector.Running;
+        if(GUILayout.Button("停车留图")) Detector.StopAndSave();
+        GUI.enabled=enabled;
         GUILayout.EndHorizontal();
+        GUILayout.EndVertical();
+    }
+
+    void Records(PatrolUI ui)
+    {
+        GUILayout.Label("查看记录或对比会暂停小车，返回后可继续行车。",ui.Caption);
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("巡检档案   /   实际保存的照片");
+        GUILayout.Label("查看每次停车的位置、照片和测量结果。",ui.Caption);
+        if(GUILayout.Button("查看停车记录",ui.Primary)) Detector.OpenHistory();
         if(replay.Bridge)
         {
-            GUILayout.BeginHorizontal();
-            if(GUILayout.Button("档案双日对比(B)")) replay.Bridge.OpenArchiveComparison();
-            if(GUILayout.Button("导出核验CSV(B)")) replay.Bridge.ExportInspectionReports();
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            replay.Bridge.ShowAnnotations=GUILayout.Toggle(replay.Bridge.ShowAnnotations,"辅助标注(A · 人眼专用)");
-            GUILayout.EndHorizontal();
-            if(!string.IsNullOrEmpty(replay.Bridge.LastReportStatus))
-                GUILayout.Label(replay.Bridge.LastReportStatus);
+            GUILayout.Label("对比同一病害在两个巡检日的归档照片。",ui.Caption);
+            if(GUILayout.Button("对比两天的档案")) replay.Bridge.OpenArchiveComparison();
         }
-        ui.Section("检测与停车");
-        Detector.Controls();
+        GUILayout.EndVertical();
+        GUILayout.BeginVertical(ui.Card);
+        ui.Section("仿真对比   /   当前里程");
+        GUILayout.Label("选择镜头，查看第 2 天和第 3 天的模拟画面。",ui.Caption);
+        compareChannel=GUILayout.Toolbar(compareChannel,cameras);
+        if(GUILayout.Button("打开仿真对比")) Compare(compareChannel);
+        GUILayout.EndVertical();
+        if(!replay.Bridge) return;
+        GUILayout.BeginVertical(ui.Card);
+        if(GUILayout.Button("导出观测、评估和汇总表  CSV")) replay.Bridge.ExportInspectionReports();
+        if(!string.IsNullOrEmpty(replay.Bridge.LastExportDirectory))
+        {
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("打开导出文件夹"))
+                Application.OpenURL(new Uri(replay.Bridge.LastExportDirectory).AbsoluteUri);
+            if(GUILayout.Button(Time.realtimeSinceStartupAsDouble<copiedUntil?"路径已复制":"复制路径"))
+            {
+                GUIUtility.systemCopyBuffer=replay.Bridge.LastExportDirectory;
+                copiedUntil=Time.realtimeSinceStartupAsDouble+2;
+            }
+            GUILayout.EndHorizontal();
+        }
+        GUILayout.EndVertical();
+    }
+
+    public void Panel()
+    {
+        var ev=Event.current;
+        if(ev.type==EventType.KeyDown && ev.keyCode==KeyCode.Escape)
+        {
+            ev.Use();
+            Back();
+            return;
+        }
+        if(replay.Bridge && replay.Bridge.ViewingArchiveComparison) return;
+        var ui=replay.Interface;
+        if(Detector.ViewingArchive){Detector.HistoryPanel();return;}
+        if(comparing){ComparePanel(ui);return;}
+        bool focus=compact && !Detector.Held;
+        var safe=PatrolLayout.Safe;
+        var layout=PatrolLayout.Current(624,showFeeds && !focus);
+        bool previews=showFeeds && !focus && layout.FeedWidth>=84;
+        Rect stage=layout.MainArea(safe,previews);
+        Rect? overlay=null;
+        if(Current<=View.Right)
+        {
+            if(focus) stage=new Rect(safe.x,safe.y+58,safe.width,safe.height-58);
+            if(stage.width>=160 || focus)
+            {
+                PatrolUI.Fill(new Rect(0,0,Screen.width,Screen.height),new Color32(6,14,29,255));
+                var rect=PatrolLayout.FitVideo(stage);
+                Detector.Draw(rect,(int)Current);
+                overlay=rect;
+            }
+        }
+        if(replay.Bridge) replay.Bridge.DrawOperatorOverlay(overlay.HasValue?Feed((int)Current):observer,overlay);
+        string state=Detector.Held?"等待重试":Detector.Saving?"停车留图":
+            replay.Playing?"巡检中":Elapsed>=Duration?"已返回":Elapsed>0?"已暂停":"待出发";
+        string motion=replay.Playing?(Detector.Running?"暂停并留图":"暂停"):Elapsed>=Duration?"再跑一次":Elapsed>0?"继续":"出发";
+        bool enabled=GUI.enabled;
+        if(focus)
+        {
+            ui.BeginFocus(replay.labelFont,safe);
+            if(GUILayout.Button("返回操作台  Esc",GUILayout.Width(140))) FocusView(false);
+            GUILayout.Label($"{views[(int)Current]}  ·  {Metres:F1} m   {state}",ui.Value);
+            GUI.enabled=enabled && !Detector.Saving;
+            if(GUILayout.Button(motion,ui.Primary,GUILayout.Width(100))) ToggleMotion();
+            GUI.enabled=enabled;
+            GUILayout.EndHorizontal();
+            ui.End();
+            return;
+        }
+        ui.Begin(layout,replay.labelFont,"小车巡检",state);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label($"第 {replay.Day} 天   /   {Metres:F1} m",ui.Clock);
+        GUILayout.Label($"{views[(int)Current]}   ·   今日已存 {Detector.Today} 处",ui.Value);
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        GUI.enabled=enabled && !Detector.Saving;
+        if(GUILayout.Button(Page==Module.Drive?"返回病害回放":"返回行车控制")) Back();
+        if(GUILayout.Button("放大画面")) FocusView(true);
+        if(GUILayout.Button(motion,ui.Primary)) ToggleMotion();
+        GUILayout.EndHorizontal();
+        GUI.enabled=enabled;
+        if(Detector.Held && GUILayout.Button("保持停车 · 处理故障后点击重试")) Detector.RetryHeld();
+        if(Detector.Failure!=null) GUILayout.Label("检测异常，请到检测设置查看详情。",ui.Caption);
+        else GUILayout.Label(Detector.Saving?Detector.Status:Detector.Performance,ui.Caption);
+        int page=GUILayout.Toolbar((int)Page,tabs);
+        if(page!=(int)Page) SelectModule((Module)page);
+        GUI.enabled=enabled && !Detector.Saving;
+        panelScroll=GUILayout.BeginScrollView(panelScroll);
+        if(Page==Module.Drive) Drive(ui);
+        else if(Page==Module.Detection) Detector.Controls();
+        else Records(ui);
         GUILayout.EndScrollView();
+        GUI.enabled=enabled;
+        if(layout.Panel.height>345)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Page==Module.Drive?"Esc  返回病害回放":"Esc  回到行车控制",ui.Caption);
+            GUILayout.Label(!Detector.Running?"检测关闭":Detector.Automatic?"自动停车已开":"手动停车",ui.Value);
+            GUILayout.EndHorizontal();
         }
-        GUI.enabled=previousEnabled;
         ui.End();
-        if(!showFeeds || layout.FeedWidth < 84) return;
+        if(overlay.HasValue && overlay.Value.y-stage.y>=40*layout.Scale)
+        {
+            var image=overlay.Value;
+            var bar=new Rect(image.x,image.y-39*layout.Scale,image.width,39*layout.Scale);
+            PatrolUI.Fill(bar,new Color32(21,38,65,255));
+            bar.xMin+=10;
+            GUI.Label(bar,"主画面   /   "+views[(int)Current]+"镜头",ui.Caption);
+            if(bar.width>240 && GUI.Button(new Rect(bar.xMax-128,bar.center.y-15,122,30),"返回跟随视角",ui.Primary))
+                Switch(View.Follow);
+        }
+        if(!previews) return;
         for(int i=0;i<3;i++)
         {
             var rect=layout.Feed(i);
             ui.FeedHeader(rect,layout.Scale,i,views[i],Current==(View)i);
             Detector.Draw(rect,i);
-            if(GUI.Button(rect,GUIContent.none,GUIStyle.none)) Switch((View)i);
+            rect.yMin-=30*layout.Scale;
+            if(GUI.Button(rect,GUIContent.none,GUIStyle.none))
+            {
+                Switch((View)i);
+                if(stage.width<160) FocusView(true);
+            }
         }
     }
     void OnDestroy()

@@ -25,6 +25,8 @@ public partial class ThreeDayReplay
         GUI.enabled = enabledBefore;
         GUILayout.EndHorizontal();
         if (draft) GUILayout.Label("请先锁定手动病害，再开始巡检。", Interface.Caption);
+        else if (!Bridge.FullTunnelActive)
+            GUILayout.Label(Month==null?"病害管理可布置病害，小车巡检可识别并拍照。":"小车巡检会沿轨道识别并记录病害。",Interface.Caption);
         scroll = GUILayout.BeginScrollView(scroll);
 
         GUILayout.BeginHorizontal();

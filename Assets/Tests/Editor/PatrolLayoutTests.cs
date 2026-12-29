@@ -30,6 +30,15 @@ public class PatrolLayoutTests
             Assert.IsFalse(layout.Pixels.Overlaps(feed));
             for (int j=0; j<i; j++) Assert.IsFalse(feed.Overlaps(layout.Feed(j)));
         }
+        var main=layout.MainArea(safe,true);
+        var video=PatrolLayout.FitVideo(main);
+        if(main.width>=160)
+        {
+            AssertInside(safe,video);
+            Assert.That(video.width/video.height,Is.EqualTo(16f/9).Within(.001));
+            Assert.IsFalse(video.Overlaps(layout.Pixels));
+            for(int i=0;i<3;i++) Assert.IsFalse(video.Overlaps(layout.Feed(i)));
+        }
         var form = new PatrolLayout(safe, 640, false);
         AssertInside(safe, form.Pixels);
         Assert.GreaterOrEqual(form.Pixels.height, layout.Pixels.height);

@@ -5,7 +5,7 @@ using UnityEngine;
 public sealed partial class PatrolDetection
 {
     bool viewing;
-    bool showCentreline;
+    bool showCentreline,showIdentifiers;
     int selected;
     Vector2 listScroll,detailScroll;
     Texture2D photo;
@@ -34,33 +34,35 @@ public sealed partial class PatrolDetection
     }
     public void HistoryPanel()
     {
-        var old=GUI.color;
-        GUI.color=new Color(.05f,.09f,.12f,.98f);
-        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-        GUI.color=old;
+        var ui=replay.Interface;
+        ui.BeginSheet(replay.labelFont);
         GUILayout.BeginArea(new Rect(12,10,Screen.width-24,Screen.height-20));
         GUILayout.BeginHorizontal();
-        GUILayout.Label("历史档案   /   当前实验 "+Short(session)+"   ·   "+Archive.Rows.Count+" 条观测");
-        if(GUILayout.Button("返回巡检",GUILayout.Width(105))) CloseHistory();
+        GUILayout.Label("停车记录   /   实验 "+Short(session)+"   ·   "+Archive.Rows.Count+" 条观测");
+        if(GUILayout.Button("返回记录  Esc",ui.Primary,GUILayout.Width(140))) CloseHistory();
         GUILayout.EndHorizontal();
+        if(Archive.Rows.Count>0) GUILayout.Label("选择左侧记录，核对原图、位置和测量结果。返回后车辆保持暂停。",ui.Caption);
         if(Archive.Rows.Count==0)
-            GUILayout.Label("本实验暂无自动停车观测。返回巡检，点击出发后等待首次归档。");
+            GUILayout.Label("还没有停车记录。返回行车控制，开启检测和自动停车，再出发。");
         else
         {
             GUILayout.BeginHorizontal();
             listScroll=GUILayout.BeginScrollView(listScroll,GUILayout.Width(Mathf.Min(260,Screen.width*.4f)));
+            var entry=new GUIStyle(GUI.skin.button){fixedHeight=56};
+            var activeEntry=new GUIStyle(ui.Primary){fixedHeight=56};
             for(int i=Archive.Rows.Count-1;i>=0;i--)
             {
                 var row=Archive.Rows[i];
-                var title=$"{Short(row.archive)}  ·  第 {row.day} 天\n{Side(row.wall)}  {row.point.z:F2} m   {Decision(row.decision)}";
-                if(GUILayout.Button(title,GUILayout.Height(52)))
+                var title=$"{(row.group=="water"?"渗水":"裂缝")}  ·  第 {row.day} 天\n{Side(row.wall)}  {row.point.z:F2} m   {Decision(row.decision)}";
+                if(GUILayout.Button(title,i==selected?activeEntry:entry))
                 { selected=i;reviewNote="";detailScroll=Vector2.zero; }
             }
             GUILayout.EndScrollView();
             var r=Archive.Rows[selected];
             detailScroll=GUILayout.BeginScrollView(detailScroll);
-            GUILayout.Label($"第 {r.day} 天    {r.label}    {Decision(r.decision)}   ·   {(r.confirmed?"停稳复核命中":"需核查")}");
-            GUILayout.Label($"档案  {r.archive}\n观测  {r.observation}");
+            GUILayout.Label($"第 {r.day} 天    {(r.group=="water"?"渗水":"裂缝")}    {Decision(r.decision)}   ·   {(r.confirmed?"停稳复核命中":"需核查")}");
+            showIdentifiers=GUILayout.Toggle(showIdentifiers,"查看档案和观测编号");
+            if(showIdentifiers) GUILayout.Label($"档案  {r.archive}\n观测  {r.observation}");
             GUILayout.Label($"{Side(r.wall)}   X {r.point.x:F2}    Y {r.point.y:F2}    Z {r.point.z:F2} m");
             GUILayout.Label($"采集里程 {r.vehicleMetres:F2} m   {new[]{"前","左","右"}[r.channel]}镜头   帧 {r.frame}   置信度 {r.confidence:F3}");
             if(r.method=="fine-line" || r.method=="stain")
@@ -120,5 +122,6 @@ public sealed partial class PatrolDetection
             GUILayout.EndHorizontal();
         }
         GUILayout.EndArea();
+        ui.EndSheet();
     }
 }
