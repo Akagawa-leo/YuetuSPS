@@ -7,7 +7,7 @@ public sealed partial class PatrolDetection
 {
     [Serializable] public class StopRecord
     {
-        public string id,experiment,triggerReason,regStatus;
+        public string taskId,id,experiment,triggerReason,regStatus;
         public int day,triggerFrame,stationaryFrame,checkRetries,saveRetries,confirmFrames;
         public bool automatic,returning;
         public double capturedAt,detectedAt,requestedAt,stationaryAt,checkedAt,savedAt,resumedAt;
@@ -83,7 +83,7 @@ public sealed partial class PatrolDetection
             if(ch>=0 && ch<source.result.feeds.Length && source.result.feeds[ch]!=null)
                 trigReg=source.result.feeds[ch].regStatus ?? (source.result.feeds[ch].registered?"registered":"unregistered");
         }
-        record=new StopRecord{automatic=auto,experiment=session,day=replay.Day,observations=hits,
+        record=new StopRecord{taskId=taskRecord?.taskId,automatic=auto,experiment=session,day=replay.Day,observations=hits,
             triggerReason=trigReason,regStatus=trigReg,confirmFrames=trigConfirm,
             id=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,8),
             requestedAt=issued,returning=rig.Returning,stationaryMetres=brakeZ};
@@ -155,6 +155,7 @@ public sealed partial class PatrolDetection
         if(replay.Bridge) replay.Bridge.SyncStop(record,batch,staging,taskRecord?.taskId);
         Directory.Move(staging,destination);
         Archive.Publish(batch,destination);
+        replay.DailyStopSaved(record,batch);
         LastFolder=destination;
         if(record.automatic)
         {

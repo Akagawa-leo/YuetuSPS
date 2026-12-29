@@ -573,10 +573,11 @@ public sealed class InspectionRig : MonoBehaviour
 
     void Records(PatrolUI ui)
     {
-        GUILayout.Label("查看记录或对比会暂停小车，不会产生新观测或触发停车。",ui.Caption);
+        GUILayout.Label("检测数据可随车更新。查看停车照片或进入对比会暂停小车。",ui.Caption);
         GUILayout.BeginVertical(ui.Card);
         ui.Section("实拍归档   /   停车记录与照片对比");
         GUILayout.Label("数据来源：小车巡检实际保存的照片与测量记录。",ui.Caption);
+        if(GUILayout.Button("检测数据  /  每日统计与裂缝趋势",ui.Primary)) replay.OpenDailyData();
         if(GUILayout.Button("查看停车记录",ui.Primary)) Detector.OpenHistory();
         if(replay.Bridge)
         {

@@ -17,11 +17,21 @@ public sealed partial class PatrolDetection
         if(taskRecord!=null && taskRecord.day==replay.Day) return;
         arriving=detectionRetried=false;
         taskRecord=new PatrolTaskRecord{taskId="T"+Guid.NewGuid().ToString("N"),experiment=session,day=replay.Day};
+        try
+        {
+            string dir=Path.Combine(Root,"tasks");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir,taskRecord.taskId+".started"),JsonUtility.ToJson(taskRecord));
+        }
+        catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+        { Debug.LogWarning("未保存任务开始状态 "+ex.Message); }
+        replay.DailyDataChanged();
         Announcements.Send(taskRecord.Event("started","patrol_started",$"第 {replay.Day} 天巡检开始。"));
     }
     public void CancelPatrolTask()
     {
         taskRecord=null;
+        if(replay) replay.DailyDataChanged();
         arriving=detectionRetried=false;
     }
     public void Arrived()

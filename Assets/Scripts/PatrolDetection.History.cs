@@ -29,7 +29,7 @@ public sealed partial class PatrolDetection
     }
     void Choose(PatrolArchive.Observation row,string id)
     {
-        try { Archive.Resolve(row,id);reviewNote="已保存复核决定"; }
+        try { Archive.Resolve(row,id);replay.DailyDataChanged();reviewNote="已保存复核决定"; }
         catch(Exception ex){reviewNote=ex.Message;}
     }
     public void HistoryPanel()

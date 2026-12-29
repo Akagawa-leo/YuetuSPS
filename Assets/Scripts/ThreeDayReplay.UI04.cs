@@ -784,6 +784,7 @@ public partial class ThreeDayReplay
             : Schedule.PlannedTripCount > 0 ? $"进入巡检 ({Schedule.PlannedTripCount}趟)" : "进入小车巡检";
         if (GUILayout.Button(patrolBtn, Interface.Primary)) EnterPatrolWithPlan(false);
         GUI.enabled = enabledBefore;
+        if (GUILayout.Button("检测数据")) OpenDailyData();
         GUILayout.EndHorizontal();
 
         if (draft) GUILayout.Label("当前有未锁定的手动病害草稿，请先保存并锁定再巡检。", Interface.Caption);

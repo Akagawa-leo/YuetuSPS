@@ -303,7 +303,7 @@ public partial class ThreeDayReplay : MonoBehaviour
     {
         if(initializationError!=null) return;
         Advance(Time.unscaledDeltaTime);
-        FreeRoam();
+        if(dailyPanel==null) FreeRoam();
     }
 
     void FreeRoam()
@@ -367,6 +367,7 @@ public partial class ThreeDayReplay : MonoBehaviour
     {
         if (ActiveInstance == this) ActiveInstance = null;
         Month?.Dispose();
+        dailyPanel?.Release();
         Interface.Release();
     }
 
@@ -378,6 +379,7 @@ public partial class ThreeDayReplay : MonoBehaviour
                 new GUIStyle(GUI.skin.box){font=labelFont,wordWrap=true});
             return;
         }
+        if (dailyPanel!=null) { dailyPanel.Draw(); return; }
         if (!placement || placement.Open) return;
         var previous = GUI.skin.font;
         GUI.skin.font = labelFont;
