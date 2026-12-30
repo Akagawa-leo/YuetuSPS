@@ -75,6 +75,7 @@ public partial class ThreeDayReplay
         }
         void Refresh()
         {
+            bool opening=data==null;
             dirty=false;
             error="";
             try { data=PatrolDaily.Read(root,key,IsCurrent?owner.Rig.Detector.ActiveTask:null); }
@@ -84,6 +85,7 @@ public partial class ThreeDayReplay
                 data=new PatrolDaily();
             }
             Filter(true);
+            if(opening) FocusRecords();
         }
         void Filter(bool preserve=false)
         {
@@ -93,14 +95,21 @@ public partial class ThreeDayReplay
             if(!targets.Any(o=>o.archive==target)) target="";
             days=data.Build(total,walls[wall],groups[kind],target);
             Aggregate();
-            if(!preserve){ scroll=Vector2.zero; details=0; status=exportDir=""; }
+            if(!preserve){ FocusRecords(); details=0; status=exportDir=""; }
+        }
+        void FocusRecords()
+        {
+            scroll=Vector2.zero;
+            if(view.unit!=TrendUnit.Daily) return;
+            int first=view.periods.FindIndex(p=>target==""?p.HasData:p.representative!=null);
+            if(first>0) scroll.y=first*40;
         }
         static string Side(Obs o) => o.wall=="right"?"右墙":o.wall=="left"?"左墙":o.wall=="crown"?"顶部":"未知位置";
         static string Name(Obs o) => $"{Side(o)} {o.point.z:F1} 米 · {(o.group=="water"?"渗水":"裂缝")}";
         static string Lens(Obs o) => o.channel==0?"前摄":o.channel==1?"左摄":"右摄";
         static string Value(Obs o) => PatrolDaily.Measured(o)?$"{PatrolDaily.Mm(o):F1} mm":"—";
         static string Quality(Obs o) => !PatrolDaily.Known(o)?"待复核":o.group=="water"?"已确认":
-            !PatrolDaily.Measured(o)?"不可测":PatrolDaily.Full(o)?"完整可测":"部分可见";
+            PatrolDaily.Measurement(o);
         static Texture2D Load(Obs o)
         {
             if(o==null || string.IsNullOrEmpty(o.photo) || Path.GetFileName(o.photo)!=o.photo ||
@@ -222,68 +231,157 @@ public partial class ThreeDayReplay
                 PeriodTable(w,h);return;
             }
             GUI.Label(new Rect(0,335,w,32),target==""?
-                "每日巡检表    /    首次发现按实验全期计算，停车为当天全部实际自动停车。点击明细查看任务和照片。":
-                "单条裂缝    /    点行看原图，明细看各趟任务。变化量对照同镜头、同墙面、同测量版本的上次完整观测。",label);
+                "每日巡检表    /    右侧按裂缝档案统计，优先计入完整测量。选择左侧裂缝看趋势，点击明细看照片。":
+                "每日测量    /    仅连接相邻可比的完整测量。部分可见只计可见段，不可测不计长度。点击标记或行查看原图。",label);
             Table(w,h);
+        }
+        readonly Color coral=new Color32(255,141,151,255);
+        Color Tint(int state)=>state==0?blue:state==1?gold:coral;
+        static int StateOf(Obs o)=>PatrolDaily.Full(o)?0:PatrolDaily.Measured(o)?1:2;
+        GUIStyle[] tones;
+        GUIStyle Tone(int state)
+        {
+            if(tones==null)
+            {
+                tones=new GUIStyle[3];
+                for(int i=0;i<3;i++)
+                {
+                    tones[i]=new GUIStyle(label){fontStyle=FontStyle.Bold};
+                    tones[i].normal.textColor=tones[i].hover.textColor=Tint(i);
+                }
+            }
+            return tones[state];
+        }
+        void Mark(float x,float y,int state)
+        {
+            if(state==2)
+            {
+                Line(new Vector2(x-4,y-4),new Vector2(x+4,y+4),coral,2.5f);
+                Line(new Vector2(x-4,y+4),new Vector2(x+4,y-4),coral,2.5f);
+                return;
+            }
+            PatrolUI.Fill(new Rect(x-5,y-5,10,10),Tint(state));
+            if(state==1) PatrolUI.Fill(new Rect(x-3,y-3,6,6),card);
+        }
+        void Cell(Rect area,string text,bool single,int i,int quality,int counts,Obs sample)
+        {
+            if(single && i==quality && sample!=null)
+            {
+                int state=StateOf(sample);
+                Mark(area.x+6,area.center.y,state);
+                area.xMin+=19;
+                GUI.Label(area,PatrolDaily.Measurement(sample),Tone(state));
+            }
+            else if(!single && i>=counts && text!="—" && text!="0")
+            {
+                Mark(area.x+6,area.center.y,i-counts);
+                area.xMin+=19;
+                GUI.Label(area,text,Tone(i-counts));
+            }
+            else GUI.Label(area,text,text=="—"?muted:label);
         }
         void Plot(float x,float y,float w,float h)
         {
             PatrolUI.Fill(new Rect(x,y,w,h),card);
-            GUI.Label(new Rect(x+18,y+7,w-30,28),target==""?"按"+view.Label+"统计  /  确认病害数（处）   ·   按档案去重":
-                Name(targets.First(t=>t.archive==target))+"    /    "+(view.unit==TrendUnit.Daily?"可见长度（mm）    ·    实心为完整，空心为部分可见":"按"+view.Label+"末次完整可见长度（mm）"),label);
+            bool single=target!="";
+            bool daily=view.unit==TrendUnit.Daily;
             var range=view.periods;
+            float left=x+80,right=x+w-48,bottom=y+h-(single?62:36);
+            float height=single?106:132;
             double peak=range.Max(p=>p.value)??0;
-            double tick=target==""?1:Math.Pow(10,Math.Floor(Math.Log10(Math.Max(1,peak)/4)));
+            double tick=single?Math.Pow(10,Math.Floor(Math.Log10(Math.Max(1,peak)/4))):1;
             double top=4*tick*Math.Max(1,Math.Ceiling(peak/(4*tick)));
-            float left=x+80,right=x+w-48,bottom=y+h-36;
-            for(int i=0;i<=4;i++)
+            double floor=0;
+            bool any=range.Any(p=>p.value.HasValue);
+            if(single && any)
             {
-                float yy=bottom-i*33;
-
+                double low=range.Min(p=>p.value)??0;
+                if(low>peak/2 && peak>low)
+                {
+                    // Leave headroom, including on series with very small daily changes.
+                    double span=Math.Max(4,peak-low);
+                    double unit=Math.Pow(10,Math.Floor(Math.Log10(span/3)));
+                    double interval=Math.Ceiling(span/3/unit)*unit;
+                    floor=Math.Max(0,Math.Floor((peak+low)/2/interval-1.5)*interval);
+                    top=floor+4*interval;
+                }
+            }
+            Vector2 mouse=Event.current.mousePosition;
+            string title=single?Name(targets.First(t=>t.archive==target))+"   /   "+
+                (daily?"可见长度":"按"+view.Label+"末次完整长度")+" (mm)":"按"+view.Label+"统计  /  确认病害数（处）   ·   按档案去重";
+            if(floor>0) title+="   ·   局部纵轴";
+            if(single)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    float lx=x+w-310+102*i;
+                    Mark(lx,y+21,i);
+                    GUI.Label(new Rect(lx+12,y+7,88,28),i==0?"完整测量":i==1?"部分可见":"不可测",Tone(i));
+                }
+                PatrolUI.Fill(new Rect(x+8,bottom+9,w-16,22),alt);
+                GUI.Label(new Rect(x+16,bottom+8,60,24),"状态",muted);
+            }
+            if(any) for(int i=0;i<=4;i++)
+            {
+                float yy=bottom-height*i/4;
                 PatrolUI.Fill(new Rect(left,yy,right-left,1),alt);
-                GUI.Label(new Rect(x+10,yy-13,68,26),(top*i/4).ToString("0.#"),muted);
+                GUI.Label(new Rect(x+10,yy-13,68,26),(floor+(top-floor)*i/4).ToString("0.#"),muted);
             }
             Vector2? prev=null;
-            bool onePoint=range.Count(r=>r.value.HasValue)==1;
             float step=(right-left)/Math.Max(1,range.Count-1);
             int stride=Mathf.Max(1,Mathf.CeilToInt(64/step));
-            var mode=view.unit;
+            float hitWidth=Mathf.Min(22,step);
             for(int j=0;j<range.Count;j++)
             {
                 var d=range[j];
                 float px=range.Count==1?(left+right)/2:left+j*step;
                 if(j%stride==0)
-                    GUI.Label(new Rect(px-24,bottom+4,78,28),d.axis,muted);
-                double? val=d.value;
-                if(!val.HasValue) {prev=null;continue;}
-                var p=new Vector2(px,bottom-132*(float)(val.Value/top));
-                bool partial=target!="" && !PatrolDaily.Full(d.point);
-                bool join=!partial && (target=="" || (j>0 && PatrolTrends.Comparable(d.point,range[j-1].point)));
-                if(prev.HasValue && join) Line(prev.Value,p,blue,3);
-                prev=partial?null:p;
-                PatrolUI.Fill(new Rect(px-5,p.y-5,10,10),partial?gold:blue);
-                if(partial) PatrolUI.Fill(new Rect(px-3,p.y-3,6,6),card);
-                if(step>=76 || onePoint)
-                    GUI.Label(new Rect(px-20,p.y-27,90,26),val.Value.ToString("0.#"),label);
-                var hit=new Rect(px-10,p.y-10,20,20);
-                if(step<76 && hit.Contains(Event.current.mousePosition))
-                    GUI.Label(new Rect(x+w-163,y+6,160,28), $"{d.axis}  {val:0.#}"+(target==""?" 处":" mm"),label);
-                if(GUI.Button(hit,"",GUIStyle.none))
+                    GUI.Label(new Rect(px-24,y+h-32,72,28),d.axis,muted);
+                var obs=d.representative;
+                int state=single?StateOf(obs):0;
+                var hit=new Rect(px-hitWidth/2,bottom+9,hitWidth,22);
+                bool over=false,clicked=false;
+                if(single && obs!=null)
                 {
-                    if(mode!=TrendUnit.Daily){Drill(d);return;}
-                    if(target==""){details=d.from;scroll.y=(details-start)*40;}
-                    else Select(d.point);
+                    Mark(px,bottom+20,state);
+                    over=hit.Contains(mouse);
+                    clicked=GUI.Button(hit,"",GUIStyle.none);
                 }
+                if(d.value.HasValue)
+                {
+                    var p=new Vector2(px,bottom-height*(float)((d.value.Value-floor)/(top-floor)));
+                    if(prev.HasValue && (!single || PatrolTrends.Comparable(d.point,range[j-1].point)))
+                        Line(prev.Value,p,blue,3);
+                    prev=state==0?p:(Vector2?)null;
+                    Mark(px,p.y,state);
+                    if(step>=76) GUI.Label(new Rect(px-20,p.y-27,72,26),d.value.Value.ToString("0.#"),label);
+                    hit.y=p.y-11;
+                    over|=hit.Contains(mouse);
+                    clicked|=GUI.Button(hit,"",GUIStyle.none);
+                }
+                else prev=null;
+                if(over)
+                    title=d.axis+"    "+(single?PatrolDaily.Measurement(obs)+"    ":"")+
+                        (d.value.HasValue?d.value.Value.ToString("0.#")+(single?" mm":" 处"):
+                        daily?"无有效长度":"无完整测量")+"    ·    "+(daily?(single?"查看原图":"查看明细"):"查看每日");
+                if(!clicked) continue;
+                if(!daily){Drill(d);return;}
+                if(!single){details=d.from;scroll.y=(details-start)*40;}
+                else Select(obs);
+                return;
             }
-            if(!range.Any(r=>r.value.HasValue))
-                GUI.Label(new Rect(left+18,y+91,w-124,44),target==""?"暂无观测。开启检测和自动停车，完成巡检后查看记录。":"所选日期没有可测数据，请扩大日期范围或查看明细。",label);
+            GUI.Label(new Rect(x+18,y+7,w-(single?346:30),28),title,label);
+            if(!any)
+                GUI.Label(new Rect(left+18,y+91,w-124,44),!single?"暂无观测。开启检测和自动停车，完成巡检后查看记录。":
+                    !range.Any(r=>r.representative!=null)?"所选日期没有这条裂缝的观测。":
+                    daily?"没有有效长度。点击下方状态标记查看原图。":"本期没有完整测量。点击下方状态标记查看每日记录。",label);
         }
         void Table(float w,float h)
         {
             bool single=target!="";
-            string[] headers=single?new[]{"模拟日","巡检状态","可见长度","变化量","测量质量","镜头","详情"}:
-                new[]{"模拟日","巡检状态","裂缝","渗水","首次发现","待复核","停车","可测裂缝","详情"};
-            float[] fractions=single?new[]{0f,.14f,.29f,.44f,.69f,.82f,.90f}:new[]{0f,.14f,.31f,.40f,.49f,.60f,.70f,.79f,.90f};
+            string[] headers=single?new[]{"模拟日","巡检状态","可见长度","变化量","测量状态","镜头","详情"}:
+                new[]{"模拟日","巡检状态","裂缝","渗水","首次发现","待复核","停车","完整测量","部分可见","不可测","详情"};
+            float[] fractions=single?new[]{0f,.14f,.29f,.44f,.69f,.82f,.90f}:new[]{0f,.09f,.24f,.30f,.36f,.45f,.53f,.60f,.71f,.82f,.90f};
             float width=w-18;
             float Col(int i)=>fractions[i]*width+10;
             PatrolUI.Fill(new Rect(0,370,w,34),alt);
@@ -300,8 +398,9 @@ public partial class ThreeDayReplay
                 PatrolUI.Fill(new Rect(0,y,width,38),details==n?alt:card);
                 string Num(int v)=>d.HasData?v.ToString():"—";
                 string[] values=single?new[]{$"第 {n} 天",d.State,Value(d.point),d.Change,d.Quality,d.point==null?"—":Lens(d.point)}:
-                    new[]{$"第 {n} 天",d.State,kind==2?"—":Num(d.cracks),kind==1?"—":Num(d.water),Num(d.first),Num(d.pending),Num(d.stops),kind==2?"—":Num(d.measured)};
-                for(int i=0;i<values.Length;i++) GUI.Label(new Rect(Col(i),y,Col(i+1)-Col(i),38),values[i],label);
+                    new[]{$"第 {n} 天",d.State,kind==2?"—":Num(d.cracks),kind==1?"—":Num(d.water),Num(d.first),Num(d.pending),Num(d.stops),kind==2?"—":Num(view.periods[n-start].fullCount),kind==2?"—":Num(view.periods[n-start].PartialCount),kind==2?"—":Num(view.periods[n-start].UnavailableCount)};
+                for(int i=0;i<values.Length;i++)
+                    Cell(new Rect(Col(i),y,Col(i+1)-Col(i),38),values[i],single,i,4,7,d.point);
                 if(GUI.Button(new Rect(Col(values.Length),y+3,width*.09f-8,31),details==n?"收起":"明细",button)) details=details==n?0:n;
                 if(GUI.Button(new Rect(0,y,Col(values.Length)-4,38),"",GUIStyle.none))
                 { if(single && d.point!=null) Select(d.point); else details=details==n?0:n; }

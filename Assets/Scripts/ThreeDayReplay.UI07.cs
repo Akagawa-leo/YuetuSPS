@@ -96,6 +96,7 @@ public partial class ThreeDayReplay
             start=a;end=b;requested=unit;details=0;scroll=Vector2.zero;
             status="";exportDir="";
             Aggregate();
+            FocusRecords();
         }
         void Drill(PatrolTrends.Period p)
         {
@@ -117,7 +118,7 @@ public partial class ThreeDayReplay
             history=drilled=false;
             scroll=photos=Vector2.zero;
             status=error=exportDir="";
-            dirty=true;
+            data=null;dirty=true;
         }
         void History()
         {
@@ -187,7 +188,7 @@ public partial class ThreeDayReplay
         void Foot(float w,float h)
         {
             string text=data.errors>0?$"有 {data.errors} 份任务文件无法读取，请检查后刷新":status!=""?status:
-                "确认数按档案去重，停车统计全部自动停车。缺测断线，未检出不代表病害消失。";
+                "确认数按档案去重，停车统计全部自动停车。状态栏空白表示没有该裂缝的观测，未检出不代表病害消失。";
             GUI.Label(new Rect(0,h-32,w-165,30),text,muted);
             if(exportDir!="" && GUI.Button(new Rect(w-153,h-33,150,31),"打开导出目录",button))
                 Application.OpenURL(new Uri(exportDir+Path.DirectorySeparatorChar).AbsoluteUri);
@@ -196,8 +197,8 @@ public partial class ThreeDayReplay
         {
             bool single=target!="";
             string[] heads=single?new[]{"日期范围","有记录","取值日","末次 (mm)","最小 (mm)","最大 (mm)","测量状态"}:
-                new[]{"日期范围","有记录","裂缝","渗水","首次发现","待复核","停车","可测裂缝"};
-            float[] cols=single?new[]{0f,.21f,.36f,.48f,.58f,.68f,.78f,.9f}:new[]{0f,.21f,.36f,.43f,.5f,.6f,.7f,.78f,.9f};
+                new[]{"日期范围","有记录","裂缝","渗水","首次发现","待复核","停车","完整测量","部分可见","不可测"};
+            float[] cols=single?new[]{0f,.21f,.36f,.48f,.58f,.68f,.78f,.9f}:new[]{0f,.20f,.34f,.39f,.44f,.51f,.57f,.62f,.72f,.82f,.9f};
             float width=w-18;
             float X(int i)=>cols[i]*width+9;
             PatrolUI.Fill(new Rect(0,370,w,34),alt);
@@ -211,8 +212,9 @@ public partial class ThreeDayReplay
                 string Num(int n)=>p.HasData?n.ToString():"—";
                 string[] values=single?new[]{p.Range,p.Coverage,p.point==null?"—":PatrolTrends.Date(p.point.day),
                     p.value?.ToString("F1")??"—",p.minimum?.ToString("F1")??"—",p.maximum?.ToString("F1")??"—",p.Quality}:
-                    new[]{p.Range,p.Coverage,kind==2?"—":Num(p.cracks),kind==1?"—":Num(p.water),Num(p.first),Num(p.pending),Num(p.stops),kind==2?"—":Num(p.measured)};
-                for(int i=0;i<values.Length;i++) GUI.Label(new Rect(X(i),y,X(i+1)-X(i),42),values[i],label);
+                    new[]{p.Range,p.Coverage,kind==2?"—":Num(p.cracks),kind==1?"—":Num(p.water),Num(p.first),Num(p.pending),Num(p.stops),kind==2?"—":Num(p.fullCount),kind==2?"—":Num(p.PartialCount),kind==2?"—":Num(p.UnavailableCount)};
+                for(int i=0;i<values.Length;i++)
+                    Cell(new Rect(X(i),y,X(i+1)-X(i),42),values[i],single,i,6,7,p.representative);
                 if(GUI.Button(new Rect(X(heads.Length),y+5,width*.09f-8,32),"看每日",button) ||
                     GUI.Button(new Rect(0,y,X(heads.Length)-4,42),"",GUIStyle.none))
                 {Drill(p);break;}

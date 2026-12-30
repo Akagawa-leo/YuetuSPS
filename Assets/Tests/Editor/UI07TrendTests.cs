@@ -17,6 +17,45 @@ public class UI07TrendTests
     static PatrolTrends Make(PatrolDaily data,int a,int b,TrendUnit unit,string id="") =>
         new PatrolTrends(data.Build(b,target:id),a,b,unit,id);
 
+    [Test] public void UI08DistinctArchivesUseBestQualityAndRejectStaleValues()
+    {
+        var data=new PatrolDaily();
+        var masked=Crack(1,33,"B");
+        masked.length.occludedEnd=true;
+        data.rows.AddRange(new[]{Crack(1,20),Crack(1,10,status:"partial"),masked,
+            Crack(1,99,"C","unavailable"),Crack(2,0,"B","unavailable")});
+        foreach(var unit in new[]{TrendUnit.Daily,TrendUnit.Weekly,TrendUnit.Monthly})
+        {
+            var p=Make(data,1,3,unit).periods.First();
+            Assert.AreEqual(1,p.fullCount);
+            Assert.AreEqual(1,p.PartialCount);
+            Assert.AreEqual(1,p.UnavailableCount);
+            Assert.AreEqual(p.cracks,p.fullCount+p.PartialCount+p.UnavailableCount);
+        }
+        var daily=Make(data,1,3,TrendUnit.Daily,"C").periods;
+        Assert.AreEqual("不可测",daily[0].Quality);
+        Assert.IsNull(daily[0].value);
+        Assert.IsNotNull(daily[0].representative);
+        Assert.IsNull(daily[1].representative);
+        var week=Make(data,1,3,TrendUnit.Weekly,"B").periods.Single();
+        Assert.AreSame(masked,week.representative);
+        Assert.IsNull(week.value);
+        Assert.IsNull(week.minimum);
+    }
+
+    [Test] public void UI08PartialAndUnavailableBreakLineWithoutChangingComparison()
+    {
+        var data=new PatrolDaily();
+        data.rows.AddRange(new[]{Crack(1,100),Crack(2,50,status:"partial"),
+            Crack(3,-1,status:"unavailable"),Crack(4,110)});
+        var p=Make(data,1,4,TrendUnit.Daily,"A").periods;
+        CollectionAssert.AreEqual(new[]{"完整测量","部分可见","不可测","完整测量"},p.Select(t=>t.Quality));
+        Assert.AreEqual(50,p[1].value);
+        Assert.IsNull(p[2].value);
+        for(int i=1;i<p.Count;i++) Assert.IsFalse(PatrolTrends.Comparable(p[i-1].point,p[i].point));
+        Assert.AreSame(p[0].point,p[3].days[0].prior);
+    }
+
     [TestCase(1,TrendUnit.Daily)]
     [TestCase(31,TrendUnit.Daily)]
     [TestCase(32,TrendUnit.Weekly)]

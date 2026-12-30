@@ -21,7 +21,7 @@ public static class PatrolTrendCsv
     static void Row(TextWriter w,params object[] fields) => w.WriteLine(string.Join(",",fields.Select(Cell)));
     static string Amount(double? v)=>v?.ToString("0.0",Inv);
     static string Reason(Obs o) => !PatrolDaily.Known(o)?"待复核":o.group=="water"?"渗水无裂缝长度":
-        !PatrolDaily.Measured(o)?"不可测":!PatrolDaily.Full(o)?"部分可见":"完整可测";
+        PatrolDaily.Measurement(o);
 
     // Use an unpublished sibling until both files are closed. Never replace an earlier export.
     public static string Export(string parent,PatrolDaily data,PatrolTrends view,string source)
@@ -36,7 +36,7 @@ public static class PatrolTrendCsv
         {
             Row(summary,"来源","实验编号","墙面筛选","类别筛选","档案编号","粒度","查询起日","查询止日","周期起日","周期止日",
                 "非整期","有记录天数","完成天数","状态","确认裂缝(处)","确认渗水(处)","首次发现(处)","待复核(条)","全部自动停车(次)",
-                "可测裂缝(处)","主值","单位","取值日","最小值(mm)","最大值(mm)","比较日","变化量(mm)","测量状态或缺失原因","任务号");
+                "可测裂缝(处)","主值","单位","取值日","最小值(mm)","最大值(mm)","比较日","变化量(mm)","测量状态或缺失原因","任务号","完整测量(处)","部分可见(处)","不可测(处)");
             Row(raw,"来源","实验编号","查询起日","查询止日","周期起日","周期止日","日期","模拟日","任务号","停车事件","观测编号",
                 "档案编号","归档决定","类别","墙面","里程(m)","镜头","可见长度(mm)","测量状态","原因","周期选用","照片相对路径","照片状态");
             foreach(var p in view.periods)
@@ -56,7 +56,9 @@ public static class PatrolTrendCsv
                     p.value.HasValue && point!=null?Date(point.day):null,Amount(p.minimum),Amount(p.maximum),
                     compare?Date(day.prior.day):null,compare?Math.Round(PatrolDaily.Mm(point)-PatrolDaily.Mm(day.prior),1):(double?)null,
                     single?(daily?day.Quality+(day.mismatch?" · 不可比":""):p.Quality):p.HasData?"":state,
-                    point==null?string.Join("|",p.days.SelectMany(d=>d.tasks).Distinct()):data.TaskFor(point));
+                    point==null?string.Join("|",p.days.SelectMany(d=>d.tasks).Distinct()):data.TaskFor(point),
+                    view.group=="water"?null:Count(p.fullCount),view.group=="water"?null:Count(p.PartialCount),
+                    view.group=="water"?null:Count(p.UnavailableCount));
                 foreach(var d in p.days)
                 foreach(var o in d.rows)
                 {

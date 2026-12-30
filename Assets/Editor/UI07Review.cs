@@ -11,7 +11,8 @@ public static class UI07Review
 {
     const string Gate = "UI07.Capture";
     static bool Requested => Array.IndexOf(Environment.GetCommandLineArgs(), "-ui07Review") >= 0;
-    static string Output => Path.GetFullPath(Path.Combine(Application.dataPath, "../LocalData/UI07"));
+    static bool UI08 => Array.IndexOf(Environment.GetCommandLineArgs(), "-ui08Review") >= 0;
+    static string Output => Path.GetFullPath(Path.Combine(Application.dataPath, UI08?"../LocalData/UI08":"../LocalData/UI07"));
 
     public static void Run()
     {
@@ -81,6 +82,34 @@ public static class UI07Review
         var entries=PatrolHistoryIndex.Discover(local,replay.Rig.Detector.Root,out int skipped);
         Debug.Log($"UI07_INDEX groups={entries.Count} skipped={skipped} ms={timer.ElapsedMilliseconds}");
         PatrolHistoryIndex.Entry Find(string source) => entries.Single(e=>e.source.Replace('\\','/')==source);
+        if(UI08)
+        {
+            replay.OpenDailyData();
+            var old=Find("UI07Month/Random30-82631-12");
+            var overview=replay.ReviewPeriod(old,TrendUnit.Daily);
+            Check(overview.periods.All(p=>p.fullCount+p.PartialCount+p.UnavailableCount==p.cracks),"UI08 daily totals");
+            yield return Capture("overview");
+            Debug.Log("UI08_EXPORT "+replay.ReviewExport());
+            var groups=overview.periods.SelectMany(p=>p.days).SelectMany(d=>d.rows)
+                .Where(o=>PatrolDaily.Known(o) && o.group=="crack").GroupBy(o=>o.archive).ToList();
+            var gaps=groups.First(g=>g.Any(o=>!PatrolDaily.Measured(o)) && g.Any(PatrolDaily.Measured)).Key;
+            var split=replay.ReviewPeriod(old,TrendUnit.Daily,gaps);
+            Check(split.periods.Any(p=>p.representative!=null && !p.value.HasValue),"UI08 missing");
+            yield return Capture("gaps");
+            replay.ReviewPeriod(old,TrendUnit.Weekly,gaps);
+            yield return Capture("weeks");
+            var current=Find("L07/Random15-82631-12");
+            var recent=replay.ReviewPeriod(current,TrendUnit.Daily);
+            var full=recent.periods.SelectMany(p=>p.days).SelectMany(d=>d.rows).First(PatrolDaily.Full).archive;
+            var curve=replay.ReviewPeriod(current,TrendUnit.Daily,full);
+            Check(curve.periods.Count(p=>p.value.HasValue)==15,"UI08 L07 full");
+            yield return Capture("length");
+            replay.ReviewPeriod(current,TrendUnit.Monthly,full);
+            yield return Capture("months");
+            Debug.Log("UI08_COMPLETE");
+            EditorApplication.Exit(0);
+            yield break;
+        }
         void CheckSource(string source,int count,int pending,int stops)
         {
             var e=Find(source);

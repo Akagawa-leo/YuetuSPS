@@ -14,6 +14,11 @@ public sealed class PatrolTrends
     {
         public int from, to, recorded, completed, cracks, water, first, pending, stops, measured;
         public bool clipped;
+        public int fullCount;
+        public int PartialCount => measured-fullCount;
+        public int UnavailableCount => cracks-measured;
+        // One representative per period. Only full samples supply weekly/monthly lengths.
+        public Obs representative;
         public string axis;
         public List<Day> days;
         public Obs point;
@@ -22,7 +27,7 @@ public sealed class PatrolTrends
         public string Range => Date(from)+" – "+Date(to);
         public string Coverage => $"{recorded}/{to-from+1} 天"+(clipped?" · 非整期":"");
         public string Quality => days.Count==1 && !clipped ? days[0].Quality :
-            point!=null ? "完整可测" :
+            point!=null ? "完整测量" :
             days.Any(d=>PatrolDaily.Measured(d.point)) ? "仅部分可见" :
             days.Any(d=>d.point!=null) ? "不可测" :
             completed>0 ? "未检出" : days.Any(d=>d.active || d.incomplete) ? "巡检未完成" : "未巡检";
@@ -83,6 +88,7 @@ public sealed class PatrolTrends
             p.cracks=archives.Count(g=>g.First().group=="crack");
             p.water=archives.Count(g=>g.First().group=="water");
             p.measured=archives.Count(g=>g.First().group=="crack" && g.Any(PatrolDaily.Measured));
+            p.fullCount=archives.Count(g=>g.First().group=="crack" && g.Any(PatrolDaily.Full));
             if(target=="")
             {
                 if(p.HasData) p.value=p.cracks+p.water;
@@ -90,6 +96,8 @@ public sealed class PatrolTrends
             else
             {
                 p.point=unit==TrendUnit.Daily?slice[0].point:slice.Select(d=>d.point).LastOrDefault(PatrolDaily.Full);
+                p.representative=p.point ?? slice.Select(d=>d.point).LastOrDefault(PatrolDaily.Measured)
+                    ?? slice.Select(d=>d.point).LastOrDefault(o=>o!=null);
                 if(PatrolDaily.Measured(p.point)) p.value=PatrolDaily.Mm(p.point);
                 // Do not mix partial observations, camera angles or measurement versions.
                 if(PatrolDaily.Full(p.point))

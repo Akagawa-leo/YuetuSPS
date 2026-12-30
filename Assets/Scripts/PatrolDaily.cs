@@ -20,14 +20,15 @@ public sealed class PatrolDaily
         public string State => active ? "巡检中" : incomplete ? (complete?"已完成 · 有中断":"巡检未完成") :
             complete ? "已完成" : "未巡检";
         public string Quality => point == null ? (complete && !incomplete ? "未检出" : State) :
-            !Measured(point) ? "不可测" : Full(point) ? "完整可测" : "部分可见";
+            Measurement(point);
         public string Change => !Full(point) ? "—" : prior == null ? (mismatch?"不可比":"—") :
             $"较第 {prior.day} 天  {(Mm(point)-Mm(prior)):+0.0;-0.0;0.0} mm";
     }
     public static bool Known(Obs o) => o != null && !string.IsNullOrEmpty(o.archive) &&
         (o.decision=="new" || o.decision=="manual" || o.decision=="matched");
-    public static bool Measured(Obs o) => o?.length != null && o.length.millimetres>0 && float.IsFinite(o.length.millimetres);
-    public static bool Full(Obs o) => Measured(o) && o.length.status=="estimated" && !o.length.clipped;
+    public static bool Measured(Obs o) => o?.length != null && (o.length.status=="estimated" || o.length.status=="partial") && o.length.millimetres>0 && float.IsFinite(o.length.millimetres);
+    public static bool Full(Obs o) => Measured(o) && o.length.status=="estimated" && !o.length.clipped && !o.length.occludedEnd;
+    public static string Measurement(Obs o) => !Measured(o)?"不可测":Full(o)?"完整测量":"部分可见";
     public static double Mm(Obs o) => Math.Round(o.length.millimetres,1);
     public readonly List<Obs> rows = new List<Obs>();
     public readonly List<PatrolTaskRecord> done = new List<PatrolTaskRecord>();
@@ -127,7 +128,7 @@ public sealed class PatrolDaily
                 incomplete=open.Length>0 || (tasks.Length==0 && (eventCount>0 || list.Count>0)),
                 stops=eventCount,cracks=known.Count(g=>g.First().group=="crack"),
                 water=known.Count(g=>g.First().group=="water"),first=known.Count(g=>first[g.Key]==d),
-                pending=list.Count(o=>!Known(o)),measured=known.Count(g=>g.Any(Measured))};
+                pending=list.Count(o=>!Known(o)),measured=known.Count(g=>g.First().group=="crack" && g.Any(Measured))};
             // Restore iterates committed stop folders chronologically. Simulation time can rewind.
             var samples=list.Where(o=>Known(o) && o.archive==target && o.group=="crack").ToList();
             day.point=samples.LastOrDefault(Full)??samples.LastOrDefault(Measured)??samples.LastOrDefault();
