@@ -1,4 +1,4 @@
-// Run after tools/Preview-Assessment.ps1. Covers both the bundled presenter and a private VRM import.
+// Run after tools/Preview-Assessment.ps1. Only the metro inspector may appear.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,9 +7,13 @@ const local = path.resolve(__dirname, '../../LocalData');
 const avatar = path.join(local, 'AssessmentAvatar');
 const {chromium} = require(require.resolve('playwright-core', {paths: [avatar, __dirname]}));
 const preview = pathToFileURL(path.join(local, 'VoicePreview/index.html')).href;
-const patrol = fs.existsSync(path.join(avatar,'xiaoyou-patrol.png'));
+const atlasPath = path.join(avatar,'xiaoyou-patrol.png');
+const patrol = fs.existsSync(atlasPath);
+const canRender = patrol && fs.existsSync(path.join(avatar,'xiaoyou.js')) &&
+    ['patrol-uniform.js','xiaoyou-player.js'].every(name =>
+        fs.existsSync(path.resolve(__dirname,'../../tools/avatar',name)));
 
-async function check(browser, webgl, imported) {
+async function check(browser, webgl) {
     const page = await browser.newPage({viewport: {width: 390, height: 844}});
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
@@ -25,15 +29,17 @@ async function check(browser, webgl, imported) {
     await page.goto(preview);
     await page.evaluate(() => { audio.muted = true; });
     await page.waitForFunction(() => audio.duration > 1);
-    if (imported) await page.waitForFunction(() => !window.xiaoyouModules);
-    assert.equal(await page.locator('canvas').isVisible(), imported && webgl);
-    assert.equal(await page.locator('#face').isVisible(), !imported || !webgl);
-    if (imported) {
-        const atlas = fs.readFileSync(path.join(avatar, patrol ? 'xiaoyou-patrol.png' : 'xiaoyou.png'));
-        assert.equal(await page.evaluate(() => typeof fitPatrolUniform === 'function'), patrol);
+    const live = canRender && webgl;
+    if (canRender) await page.waitForFunction(() => !window.xiaoyouModules);
+    assert.equal(await page.locator('#portrait').isVisible(), patrol);
+    assert.equal(await page.locator('canvas').isVisible(), live);
+    assert.equal(await page.locator('#face').isVisible(), patrol && !live);
+    assert.equal(await page.evaluate(() => typeof fitPatrolUniform === 'function'), canRender);
+    if (patrol) {
+        const atlas = fs.readFileSync(atlasPath);
         assert.ok(await page.evaluate(data => getComputedStyle(face).backgroundImage.includes(data),
-            atlas.toString('base64')), 'Wrong portrait for the selected outfit');
-        if (webgl && patrol) {
+            atlas.toString('base64')), 'Expected the metro inspector portrait');
+        if (live) {
             // Catch a stale or missing attachment even if the rest of the VRM still moves.
             const litHelmet = await page.evaluate(() => {
                 const thumb = document.createElement('canvas');
@@ -49,6 +55,9 @@ async function check(browser, webgl, imported) {
             });
             assert.ok(litHelmet > 30, 'Missing white hard hat');
         }
+    } else {
+        assert.equal(await page.evaluate(() => getComputedStyle(face).backgroundImage), 'none');
+        assert.equal(await page.locator('script[src]').count(), 0);
     }
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
     await page.evaluate(() => {
@@ -62,7 +71,7 @@ async function check(browser, webgl, imported) {
         }
     });
     await page.locator('#toggle').click();
-    await page.waitForFunction(() => audio.currentTime > .5 && mouths.size > 1);
+    await page.waitForFunction(visible => audio.currentTime > .5 && (!visible || mouths.size > 1), patrol);
     await page.locator('#toggle').click();
     assert.equal(await page.evaluate(() => audio.paused), true);
     await page.locator('#speed').click();
@@ -78,16 +87,16 @@ async function check(browser, webgl, imported) {
     await page.waitForFunction(() => !audio.paused && audio.currentTime < 2);
     assert.deepEqual(errors, []);
     await page.close();
-    console.log('PASS', imported && webgl ? 'live VRM' : 'atlas', 'offline playback, mouth motion, pause, speed, seek, end and replay');
+    console.log('PASS', live ? 'live metro inspector' : patrol ? 'patrol atlas' : 'voice only',
+        'offline playback, pause, speed, seek, end and replay');
 }
 
 (async () => {
     const browser = await chromium.launch(process.env.BROWSER ?
         {executablePath: process.env.BROWSER} : {channel: 'msedge'});
     try {
-        const imported = ['xiaoyou.js', 'xiaoyou.png'].every(name => fs.existsSync(path.join(avatar, name)));
-        await check(browser, true, imported);
-        if (imported) await check(browser, false, true);
+        await check(browser, true);
+        if (canRender) await check(browser, false);
     } finally {
         await browser.close();
     }

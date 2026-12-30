@@ -18,7 +18,9 @@ section{display:grid;grid-template-columns:37% 1fr;align-items:center;gap:6%;mar
 #portrait:before,#portrait:after{content:"";position:absolute;inset:13% 12% -40%;border:1px solid #75e5d433;border-radius:50% 50% 0 0 / 31% 31% 0 0}
 #portrait:after{inset:5% 4% -48%;border-color:#75e5d415}
 #face,canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
-#face{background:url(data:image/png;base64,AVATAR_DATA) no-repeat;background-size:400% 200%}
+#face{background:AVATAR_IMAGE no-repeat;background-size:400% 200%}
+section.voice-only{display:block}
+.voice-only #portrait{display:none}
 article{padding-bottom:28px}
 h1{font-size:clamp(23px,3.2vw,32px);line-height:1.4;margin:10px 0 15px;letter-spacing:.01em}
 p{margin:0;color:#c9dbe5;font-size:clamp(16px,1.8vw,18px);line-height:1.95}
@@ -48,8 +50,8 @@ footer{padding-top:16px}#state{color:#bfe5e1}
 <header><div class="row">
 <svg width="30" height="29" viewBox="0 0 32 30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M2 26V15a14 14 0 0 1 28 0v11M8 26V15a8 8 0 0 1 16 0v11M13 26l2-8m4 8-2-8"/></svg>
 隧道巡检 <span class="divider">/</span> 研判汇报</div><small>双日对比 · PAGE_CONTEXT</small></header>
-<section>
-<div id="portrait" role="img" aria-label="虚拟巡检讲解员"><div id="face"></div><canvas hidden></canvas></div>
+<section class="PORTRAIT_MODE">
+<div id="portrait" role="img" aria-label="地铁巡检员小优"><div id="face"></div><canvas hidden></canvas></div>
 <article><div class="eyebrow">研判结论与复查建议</div><h1>SPEECH_TITLE</h1><p>SPEECH_TEXT</p></article>
 </section>
 <audio id="voice" controls preload="auto" src="data:audio/wav;base64,AUDIO_DATA"></audio>
@@ -103,7 +105,7 @@ let actor=null,last=0;
 function fallback(){
  actor?.destroy(); actor=null; canvas.hidden=true; face.hidden=false;
 }
-if (window.xiaoyouModules && typeof createXiaoyou==='function'){
+if (window.xiaoyouModules && typeof createXiaoyou==='function' && typeof fitPatrolUniform==='function'){
  canvas.addEventListener('webglcontextlost',fallback);
  createXiaoyou(canvas,420).then(model=>{
     actor=model; canvas.hidden=false; face.hidden=true;
@@ -122,5 +124,5 @@ function update(ms){
  }
  face.style.backgroundPosition=(level*100/3)+'% '+(ms%3810<130?'100%':'0%');
 }
-requestAnimationFrame(update);
+if ($('section').classList.contains('patrol')) requestAnimationFrame(update);
 </script></body></html>

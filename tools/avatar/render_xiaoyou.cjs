@@ -1,11 +1,11 @@
-// One-time import. Render the actual VRM to the same layout as the built-in Unity portrait.
+// Render only the metro inspector for the Unity panel and the offline page.
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const stage = process.argv[2] || path.resolve(__dirname, '../../LocalData/AssessmentAvatar');
 const {chromium} = require(require.resolve('playwright-core', {paths: [stage, __dirname]}));
 
-async function render(browser, patrol) {
+async function render(browser) {
     const page = await browser.newPage({deviceScaleFactor: 1});
     try {
         const html = path.join(stage, 'render-' + process.pid + '.html');
@@ -16,7 +16,7 @@ async function render(browser, patrol) {
         } finally {
             fs.unlinkSync(html);
         }
-        if (patrol) await page.addScriptTag({path:path.join(__dirname,'patrol-uniform.js')});
+        await page.addScriptTag({path:path.join(__dirname,'patrol-uniform.js')});
         await page.addScriptTag({path:path.join(__dirname,'xiaoyou-player.js')});
         const pixels = await page.evaluate(async () => {
             const canvas = document.createElement('canvas');
@@ -37,8 +37,7 @@ async function render(browser, patrol) {
             if (seen.size !== 8) throw new Error('Expected eight distinct eye and mouth combinations.');
             return sheet.toDataURL('image/png').split(',')[1];
         });
-        const name = patrol ? 'xiaoyou-patrol.png' : 'xiaoyou.png';
-        fs.writeFileSync(path.join(stage, name), Buffer.from(pixels, 'base64'));
+        fs.writeFileSync(path.join(stage, 'xiaoyou-patrol.png'), Buffer.from(pixels, 'base64'));
     } finally {
         await page.close();
     }
@@ -48,9 +47,7 @@ async function render(browser, patrol) {
     const browser = await chromium.launch(process.env.BROWSER ?
         {executablePath: process.env.BROWSER} : {channel: 'msedge'});
     try {
-        // A full ZIP import runs in staging. A local re-fit leaves the original atlas intact.
-        if (process.argv[2]) await render(browser, false);
-        await render(browser, true);
+        await render(browser);
     } finally {
         await browser.close();
     }

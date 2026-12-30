@@ -1,6 +1,6 @@
 // Adapt the local YouJiaoXue renderer to an offline assessment. No Android bridge.
 async function createXiaoyou(canvas, size) {
-    const outfit = typeof fitPatrolUniform === 'function' ? fitPatrolUniform : null;
+    if (typeof fitPatrolUniform !== 'function') throw new Error('Missing patrol uniform');
     const urls = [];
     function blobUrl(data, type) {
         const url = URL.createObjectURL(new Blob([data], {type}));
@@ -12,7 +12,7 @@ async function createXiaoyou(canvas, size) {
         for (let [name, source] of Object.entries(window.xiaoyouModules)) {
             // The pinned renderer keeps its humanoid private. Add a scene-ready
             // callback to its in-memory module, leaving the local bundle intact.
-            if (outfit && name === 'xiaoyou-avatar') {
+            if (name === 'xiaoyou-avatar') {
                 const ready = 'scene.add(vrm.scene);';
                 if (!source.includes(ready)) throw new Error('Incompatible avatar renderer');
                 source = source.replace(ready, ready + ' opts.outfit(THREE, vrm.humanoid);');
@@ -28,12 +28,11 @@ async function createXiaoyou(canvas, size) {
         const vrm = new Uint8Array(bytes.length);
         for (let i = 0; i < bytes.length; i++) vrm[i] = bytes.charCodeAt(i);
         const avatar = createAvatar(canvas, {
-            width: size, height: size, shiftX: 0, mocap: false, outfit,
+            width: size, height: size, shiftX: 0, mocap: false, outfit: fitPatrolUniform,
             modelUrl: blobUrl(vrm, 'model/gltf-binary')
         });
         await avatar.ready;
-        if (outfit) avatar.setCamera(1.245, 1.374, 32, 0);
-        else avatar.setCamera(1.09, 1.413, 32, 0);
+        avatar.setCamera(1.245, 1.374, 32, 0);
         return avatar;
     } finally {
         for (const url of urls) URL.revokeObjectURL(url);

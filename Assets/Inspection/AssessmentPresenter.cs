@@ -11,7 +11,7 @@ namespace Yuetu.Inspection
     {
         const int Size = 128;
         Texture2D atlas;
-        bool atlasChecked, localAvatar, hasRenderer;
+        bool atlasChecked, hasRenderer;
         AudioSource speaker;
         AudioListener temporaryListener;
         AssessmentSpeech.Recording recording;
@@ -39,42 +39,27 @@ namespace Yuetu.Inspection
             }
             speaker = null;
             temporaryListener = null;
-            if (localAvatar && atlas) UnityEngine.Object.Destroy(atlas);
+            if (atlas) UnityEngine.Object.Destroy(atlas);
             atlas = null;
-            atlasChecked = localAvatar = hasRenderer = false;
+            atlasChecked = hasRenderer = false;
             recording = null;
             script = status = "";
         }
 
-        // Validate the PNG signature and IHDR dimensions before allowing a decoder allocation.
-        static readonly byte[] AtlasHeader = {
-            137,80,78,71,13,10,26,10, 0,0,0,13,73,72,68,82, 0,0,5,0, 0,0,2,128
-        };
-
-        static Texture2D LoadLocalAvatar()
+        static Texture2D LoadPatrolAvatar(string project)
         {
+            byte[] png = AssessmentSpeech.ReadPatrolAtlas(project);
+            if (png == null) return null;
             Texture2D image = null;
             try
             {
-                string path = AssessmentSpeech.LocalPortrait(Path.Combine(Application.dataPath, ".."));
-                if (!File.Exists(path)) return null;
-                using (var file = File.OpenRead(path))
-                using (var reader = new BinaryReader(file))
-                {
-                    if (file.Length < 57 || file.Length > 5 * 1024 * 1024) return null;
-                    byte[] png = reader.ReadBytes((int)file.Length);
-                    if (png.Length != file.Length) return null;
-                    for (int i = 0; i < AtlasHeader.Length; i++)
-                        if (png[i] != AtlasHeader[i]) return null;
-                    image = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-                    if (image.LoadImage(png, true) && image.width == 1280 && image.height == 640)
-                        return image;
-                }
+                image = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                if (image.LoadImage(png, true) && image.width == 1280 && image.height == 640)
+                    return image;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
-                e is UnityException || e is ArgumentException)
+            catch (Exception e) when (e is UnityException || e is ArgumentException)
             {
-                Debug.LogWarning("本地图集不可用，改用内置讲解员。");
+                Debug.LogWarning("巡检员图集不可用，保留文字和语音汇报。");
             }
             if (image) UnityEngine.Object.Destroy(image);
             return null;
@@ -158,11 +143,9 @@ namespace Yuetu.Inspection
             if (!atlasChecked)
             {
                 atlasChecked = true;
-                atlas = LoadLocalAvatar();
-                localAvatar = atlas != null;
-                hasRenderer = localAvatar && File.Exists(Path.Combine(Application.dataPath, "..",
-                    "LocalData", "AssessmentAvatar", "xiaoyou.js"));
-                if (!localAvatar) atlas = Resources.Load<Texture2D>("AssessmentPresenter");
+                string root = Path.Combine(Application.dataPath, "..");
+                atlas = LoadPatrolAvatar(root);
+                hasRenderer = atlas && AssessmentSpeech.HasPatrolRenderer(root);
             }
             if (temporaryListener && temporaryListener.enabled && (!speaker || !speaker.isPlaying))
                 temporaryListener.enabled = false;
@@ -214,7 +197,7 @@ namespace Yuetu.Inspection
             }
             GUILayout.BeginVertical();
             GUILayout.BeginHorizontal();
-            GUILayout.Label((localAvatar ? "小优  ·  模型作者 2b" : "巡检讲解员") + "    " +
+            GUILayout.Label((atlas ? "地铁巡检员小优  ·  模型作者 2b" : "中文语音汇报") + "    " +
                 (speaking ? "正在播报" : status), label);
             if (hasRenderer && GUILayout.Button("浏览器 3D 汇报", GUILayout.Width(126)))
             {
