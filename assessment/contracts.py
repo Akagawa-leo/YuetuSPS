@@ -28,11 +28,19 @@ import re
 from datetime import date
 
 SCHEMA_VERSION = "1.0"
-CONTRACT_VERSION = "1.0"
-ENGINE_VERSION = "assessment-p1/1.0"
+REPORT_SCHEMA_VERSION = "1.1"
+CONTRACT_VERSION = "1.1"
+ENGINE_VERSION = "assessment-p1/1.1"
 RULES_VERSION = "builtin-p1/1.0"
 
 REPORT_STATUSES = ("complete", "partial", "needs_review")
+FUTURE_RISK_BRANCH_IDS = (
+    "S0_CURRENT_CONTINUATION",
+    "S1_LOAD_CHANGE",
+    "S3_DRAINAGE_IMPAIRMENT",
+    "EVIDENCE_INSUFFICIENT",
+)
+FUTURE_RISK_STATUSES = ("conditional_unverified",)
 RULE_STATES = (
     "applicable_satisfied",
     "applicable_not_satisfied",
@@ -536,11 +544,15 @@ def _reference_meta(reference_meta: dict | None) -> dict:
     }
 
 
-def versions(reference_meta: dict | None = None, knowledge_key: str | None = None) -> dict:
+def versions(
+    reference_meta: dict | None = None,
+    knowledge_key: str | None = None,
+) -> dict:
     result = {
         "engine": ENGINE_VERSION,
         "contract": CONTRACT_VERSION,
         "rules": RULES_VERSION,
+        "report_schema": REPORT_SCHEMA_VERSION,
         "reference_seed": _reference_meta(reference_meta),
     }
     if knowledge_key is not None:
@@ -548,7 +560,11 @@ def versions(reference_meta: dict | None = None, knowledge_key: str | None = Non
     return result
 
 
-def assessment_id(request: dict, reference_meta: dict | None = None, knowledge_key: str | None = None) -> str:
+def assessment_id(
+    request: dict,
+    reference_meta: dict | None = None,
+    knowledge_key: str | None = None,
+) -> str:
     """Deterministic id for one snapshot + configuration/reference seed version."""
     payload = {
         "input_hash": input_hash(request),
@@ -556,6 +572,90 @@ def assessment_id(request: dict, reference_meta: dict | None = None, knowledge_k
     }
     digest = hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
     return "AS-" + digest[:24]
+
+
+def _string_list(value, path: str, *, min_items: int = 0, max_len: int = 1200) -> list[str]:
+    if not isinstance(value, list):
+        raise ContractError("invalid_report", f"{path} must be an array")
+    if len(value) < min_items:
+        raise ContractError("invalid_report", f"{path} needs at least {min_items} item(s)")
+    result = []
+    for index, item in enumerate(value):
+        text = _string(item, f"{path}[{index}]", required=True, max_len=max_len)
+        result.append(text)
+    return result
+
+
+def _exact_report_keys(obj, keys: set[str], path: str) -> None:
+    if not isinstance(obj, dict):
+        raise ContractError("invalid_report", f"{path} must be an object")
+    missing = sorted(keys - set(obj))
+    if missing:
+        raise ContractError("invalid_report", f"{path} missing fields: {missing}")
+    extra = sorted(set(obj) - keys)
+    if extra:
+        raise ContractError("invalid_report", f"{path} unknown fields: {extra}")
+
+
+def _validate_text_section(obj, path: str, required: set[str], *, allow_branch: bool = False) -> None:
+    _exact_report_keys(obj, required, path)
+    for key in ("scope", "condition", "disclaimer", "basis"):
+        if key in required:
+            _string(obj.get(key), f"{path}.{key}", required=True, max_len=1200)
+    if "summary" in required:
+        _string(obj.get("summary"), f"{path}.summary", required=True, max_len=2000)
+    if "title" in required:
+        _string(obj.get("title"), f"{path}.title", required=True, max_len=200)
+    if "report_status" in required:
+        if obj.get("report_status") not in REPORT_STATUSES:
+            raise ContractError("invalid_report", f"{path}.report_status is invalid")
+    if "defect_groups" in required:
+        groups = _string_list(obj.get("defect_groups"), f"{path}.defect_groups", max_len=64)
+        for index, group in enumerate(groups):
+            if not re.fullmatch(r"\A[A-Za-z0-9_-]{1,64}\Z", group):
+                raise ContractError("invalid_report", f"{path}.defect_groups[{index}] is invalid")
+    if "branch_id" in required:
+        if obj.get("branch_id") not in FUTURE_RISK_BRANCH_IDS:
+            raise ContractError("invalid_report", f"{path}.branch_id is invalid")
+    if "status" in required and allow_branch:
+        if obj.get("status") not in FUTURE_RISK_STATUSES:
+            raise ContractError("invalid_report", f"{path}.status is invalid")
+    for key in (
+        "supporting_facts",
+        "unknowns",
+        "trackable_conditions",
+        "recheck_conditions",
+        "escalation_conditions",
+        "limitations",
+    ):
+        if key in required:
+            _string_list(obj.get(key), f"{path}.{key}")
+    if "branches" in required:
+        branches = obj.get("branches")
+        if not isinstance(branches, list) or not branches:
+            raise ContractError("invalid_report", f"{path}.branches must be a non-empty array")
+        branch_keys = {
+            "branch_id",
+            "title",
+            "defect_groups",
+            "status",
+            "condition",
+            "supporting_facts",
+            "unknowns",
+            "trackable_conditions",
+            "recheck_conditions",
+            "escalation_conditions",
+            "limitations",
+        }
+        seen = set()
+        for index, branch in enumerate(branches):
+            branch_path = f"{path}.branches[{index}]"
+            _validate_text_section(branch, branch_path, branch_keys, allow_branch=True)
+            branch_id = branch["branch_id"]
+            if branch_id in seen:
+                raise ContractError("invalid_report", f"{branch_path}.branch_id is duplicated")
+            seen.add(branch_id)
+
 
 
 def validate_report(report: object) -> dict:
@@ -584,11 +684,13 @@ def validate_report(report: object) -> dict:
         "event_counts",
         "reference_seed",
         "reference_context",
+        "overall_analysis",
+        "future_risk",
     }
     missing = sorted(required - set(report))
     if missing:
         raise ContractError("invalid_report", f"missing report fields: {missing}")
-    if report["schema_version"] != SCHEMA_VERSION:
+    if report["schema_version"] != REPORT_SCHEMA_VERSION:
         raise ContractError("invalid_report", "unsupported report schema_version")
     if not isinstance(report["assessment_id"], str) or not re.fullmatch(
         r"\AAS-[0-9a-f]{24}\Z", report["assessment_id"]
@@ -717,10 +819,41 @@ def validate_report(report: object) -> dict:
             for index, item in enumerate(value):
                 scan_output_keys(item, f"{path}[{index}]")
 
+    overall_keys = {
+        "scope",
+        "summary",
+        "defect_groups",
+        "report_status",
+        "supporting_facts",
+        "unknowns",
+        "trackable_conditions",
+        "recheck_conditions",
+        "escalation_conditions",
+        "limitations",
+    }
+    _validate_text_section(report["overall_analysis"], "$.overall_analysis", overall_keys)
+    if report["overall_analysis"]["report_status"] != report["status"]:
+        raise ContractError("invalid_report", "overall_analysis report_status does not match status")
+    future_keys = {
+        "scope",
+        "disclaimer",
+        "basis",
+        "branches",
+        "supporting_facts",
+        "unknowns",
+        "trackable_conditions",
+        "recheck_conditions",
+        "escalation_conditions",
+        "limitations",
+    }
+    _validate_text_section(report["future_risk"], "$.future_risk", future_keys)
+
     scan_output_keys(report)
 
     if not isinstance(report["versions"], dict) or report["versions"].get("engine") != ENGINE_VERSION:
         raise ContractError("invalid_report", "invalid versions")
+    if report["versions"].get("report_schema") != REPORT_SCHEMA_VERSION:
+        raise ContractError("invalid_report", "invalid report schema version metadata")
     if not isinstance(report["versions"].get("reference_seed"), dict):
         raise ContractError("invalid_report", "versions needs reference_seed metadata")
     return report
@@ -746,7 +879,7 @@ def validate_status(status: object) -> dict:
     missing = sorted(required - set(status))
     if missing:
         raise ContractError("invalid_status", f"missing status fields: {missing}")
-    if status["schema_version"] != SCHEMA_VERSION:
+    if status["schema_version"] != REPORT_SCHEMA_VERSION:
         raise ContractError("invalid_status", "unsupported status schema_version")
     if status["report_status"] not in REPORT_STATUSES:
         raise ContractError("invalid_status", "invalid report_status")
@@ -760,4 +893,10 @@ def validate_status(status: object) -> dict:
                 raise ContractError("invalid_status", "invalid task state entry")
     if not isinstance(status["task_state_summary"], dict):
         raise ContractError("invalid_status", "task_state_summary must be an object")
+    if (
+        not isinstance(status.get("versions"), dict)
+        or status["versions"].get("engine") != ENGINE_VERSION
+        or status["versions"].get("report_schema") != REPORT_SCHEMA_VERSION
+    ):
+        raise ContractError("invalid_status", "invalid versions")
     return status

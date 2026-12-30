@@ -392,4 +392,86 @@ public sealed class AssessmentRunnerTests
             UnityEngine.Object.DestroyImmediate(go);
         }
     }
+
+    [Test]
+    public void Parse_OverallAnalysisAndFutureRiskAreAvailableForDisplay()
+    {
+        string root = TempRoot();
+        string outRoot = AssessmentCommand.OutputRoot(root);
+        string dir = WriteReport(root, "exp/AS-outlook",
+            "{\"status\":\"partial\"," +
+            "\"observed_facts\":[{\"id\":\"obs-1\",\"day\":\"2026-01-02\",\"category\":\"crack\"," +
+            "\"category_group\":\"crack\",\"lengthMm\":100,\"photo\":\"obs-obs-1/photo.png\"}]," +
+            "\"missing_evidence\":[{\"code\":\"calibration_unknown\",\"blocking\":true," +
+            "\"message\":\"标定版本未记录\"}]," +
+            "\"changes\":[{\"metric\":\"length\",\"units\":\"mm\",\"status\":\"not_comparable\"," +
+            "\"comparable\":false,\"raw_delta_allowed\":false,\"raw_delta\":null,\"trend\":null}]," +
+            "\"notes\":[\"旧版变化摘要\"]," +
+            "\"overall_analysis\":{\"scope\":\"仅本档案两日记录\",\"summary\":\"当前不能判增长\"," +
+            "\"supporting_facts\":[\"基准日记录长度 100 mm\"],\"unknowns\":[\"标定版本未记录\"]," +
+            "\"trackable_conditions\":[\"补测长度\"],\"recheck_conditions\":[\"同位置复拍\"]," +
+            "\"escalation_conditions\":[\"持续发展转专业复核\"],\"limitations\":[\"不代表安全等级\"]}," +
+            "\"future_risk\":{\"scope\":\"仅本档案\",\"disclaimer\":\"条件性分支，不是概率预测\"," +
+            "\"basis\":\"按裂缝证据选择分支\",\"branches\":[{\"branch_id\":\"S0_CURRENT_CONTINUATION\"," +
+            "\"title\":\"现状延续（S0）\",\"status\":\"conditional_unverified\"," +
+            "\"condition\":\"同位置复测未见可重复变化\",\"supporting_facts\":[\"已有历史记录\"]," +
+            "\"unknowns\":[\"未确认稳定\"],\"trackable_conditions\":[\"跟踪复测记录\"]," +
+            "\"recheck_conditions\":[\"下一轮复拍\"],\"escalation_conditions\":[\"确认发展转复核\"]," +
+            "\"limitations\":[\"复查不直接修复\"]}]}}");
+        string mdPath = Path.Combine(dir, "report.md");
+        File.WriteAllText(mdPath, "# report", new UTF8Encoding(false));
+        string payload = "{\"report_dir\":\"" + EscapeJson(dir) +
+            "\",\"report_status\":\"partial\",\"reused\":false,\"files\":{\"report_md\":\"" +
+            EscapeJson(mdPath) + "\"}}";
+
+        var result = AssessmentCommand.Parse(payload, "", 0, outRoot);
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual(Path.GetFullPath(mdPath), result.ReportMarkdownPath);
+        Assert.AreEqual("旧版变化摘要", result.Summary);
+        StringAssert.Contains("标定版本未记录", result.Reason);
+        Assert.GreaterOrEqual(result.OverallAnalysisLines.Count, 8);
+        StringAssert.StartsWith("范围：", result.OverallAnalysisLines[0]);
+        Assert.AreEqual("当前不能判增长", result.OverallAnalysisLines[1]);
+        StringAssert.Contains("支持事实：", string.Join("\n", result.OverallAnalysisLines.ToArray()));
+        StringAssert.Contains("未知/缺口：", string.Join("\n", result.OverallAnalysisLines.ToArray()));
+        StringAssert.Contains("复查条件：", string.Join("\n", result.OverallAnalysisLines.ToArray()));
+        StringAssert.Contains("升级条件：", string.Join("\n", result.OverallAnalysisLines.ToArray()));
+        Assert.GreaterOrEqual(result.FutureRiskLines.Count, 8);
+        StringAssert.Contains("不是概率预测", result.FutureRiskLines[1]);
+        StringAssert.Contains("现状延续（S0）", string.Join("\n", result.FutureRiskLines.ToArray()));
+        StringAssert.Contains("触发条件：同位置复测未见可重复变化",
+            string.Join("\n", result.FutureRiskLines.ToArray()));
+        StringAssert.Contains("升级条件：确认发展转复核",
+            string.Join("\n", result.FutureRiskLines.ToArray()));
+    }
+
+    [Test]
+    public void Parse_OldReportWithoutOutlookSectionsRemainsCompatible()
+    {
+        string root = TempRoot();
+        string outRoot = AssessmentCommand.OutputRoot(root);
+        string dir = WriteReport(root, "exp/AS-legacy",
+            "{\"status\":\"partial\",\"observed_facts\":[{\"category\":\"crack\"," +
+            "\"category_group\":\"crack\"}],\"missing_evidence\":[],\"changes\":[]," +
+            "\"notes\":[\"旧报告说明\"]}");
+        var result = AssessmentCommand.Parse(ReportPayload(dir, "partial", false), "", 0, outRoot);
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual("旧报告说明", result.Summary);
+        Assert.AreEqual(0, result.OverallAnalysisLines.Count);
+        Assert.AreEqual(0, result.FutureRiskLines.Count);
+        Assert.IsNull(result.ReportMarkdownPath);
+
+        // Malformed optional sections must not break the rest of the report.
+        string badDir = WriteReport(root, "exp/AS-bad-outlook",
+            "{\"status\":\"partial\",\"observed_facts\":[],\"missing_evidence\":[]," +
+            "\"changes\":[],\"notes\":[\"仍可读\"],\"overall_analysis\":\"bad\"," +
+            "\"future_risk\":{\"disclaimer\":\"说明\",\"branches\":\"bad\"}}");
+        var tolerant = AssessmentCommand.Parse(
+            ReportPayload(badDir, "partial", false), "", 0, outRoot);
+        Assert.IsTrue(tolerant.Success);
+        Assert.AreEqual("仍可读", tolerant.Summary);
+        Assert.AreEqual(0, tolerant.OverallAnalysisLines.Count);
+        Assert.AreEqual(1, tolerant.FutureRiskLines.Count);
+        StringAssert.Contains("说明", tolerant.FutureRiskLines[0]);
+    }
 }

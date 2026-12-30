@@ -242,6 +242,13 @@ namespace Yuetu.Inspection
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.Label("研判结果 · " + displayedAssessment.Status +
                     (displayedAssessment.Reused ? "（复用已有报告）" : ""), label);
+                if (displayedAssessment.OverallAnalysisLines.Count > 0)
+                {
+                    GUILayout.Label("总体分析", label);
+                    foreach (var line in displayedAssessment.OverallAnalysisLines)
+                        GUILayout.Label(line, label);
+                }
+                // Existing specific findings stay in the middle of the result section.
                 if (!string.IsNullOrEmpty(displayedAssessment.Summary)) GUILayout.Label(displayedAssessment.Summary, label);
                 if (!string.IsNullOrEmpty(displayedAssessment.Reason)) GUILayout.Label("原因：" + displayedAssessment.Reason, label);
                 GUILayout.Label("复查建议" + (displayedAssessment.ModelStatus == "available"
@@ -257,6 +264,12 @@ namespace Yuetu.Inspection
                 foreach (var citation in displayedAssessment.Citations) GUILayout.Label(citation, label);
                 if (!string.IsNullOrEmpty(displayedAssessment.ReportPath) && GUILayout.Button("复制报告路径", GUILayout.Width(128)))
                     GUIUtility.systemCopyBuffer = displayedAssessment.ReportPath;
+                if (displayedAssessment.FutureRiskLines.Count > 0)
+                {
+                    GUILayout.Label("未来风险（条件性分支，非概率预测）", label);
+                    foreach (var line in displayedAssessment.FutureRiskLines)
+                        GUILayout.Label(line, label);
+                }
                 GUILayout.EndVertical();
             }
             else if (!string.IsNullOrEmpty(assessmentMessage)) GUILayout.Label(assessmentMessage, label);

@@ -9,9 +9,10 @@ Examples::
         --tasks-dir LocalData/验证记录/Unified/tasks --out LocalData/Assessment
 
 Reports are written to ``<out>/<experiment_id>/<assessment_id>/`` containing
-``input.json``, ``result.json`` and ``status.json``. Files are written to a
-temporary name in the target directory and atomically replaced. Re-submitting
-the same snapshot and configuration versions reuses an existing valid report.
+``input.json``, ``result.json``, ``status.json`` and the deterministic readable
+``report.md``. Files are written to a temporary name in the target directory and
+atomically replaced. Re-submitting the same snapshot and configuration versions
+reuses an existing valid report (including a matching ``report.md``).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from .contracts import (
 from .references import load_reference_seed
 from .report import build_report
 from .report_context import model_review
+from .report_markdown import render_report_markdown
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -57,14 +59,15 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _atomic_write_json(path: Path, data: object) -> None:
+def _atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp-", suffix=".json")
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=".tmp-", suffix=path.suffix or ".txt"
+    )
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
-            handle.write("\n")
+            handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
@@ -76,13 +79,20 @@ def _atomic_write_json(path: Path, data: object) -> None:
         raise
 
 
+def _atomic_write_json(path: Path, data: object) -> None:
+    _atomic_write_text(
+        path,
+        json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n",
+    )
+
+
 def _sweep_stale_temp_files(target: Path) -> None:
     if not target.is_dir():
         return
     for entry in target.iterdir():
         if (
             entry.name.startswith(".tmp-")
-            and entry.name.endswith(".json")
+            and entry.name.endswith((".json", ".md"))
             and (entry.is_file() or entry.is_symlink())
         ):
             try:
@@ -106,16 +116,23 @@ def _load_existing(
     input_path = target / "input.json"
     result_path = target / "result.json"
     status_path = target / "status.json"
-    if not (input_path.is_file() and result_path.is_file() and status_path.is_file()):
+    report_md_path = target / "report.md"
+    if not (
+        input_path.is_file()
+        and result_path.is_file()
+        and status_path.is_file()
+        and report_md_path.is_file()
+    ):
         return None
     try:
         existing_input = load_json_file(input_path)
         existing_result = load_json_file(result_path)
         existing_status = load_json_file(status_path)
+        existing_markdown = report_md_path.read_text(encoding="utf-8")
         validate_request(existing_input)
         validate_report(existing_result)
         validate_status(existing_status)
-    except ContractError:
+    except (ContractError, OSError, UnicodeDecodeError):
         return None
     if existing_input != request:
         return None
@@ -142,6 +159,8 @@ def _load_existing(
     if _without_generated_at(existing_result) != _without_generated_at(fresh_report):
         return None
     if _without_generated_at(existing_status) != _without_generated_at(fresh_status):
+        return None
+    if existing_markdown != render_report_markdown(existing_result):
         return None
     return existing_result, existing_status
 
@@ -215,6 +234,7 @@ def main(argv=None) -> int:
                     "input": str(target / "input.json"),
                     "result": str(target / "result.json"),
                     "status": str(target / "status.json"),
+                    "report_md": str(target / "report.md"),
                 },
                 "reference_seed": existing_result.get("reference_seed"),
                 "generated_at": existing_status["generated_at"],
@@ -227,6 +247,7 @@ def main(argv=None) -> int:
         _atomic_write_json(target / "input.json", request)
         _atomic_write_json(target / "result.json", report)
         _atomic_write_json(target / "status.json", status)
+        _atomic_write_text(target / "report.md", render_report_markdown(report))
         payload = {
             "assessment_id": report["assessment_id"],
             "experiment_id": report["experiment_id"],
@@ -238,6 +259,7 @@ def main(argv=None) -> int:
                 "input": str(target / "input.json"),
                 "result": str(target / "result.json"),
                 "status": str(target / "status.json"),
+                "report_md": str(target / "report.md"),
             },
             "reference_seed": report["reference_seed"],
             "generated_at": report["generated_at"],

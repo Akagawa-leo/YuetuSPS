@@ -17,10 +17,12 @@ namespace Yuetu.Inspection
     public sealed class AssessmentResult
     {
         public bool Success, Reused;
-        public string Status, Reason, Summary, ReportPath, Message;
+        public string Status, Reason, Summary, ReportPath, ReportMarkdownPath, Message;
         public string KnowledgeStatus, ModelStatus, ModelName;
         public readonly List<string> Citations = new List<string>();
         public readonly List<string> ReviewActions = new List<string>();
+        public readonly List<string> OverallAnalysisLines = new List<string>();
+        public readonly List<string> FutureRiskLines = new List<string>();
 
         public static AssessmentResult Failure(string reason)
         {
@@ -427,6 +429,10 @@ namespace Yuetu.Inspection
             string knowledgeStatus = null;
             var citations = new List<string>();
             var reviewActions = new List<string>();
+            var overallAnalysis = new List<string>();
+            var futureRisk = new List<string>();
+            var payloadFiles = AsObject(GetValue(doc, "files"));
+            string reportMarkdownPath = GetString(payloadFiles, "report_md");
             var modelReview = AsObject(GetValue(doc, "model_review"));
             string modelStatus = GetString(modelReview, "status");
             if (modelStatus == "available")
@@ -446,6 +452,8 @@ namespace Yuetu.Inspection
                         // FMEA notes are non-blocking context and must not hide the change summary.
                         reason = FirstBlockingItemText(report, "missing_evidence");
                         summary = ChangeSummary(report);
+                        ParseOverallAnalysis(report, overallAnalysis);
+                        ParseFutureRisk(report, futureRisk);
                         if (reviewActions.Count == 0) AppendStrings(reviewActions, GetValue(report, "followup_actions"));
                         var knowledge = AsObject(GetValue(report, "knowledge_references"));
                         knowledgeStatus = GetString(knowledge, "status");
@@ -483,6 +491,7 @@ namespace Yuetu.Inspection
                 Reason = reason,
                 Summary = summary,
                 ReportPath = fullReportDir,
+                ReportMarkdownPath = reportMarkdownPath,
                 Message = message,
                 KnowledgeStatus = knowledgeStatus,
                 ModelStatus = modelStatus,
@@ -490,7 +499,80 @@ namespace Yuetu.Inspection
             };
             parsed.Citations.AddRange(citations);
             parsed.ReviewActions.AddRange(reviewActions);
+            parsed.OverallAnalysisLines.AddRange(overallAnalysis);
+            parsed.FutureRiskLines.AddRange(futureRisk);
             return parsed;
+        }
+
+        static void AddPrefixedStrings(List<string> target, Dictionary<string, object> obj,
+            string key, string prefix)
+        {
+            var list = obj == null ? null : GetValue(obj, key) as List<object>;
+            if (list == null) return;
+            foreach (var item in list)
+            {
+                var text = item as string;
+                if (!string.IsNullOrWhiteSpace(text))
+                    target.Add(prefix + text.Trim());
+            }
+        }
+
+        // Optional sections: older reports without them stay fully readable.
+        static void ParseOverallAnalysis(Dictionary<string, object> report, List<string> lines)
+        {
+            var obj = AsObject(GetValue(report, "overall_analysis"));
+            if (obj == null) return;
+            var scope = GetString(obj, "scope");
+            var summary = GetString(obj, "summary");
+            if (!string.IsNullOrWhiteSpace(scope)) lines.Add("范围：" + scope);
+            if (!string.IsNullOrWhiteSpace(summary)) lines.Add(summary);
+            AddPrefixedStrings(lines, obj, "supporting_facts", "支持事实：");
+            AddPrefixedStrings(lines, obj, "unknowns", "未知/缺口：");
+            AddPrefixedStrings(lines, obj, "trackable_conditions", "可跟踪条件：");
+            AddPrefixedStrings(lines, obj, "recheck_conditions", "复查条件：");
+            AddPrefixedStrings(lines, obj, "escalation_conditions", "升级条件：");
+            AddPrefixedStrings(lines, obj, "limitations", "局限：");
+        }
+
+        static void ParseFutureRisk(Dictionary<string, object> report, List<string> lines)
+        {
+            var obj = AsObject(GetValue(report, "future_risk"));
+            if (obj == null) return;
+            var scope = GetString(obj, "scope");
+            var disclaimer = GetString(obj, "disclaimer");
+            var basis = GetString(obj, "basis");
+            if (!string.IsNullOrWhiteSpace(scope)) lines.Add("范围：" + scope);
+            if (!string.IsNullOrWhiteSpace(disclaimer)) lines.Add(disclaimer);
+            if (!string.IsNullOrWhiteSpace(basis)) lines.Add("分支依据：" + basis);
+            var branches = GetValue(obj, "branches") as List<object>;
+            if (branches != null && branches.Count > 0)
+            {
+                foreach (var item in branches)
+                {
+                    var branch = AsObject(item);
+                    if (branch == null) continue;
+                    var title = GetString(branch, "title");
+                    if (string.IsNullOrWhiteSpace(title)) title = GetString(branch, "branch_id");
+                    if (!string.IsNullOrWhiteSpace(title)) lines.Add("【" + title + "】");
+                    var condition = GetString(branch, "condition");
+                    if (!string.IsNullOrWhiteSpace(condition)) lines.Add("触发条件：" + condition);
+                    AddPrefixedStrings(lines, branch, "supporting_facts", "支持事实：");
+                    AddPrefixedStrings(lines, branch, "unknowns", "未知：");
+                    AddPrefixedStrings(lines, branch, "trackable_conditions", "跟踪条件：");
+                    AddPrefixedStrings(lines, branch, "recheck_conditions", "复查条件：");
+                    AddPrefixedStrings(lines, branch, "escalation_conditions", "升级条件：");
+                    AddPrefixedStrings(lines, branch, "limitations", "局限：");
+                }
+            }
+            else
+            {
+                AddPrefixedStrings(lines, obj, "supporting_facts", "支持事实：");
+                AddPrefixedStrings(lines, obj, "unknowns", "未知：");
+                AddPrefixedStrings(lines, obj, "trackable_conditions", "跟踪条件：");
+                AddPrefixedStrings(lines, obj, "recheck_conditions", "复查条件：");
+                AddPrefixedStrings(lines, obj, "escalation_conditions", "升级条件：");
+                AddPrefixedStrings(lines, obj, "limitations", "局限：");
+            }
         }
 
         static void AppendStrings(List<string> target, object values)

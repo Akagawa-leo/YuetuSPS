@@ -174,3 +174,14 @@
 
 - 用公开 `assessment.cli --archive-store` 读取 JointV2 的两条裂缝和一条渗漏原档，每案生成、复跑各一次。裂缝原始差值分别为 +506.8 / +106.9 mm，均不可比不判趋势；渗漏仅后一日有记录，面积空缺，前期未检出未经验证。三个报告的原图、复查建议和参考出处可追溯。
 - 六次 CLI 调用成功，复跑报告哈希一致；19 个输入文件前后哈希不变。既有 Python 研判测试 126 通过、1 个可选 LightRAG 跳过。证据和复跑命令见 [研判 V1 验收](assessment-acceptance-v1.md)；新增 13 项合成黑盒测试及 23 个子用例通过。这是已保存仿真档案的离线验收，本轮不验 Unity UI、在线模型或工程安全评级。
+
+## 2026-12-30｜每次研判固定生成总体分析与条件性未来风险
+
+- **目标**：把「开头总体分析 + 原有具体研判 + 结尾未来风险」做成每次生成研判的固定能力；未声称 Unity 实屏验收。
+- **Python 实现**：新增 `assessment/outlook.py` 确定性生成 `overall_analysis` 与 `future_risk`（按当前档案病害组选择 S0 现状延续、S1 受力条件变化、S3 排水条件不利、证据不足保守分支；纯裂缝不生成排水分支，纯渗漏不生成裂缝受力分支），包含支持事实、未知、可跟踪条件、复查与升级条件、档案范围限制；不把差值当增长、缺观测当无病害，不给概率/安全等级/数值预测/物理模拟，不把候选受力/排水成因写成已证实。`assessment/report.py` 接入新字段并追加说明。
+- **Schema/版本/缓存**：`assessment/contracts.py` 将报告/状态 schema 升至 `1.1`、引擎版本升至 `assessment-p1/1.1`、合约版本 `1.1`，`versions.report_schema` 纳入版本与 `assessment_id`；严格校验新结构键集合、分支状态/ID/重复与类型。旧 schema/缺字段/旧版本缓存不再复用。模型接口仍只排序已知引用与复查建议，不覆盖总体分析、未来风险或既有规则结果。
+- **可读报告与 CLI**：新增 `assessment/report_markdown.py` 由同一结构化结果确定性渲染 `report.md`（按总体分析、已有具体研判信息、未来风险顺序）；`assessment/cli.py` 原子写入 `input.json`/`result.json`/`status.json`/`report.md`，stdout `files` 明确给出 `report_md` 路径；缓存复用校验 `report.md` 一致，缺失/篡改或旧报告会重算，清理自身 `.tmp-*.md/.json`。
+- **Unity**：`Assets/Inspection/AssessmentRunner.cs` 可选解析 `overall_analysis`、`future_risk` 与 `files.report_md`，旧报告/异常可选字段容错；`Assets/Inspection/ComparisonPanel.cs` 在既有滚动结果区按「总体分析 → 既有具体信息 → 未来风险（条件性分支）」顺序展示，其余既有行为保留。`Assets/Tests/Editor/AssessmentRunnerTests.cs` 新增新旧报告解析与异常字段容错测试；本环境无可用 Unity/C# 编译器，未运行 Unity EditMode/实屏，需由有 Unity 的机器复跑。
+- **测试**：新增 `assessment/tests/test_overall_future_risk.py`（裂缝/渗漏分支选择、混合冲突、空观测、未检出与待复核、夹具趋势确定性、严格 schema、Markdown 顺序、无模型回退、CLI 临时目录写入/report.md 缓存修复/旧结果重算）；更新既有 CLI 目录断言包含 `report.md`。全部新测试使用临时目录，未写已有档案或旧 `LocalData` 报告，未联网，未提交推送。
+- **文档**：更新 `docs/assessment-quickstart.md`、`docs/assessment-handoff-current.md`、`docs/assessment-design.md`。
+- **限制/下一步**：未运行 Unity 测试/前台操作，未做现场工程安全判定；Unity 端需在可运行环境编译并复跑 `AssessmentRunnerTests` 与真实面板顺序/长内容滚动核对。

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .contracts import (
-    SCHEMA_VERSION,
+    REPORT_SCHEMA_VERSION,
     assessment_id as make_assessment_id,
     input_hash,
     validate_report,
@@ -14,6 +14,7 @@ from .contracts import (
 )
 from .history import analyze_history, category_group, coverage_state, infer_wall
 from .references import integrate_references, load_reference_seed
+from .outlook import build_future_risk, build_overall_analysis
 from .rules import evaluate_rules
 from .report_context import reference_excerpts
 
@@ -177,6 +178,7 @@ def build_report(
     notes = [
         "本报告为 P1 离线确定性简报，不含模型推断、正式条文评级或结构安全结论。",
         "原始差值为记录值的算术差，不自动解释为增长、稳定或修复。",
+        "总体分析与未来风险分支由当前档案证据和规则结果确定性生成；未来风险为条件性情景，不是概率预测、物理模拟或工程处置建议。",
     ]
     if request["fixture"]:
         notes.append(
@@ -195,7 +197,7 @@ def build_report(
     knowledge_key = 'lexical-reference-v1:' + knowledge.get('corpus_hash', knowledge['status'])
     versions_meta = versions(reference_meta, knowledge_key)
     report = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": REPORT_SCHEMA_VERSION,
         "assessment_id": make_assessment_id(request, reference_meta, knowledge_key),
         "knowledge_references": knowledge,
         "experiment_id": request["experiment_id"],
@@ -224,6 +226,24 @@ def build_report(
         "notes": notes,
         "generated_at": generated_at or utc_now(),
     }
+    report["overall_analysis"] = build_overall_analysis(
+        analysis=analysis,
+        status=status_value,
+        changes=report["changes"],
+        missing_evidence=missing_evidence,
+        day_findings=day_findings,
+        pending_review=pending_entries,
+        fixture=request["fixture"],
+        reference_status=reference["status"],
+    )
+    report["future_risk"] = build_future_risk(
+        analysis=analysis,
+        status=status_value,
+        changes=report["changes"],
+        missing_evidence=missing_evidence,
+        day_findings=day_findings,
+        overall=report["overall_analysis"],
+    )
     validate_report(report)
 
     task_states = {}
@@ -236,7 +256,7 @@ def build_report(
         task_summary[day] = info["execution"]
 
     status = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": REPORT_SCHEMA_VERSION,
         "assessment_id": report["assessment_id"],
         "experiment_id": request["experiment_id"],
         "archive_id": request["archive_id"],

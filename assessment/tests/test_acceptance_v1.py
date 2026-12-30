@@ -200,6 +200,7 @@ class CliRun:
             self.result_path = Path(self.payload["files"]["result"])
             self.status_path = Path(self.payload["files"]["status"])
             self.input_path = Path(self.payload["files"]["input"])
+            self.report_md_path = Path(self.payload["files"]["report_md"])
             self.report = json.loads(self.result_path.read_text(encoding="utf-8"))
             self.status = json.loads(self.status_path.read_text(encoding="utf-8"))
         return self
@@ -794,7 +795,7 @@ class AcceptanceV1Tests(unittest.TestCase):
             self.assertEqual(first.status["generated_at"], first.report["generated_at"])
             self.assertEqual(
                 sorted(p.name for p in first.result_path.parent.iterdir()),
-                ["input.json", "result.json", "status.json"],
+                ["input.json", "report.md", "result.json", "status.json"],
             )
             first_input_bytes = first.input_path.read_bytes()
             first_result_bytes = first.result_path.read_bytes()
