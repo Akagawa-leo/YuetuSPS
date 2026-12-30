@@ -183,6 +183,7 @@ class ArchiveAdapterTests(unittest.TestCase):
         self.assertTrue((report_dir / "input.json").is_file())
         self.assertTrue((report_dir / "result.json").is_file())
         self.assertTrue((report_dir / "status.json").is_file())
+        self.assertTrue((report_dir / "report.md").is_file())
         self.assertEqual(summary["experiment_id"], "expA")
         self.assertEqual(summary["archive_id"], "A-123")
         self.assertEqual(summary["report_status"], "needs_review")
@@ -443,7 +444,7 @@ class CliInputTests(unittest.TestCase):
             self.assertEqual(report_dir, out / "fixture-exp" / payload["assessment_id"])
             self.assertEqual(
                 sorted(p.name for p in report_dir.iterdir()),
-                ["input.json", "result.json", "status.json"],
+                ["input.json", "report.md", "result.json", "status.json"],
             )
             report_before = (report_dir / "result.json").read_text(encoding="utf-8")
             status_before = (report_dir / "status.json").read_text(encoding="utf-8")

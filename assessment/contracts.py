@@ -28,11 +28,19 @@ import re
 from datetime import date
 
 SCHEMA_VERSION = "1.0"
-CONTRACT_VERSION = "1.0"
-ENGINE_VERSION = "assessment-p1/1.0"
+REPORT_SCHEMA_VERSION = "1.2"
+CONTRACT_VERSION = "1.2"
+ENGINE_VERSION = "assessment-p1/1.2"
 RULES_VERSION = "builtin-p1/1.0"
 
 REPORT_STATUSES = ("complete", "partial", "needs_review")
+FUTURE_RISK_BRANCH_IDS = (
+    "S0_CURRENT_CONTINUATION",
+    "S1_LOAD_CHANGE",
+    "S3_DRAINAGE_IMPAIRMENT",
+    "EVIDENCE_INSUFFICIENT",
+)
+FUTURE_RISK_STATUSES = ("conditional_unverified",)
 RULE_STATES = (
     "applicable_satisfied",
     "applicable_not_satisfied",
@@ -536,26 +544,308 @@ def _reference_meta(reference_meta: dict | None) -> dict:
     }
 
 
-def versions(reference_meta: dict | None = None, knowledge_key: str | None = None) -> dict:
+def versions(
+    reference_meta: dict | None = None,
+    knowledge_key: str | None = None,
+    formal_key: str | None = None,
+) -> dict:
     result = {
         "engine": ENGINE_VERSION,
         "contract": CONTRACT_VERSION,
         "rules": RULES_VERSION,
+        "report_schema": REPORT_SCHEMA_VERSION,
         "reference_seed": _reference_meta(reference_meta),
     }
     if knowledge_key is not None:
         result['knowledge_references'] = knowledge_key
+    if formal_key is not None:
+        result['formal_clauses'] = formal_key
     return result
 
 
-def assessment_id(request: dict, reference_meta: dict | None = None, knowledge_key: str | None = None) -> str:
-    """Deterministic id for one snapshot + configuration/reference seed version."""
+def assessment_id(
+    request: dict,
+    reference_meta: dict | None = None,
+    knowledge_key: str | None = None,
+    formal_key: str | None = None,
+) -> str:
+    """Deterministic id for one snapshot + configuration/reference/formal version."""
     payload = {
         "input_hash": input_hash(request),
-        "versions": versions(reference_meta, knowledge_key),
+        "versions": versions(reference_meta, knowledge_key, formal_key),
     }
     digest = hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
     return "AS-" + digest[:24]
+
+
+def _string_list(value, path: str, *, min_items: int = 0, max_len: int = 1200) -> list[str]:
+    if not isinstance(value, list):
+        raise ContractError("invalid_report", f"{path} must be an array")
+    if len(value) < min_items:
+        raise ContractError("invalid_report", f"{path} needs at least {min_items} item(s)")
+    result = []
+    for index, item in enumerate(value):
+        text = _string(item, f"{path}[{index}]", required=True, max_len=max_len)
+        result.append(text)
+    return result
+
+
+def _exact_report_keys(obj, keys: set[str], path: str) -> None:
+    if not isinstance(obj, dict):
+        raise ContractError("invalid_report", f"{path} must be an object")
+    missing = sorted(keys - set(obj))
+    if missing:
+        raise ContractError("invalid_report", f"{path} missing fields: {missing}")
+    extra = sorted(set(obj) - keys)
+    if extra:
+        raise ContractError("invalid_report", f"{path} unknown fields: {extra}")
+
+
+def _validate_text_section(obj, path: str, required: set[str], *, allow_branch: bool = False) -> None:
+    _exact_report_keys(obj, required, path)
+    for key in ("scope", "condition", "disclaimer", "basis"):
+        if key in required:
+            _string(obj.get(key), f"{path}.{key}", required=True, max_len=1200)
+    if "summary" in required:
+        _string(obj.get("summary"), f"{path}.summary", required=True, max_len=2000)
+    if "title" in required:
+        _string(obj.get("title"), f"{path}.title", required=True, max_len=200)
+    if "report_status" in required:
+        if obj.get("report_status") not in REPORT_STATUSES:
+            raise ContractError("invalid_report", f"{path}.report_status is invalid")
+    if "defect_groups" in required:
+        groups = _string_list(obj.get("defect_groups"), f"{path}.defect_groups", max_len=64)
+        for index, group in enumerate(groups):
+            if not re.fullmatch(r"\A[A-Za-z0-9_-]{1,64}\Z", group):
+                raise ContractError("invalid_report", f"{path}.defect_groups[{index}] is invalid")
+    if "branch_id" in required:
+        if obj.get("branch_id") not in FUTURE_RISK_BRANCH_IDS:
+            raise ContractError("invalid_report", f"{path}.branch_id is invalid")
+    if "status" in required and allow_branch:
+        if obj.get("status") not in FUTURE_RISK_STATUSES:
+            raise ContractError("invalid_report", f"{path}.status is invalid")
+    for key in (
+        "supporting_facts",
+        "unknowns",
+        "trackable_conditions",
+        "recheck_conditions",
+        "escalation_conditions",
+        "limitations",
+    ):
+        if key in required:
+            _string_list(obj.get(key), f"{path}.{key}")
+    if "branches" in required:
+        branches = obj.get("branches")
+        if not isinstance(branches, list) or not branches:
+            raise ContractError("invalid_report", f"{path}.branches must be a non-empty array")
+        branch_keys = {
+            "branch_id",
+            "title",
+            "defect_groups",
+            "status",
+            "condition",
+            "supporting_facts",
+            "unknowns",
+            "trackable_conditions",
+            "recheck_conditions",
+            "escalation_conditions",
+            "limitations",
+        }
+        seen = set()
+        for index, branch in enumerate(branches):
+            branch_path = f"{path}.branches[{index}]"
+            _validate_text_section(branch, branch_path, branch_keys, allow_branch=True)
+            branch_id = branch["branch_id"]
+            if branch_id in seen:
+                raise ContractError("invalid_report", f"{branch_path}.branch_id is duplicated")
+            seen.add(branch_id)
+
+
+FORMAL_CONTEXT_STATUSES = (
+    "not_configured",
+    "invalid_request",
+    "not_applicable",
+    "registry_unavailable",
+    "none_eligible",
+    "available",
+)
+FORMAL_CONTEXT_KEYS = {
+    "status",
+    "context_version",
+    "formal_citation_only",
+    "reference_sources_promoted",
+    "evaluation_reference_date",
+    "scope",
+    "defect_groups",
+    "registry_last_updated",
+    "registry_content_hash",
+    "registry_error_code",
+    "registry_total_clauses",
+    "registry_eligible_clauses",
+    "returned_clauses",
+    "truncated",
+    "clauses",
+    "disclosure",
+}
+FORMAL_CLAUSE_KEYS = {
+    "clause_id",
+    "source_id",
+    "source_version",
+    "locator",
+    "effective_from",
+    "effective_until",
+    "target_types",
+    "approved_by_human",
+    "rights_status",
+    "storage_permitted",
+    "retrieval_permitted",
+    "quotation_permitted",
+    "formal_citation",
+    "reference_only",
+    "language",
+    "content_mode",
+    "excerpt",
+    "excerpt_sha256",
+    "reference_note",
+}
+
+
+def _invalid_report(message: str) -> ContractError:
+    return ContractError("invalid_report", message)
+
+
+def _validate_formal_clause_context(context: object) -> None:
+    path = "$.formal_clause_context"
+    _exact_report_keys(context, FORMAL_CONTEXT_KEYS, path)
+    if context["status"] not in FORMAL_CONTEXT_STATUSES:
+        raise _invalid_report(f"{path}.status is invalid")
+    if context["context_version"] != "formal-clause-context-v1":
+        raise _invalid_report(f"{path}.context_version is invalid")
+    if context["formal_citation_only"] is not True:
+        raise _invalid_report(f"{path}.formal_citation_only must be true")
+    if context["reference_sources_promoted"] is not False:
+        raise _invalid_report(f"{path}.reference_sources_promoted must be false")
+    _string(context["disclosure"], f"{path}.disclosure", required=True, max_len=500)
+    for key in ("evaluation_reference_date", "registry_last_updated"):
+        value = context[key]
+        if value is not None:
+            if not isinstance(value, str) or not _DAY_RE.fullmatch(value):
+                raise _invalid_report(f"{path}.{key} must be null or YYYY-MM-DD")
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise _invalid_report(f"{path}.{key} is not a calendar date") from exc
+    scope = context["scope"]
+    if scope is not None:
+        if not isinstance(scope, str) or not re.fullmatch(r"\A[a-z][a-z0-9_.-]{1,63}\Z", scope):
+            raise _invalid_report(f"{path}.scope is invalid")
+    groups = context["defect_groups"]
+    if not isinstance(groups, list) or any(
+        group not in {"crack", "water"} for group in groups
+    ) or groups != sorted(set(groups)):
+        raise _invalid_report(f"{path}.defect_groups is invalid")
+    digest = context["registry_content_hash"]
+    if digest is not None and (
+        not isinstance(digest, str) or not re.fullmatch(r"\A[0-9a-f]{64}\Z", digest)
+    ):
+        raise _invalid_report(f"{path}.registry_content_hash is invalid")
+    error_code = context["registry_error_code"]
+    if error_code is not None:
+        _string(error_code, f"{path}.registry_error_code", required=True, max_len=80)
+    for key in (
+        "registry_total_clauses",
+        "registry_eligible_clauses",
+        "returned_clauses",
+    ):
+        value = context[key]
+        if key == "registry_total_clauses" and value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise _invalid_report(f"{path}.{key} must be a non-negative integer")
+    if not isinstance(context["truncated"], bool):
+        raise _invalid_report(f"{path}.truncated must be boolean")
+    clauses = context["clauses"]
+    if not isinstance(clauses, list):
+        raise _invalid_report(f"{path}.clauses must be an array")
+    if len(clauses) > 3:
+        raise _invalid_report(f"{path}.clauses exceeds bounded context")
+    if context["returned_clauses"] != len(clauses):
+        raise _invalid_report(f"{path}.returned_clauses does not match clauses")
+    excerpt_chars = 0
+    seen_ids = set()
+    for index, clause in enumerate(clauses):
+        clause_path = f"{path}.clauses[{index}]"
+        _exact_report_keys(clause, FORMAL_CLAUSE_KEYS, clause_path)
+        if not isinstance(clause["clause_id"], str) or not re.fullmatch(
+            r"\ACL-[A-Za-z0-9._-]+\Z", clause["clause_id"]
+        ):
+            raise _invalid_report(f"{clause_path}.clause_id is invalid")
+        if clause["clause_id"] in seen_ids:
+            raise _invalid_report(f"{clause_path}.clause_id is duplicated")
+        seen_ids.add(clause["clause_id"])
+        if not isinstance(clause["source_id"], str) or not re.fullmatch(
+            r"\ASRC-[A-Za-z0-9._-]+\Z", clause["source_id"]
+        ):
+            raise _invalid_report(f"{clause_path}.source_id is invalid")
+        for key in ("source_version", "locator", "language"):
+            _string(clause[key], f"{clause_path}.{key}", required=True, max_len=200)
+        for key in ("effective_from", "effective_until"):
+            value = clause[key]
+            if value is None and key == "effective_until":
+                continue
+            if not isinstance(value, str) or not _DAY_RE.fullmatch(value):
+                raise _invalid_report(f"{clause_path}.{key} is invalid")
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise _invalid_report(f"{clause_path}.{key} is invalid") from exc
+        targets = clause["target_types"]
+        if (
+            not isinstance(targets, list)
+            or not targets
+            or any(not isinstance(item, str) or not item.strip() for item in targets)
+            or len(set(targets)) != len(targets)
+        ):
+            raise _invalid_report(f"{clause_path}.target_types is invalid")
+        for key in ("approved_by_human", "storage_permitted", "retrieval_permitted", "quotation_permitted", "formal_citation"):
+            if clause[key] is not True:
+                raise _invalid_report(f"{clause_path}.{key} must be true")
+        if clause["reference_only"] is not False:
+            raise _invalid_report(f"{clause_path}.reference_only must be false")
+        if clause["rights_status"] != "confirmed":
+            raise _invalid_report(f"{clause_path}.rights_status must be confirmed")
+        if clause["content_mode"] not in {"short_original_excerpt", "reference_only"}:
+            raise _invalid_report(f"{clause_path}.content_mode is invalid")
+        excerpt = clause["excerpt"]
+        note = clause["reference_note"]
+        sha = clause["excerpt_sha256"]
+        if clause["content_mode"] == "short_original_excerpt":
+            if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 240:
+                raise _invalid_report(f"{clause_path}.excerpt is invalid")
+            excerpt_chars += len(excerpt)
+            if not isinstance(sha, str) or not re.fullmatch(r"\A[0-9a-f]{64}\Z", sha):
+                raise _invalid_report(f"{clause_path}.excerpt_sha256 is invalid")
+            if hashlib.sha256(excerpt.encode("utf-8")).hexdigest() != sha:
+                raise _invalid_report(f"{clause_path}.excerpt_sha256 mismatch")
+            if note is not None:
+                raise _invalid_report(f"{clause_path}.reference_note must be null")
+        else:
+            if excerpt is not None or sha is not None:
+                raise _invalid_report(f"{clause_path}: excerpt fields must be null")
+            _string(note, f"{clause_path}.reference_note", required=True, max_len=400)
+    if excerpt_chars > 720:
+        raise _invalid_report(f"{path}: excerpt context exceeds bounded limit")
+    if context["status"] == "available":
+        if (
+            not clauses
+            or context["evaluation_reference_date"] is None
+            or context["scope"] is None
+            or context["registry_content_hash"] is None
+            or context["registry_eligible_clauses"] < len(clauses)
+        ):
+            raise _invalid_report(f"{path}: available context is incomplete")
+    elif clauses or context["returned_clauses"] != 0:
+        raise _invalid_report(f"{path}: non-available context cannot carry clauses")
 
 
 def validate_report(report: object) -> dict:
@@ -584,11 +874,14 @@ def validate_report(report: object) -> dict:
         "event_counts",
         "reference_seed",
         "reference_context",
+        "formal_clause_context",
+        "overall_analysis",
+        "future_risk",
     }
     missing = sorted(required - set(report))
     if missing:
         raise ContractError("invalid_report", f"missing report fields: {missing}")
-    if report["schema_version"] != SCHEMA_VERSION:
+    if report["schema_version"] != REPORT_SCHEMA_VERSION:
         raise ContractError("invalid_report", "unsupported report schema_version")
     if not isinstance(report["assessment_id"], str) or not re.fullmatch(
         r"\AAS-[0-9a-f]{24}\Z", report["assessment_id"]
@@ -717,10 +1010,43 @@ def validate_report(report: object) -> dict:
             for index, item in enumerate(value):
                 scan_output_keys(item, f"{path}[{index}]")
 
+    _validate_formal_clause_context(report["formal_clause_context"])
+
+    overall_keys = {
+        "scope",
+        "summary",
+        "defect_groups",
+        "report_status",
+        "supporting_facts",
+        "unknowns",
+        "trackable_conditions",
+        "recheck_conditions",
+        "escalation_conditions",
+        "limitations",
+    }
+    _validate_text_section(report["overall_analysis"], "$.overall_analysis", overall_keys)
+    if report["overall_analysis"]["report_status"] != report["status"]:
+        raise ContractError("invalid_report", "overall_analysis report_status does not match status")
+    future_keys = {
+        "scope",
+        "disclaimer",
+        "basis",
+        "branches",
+        "supporting_facts",
+        "unknowns",
+        "trackable_conditions",
+        "recheck_conditions",
+        "escalation_conditions",
+        "limitations",
+    }
+    _validate_text_section(report["future_risk"], "$.future_risk", future_keys)
+
     scan_output_keys(report)
 
     if not isinstance(report["versions"], dict) or report["versions"].get("engine") != ENGINE_VERSION:
         raise ContractError("invalid_report", "invalid versions")
+    if report["versions"].get("report_schema") != REPORT_SCHEMA_VERSION:
+        raise ContractError("invalid_report", "invalid report schema version metadata")
     if not isinstance(report["versions"].get("reference_seed"), dict):
         raise ContractError("invalid_report", "versions needs reference_seed metadata")
     return report
@@ -746,7 +1072,7 @@ def validate_status(status: object) -> dict:
     missing = sorted(required - set(status))
     if missing:
         raise ContractError("invalid_status", f"missing status fields: {missing}")
-    if status["schema_version"] != SCHEMA_VERSION:
+    if status["schema_version"] != REPORT_SCHEMA_VERSION:
         raise ContractError("invalid_status", "unsupported status schema_version")
     if status["report_status"] not in REPORT_STATUSES:
         raise ContractError("invalid_status", "invalid report_status")
@@ -760,4 +1086,10 @@ def validate_status(status: object) -> dict:
                 raise ContractError("invalid_status", "invalid task state entry")
     if not isinstance(status["task_state_summary"], dict):
         raise ContractError("invalid_status", "task_state_summary must be an object")
+    if (
+        not isinstance(status.get("versions"), dict)
+        or status["versions"].get("engine") != ENGINE_VERSION
+        or status["versions"].get("report_schema") != REPORT_SCHEMA_VERSION
+    ):
+        raise ContractError("invalid_status", "invalid versions")
     return status

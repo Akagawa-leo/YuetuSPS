@@ -30,7 +30,7 @@
 - 主数据取 B 侧 Archive 的 Source.Inference，字段白名单：id、task、day、capturedSec、camera、category、archive、decision、xM/yM/zM、confidence、lengthMm、coverage、missingReason、原图引用。仅从允许的档案根目录解析引用。原始 C 侧 PatrolArchive 的编号不等于 B 侧编号。要取触发/停稳六图时由导出端显式补 observation ↔ stop ↔ 原图索引；无法核对时只显示已有一张，不伪造关联。一次停车多图计一次事件。
 - 补充字段：覆盖证据、标定版本、测量误差、宽度、渗水面积、相机状态。未记录时为 null/unknown；缺值不填 0。新增光照/声音输入时保留传感器、基准、有效性、时间和位置；亮度不是照度，未就绪不判断异常。
 - 禁止传入：预设目标、模拟器隐藏参数、CrackLab 真值、evaluation/summary、样例判分信息。模型只收经过筛选的结构化事实，不可自行读取整个工程。
-- 报告：assessment_id、experiment_id、archive_id、observation_ids、observed_facts、changes、rule_results、candidate_causes、missing_evidence、followup_actions、sources、versions、status。候选解释必须列支持、反证和待验证项；引用只能指向快照、规则或实际检索条款。程序计算字段禁止模型覆盖。
+- 报告：assessment_id、experiment_id、archive_id、observation_ids、observed_facts、changes、rule_results、candidate_causes、missing_evidence、followup_actions、sources、versions、status，以及确定性生成的 overall_analysis（总体分析）与 future_risk（条件性未来风险分支）；同时输出可读 report.md。候选解释必须列支持、反证和待验证项；引用只能指向快照、规则或实际检索条款。程序计算字段禁止模型覆盖；模型仍只能排序已知引用和已有复查建议。
 
 ## 4. 判读顺序
 

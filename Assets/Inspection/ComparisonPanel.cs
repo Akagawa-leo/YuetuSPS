@@ -14,6 +14,9 @@ namespace Yuetu.Inspection
         public Source source;
         public bool visible = true;
         public string[] completedDays = new string[0];
+        public bool useP2Review;
+        public string p2Provider = "ollama";
+        public string p2Model = "";
         public string LastMessage => message;
         public string LastAssessmentMessage => assessmentMessage;
         public bool AssessmentRunning => assessmentRunner.Running || assessmentRequested;
@@ -72,7 +75,7 @@ namespace Yuetu.Inspection
                 displayedAssessment = null;
                 if (string.IsNullOrEmpty(python))
                     assessmentMessage = "研判失败：缺少 Python 环境（请配置 .venv 或 YUETU_PYTHON）";
-                else if (!assessmentRunner.Start(pendingAssessment, python, projectRoot, 120))
+                else if (!assessmentRunner.Start(pendingAssessment, python, projectRoot, 600))
                 {
                     AssessmentResult immediate;
                     if (assessmentRunner.TryTakeResult(out immediate)) assessmentMessage = immediate.Message;
@@ -126,7 +129,10 @@ namespace Yuetu.Inspection
                 later = later,
                 archiveStore = archiveStore,
                 tasksDir = AssessmentCommand.ResolveTasksDir(archiveStore),
-                outputRoot = AssessmentCommand.OutputRoot(projectRoot)
+                outputRoot = AssessmentCommand.OutputRoot(projectRoot),
+                modelMode = useP2Review ? "review" : "",
+                p2Provider = p2Provider,
+                p2Model = p2Model
             };
         }
 
@@ -244,6 +250,14 @@ namespace Yuetu.Inspection
             GUI.enabled = canRefresh;
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
+            useP2Review = GUILayout.Toggle(useP2Review, "P2 模型审查（失败回退规则版）", label);
+            if (useP2Review && GUILayout.Button("切换模型：" + (p2Provider == "deepseek" ? "DeepSeek" : "Ollama/Qwen"), label))
+            {
+                p2Provider = p2Provider == "deepseek" ? "ollama" : "deepseek";
+                p2Model = "";
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
             bool oldEnabled = GUI.enabled;
             GUI.enabled = CanRunAssessment();
             if (GUILayout.Button("生成研判", GUILayout.Width(96)) && Event.current.type != EventType.Repaint)
@@ -269,21 +283,79 @@ namespace Yuetu.Inspection
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.Label("研判结果 · " + displayedAssessment.Status +
                     (displayedAssessment.Reused ? "（复用已有报告）" : ""), label);
+                if (displayedAssessment.HasP2Review)
+                {
+                    GUILayout.Label("P2 模型审查正式阅读报告 · " + displayedAssessment.P2Status +
+                        (string.IsNullOrEmpty(displayedAssessment.P2ModelName) ? "" : " · " + displayedAssessment.P2ModelName) +
+                        (displayedAssessment.P2Degraded ? "（部分回退，规则原文保留）" : ""), label);
+                    foreach (var line in displayedAssessment.P2AuditLines) GUILayout.Label(line, label);
+                    foreach (var line in displayedAssessment.P2FormalLines) GUILayout.Label(line, label);
+                    if (displayedAssessment.P2DecisionLines.Count > 0)
+                        GUILayout.Label("逐条决断：修改前后、理由与证据 ID（详情见审查记录）", label);
+                    foreach (var line in displayedAssessment.P2DecisionLines) GUILayout.Label(line, label);
+                    if (!string.IsNullOrEmpty(displayedAssessment.P2RuleReportPath) && GUILayout.Button("复制规则原稿路径", GUILayout.Width(160)))
+                        GUIUtility.systemCopyBuffer = displayedAssessment.P2RuleReportPath;
+                    if (!string.IsNullOrEmpty(displayedAssessment.P2ReviewPath) && GUILayout.Button("复制 P2 审查记录路径", GUILayout.Width(160)))
+                        GUIUtility.systemCopyBuffer = displayedAssessment.P2ReviewPath;
+                    if (!string.IsNullOrEmpty(displayedAssessment.P2PublicationMarkdownPath) && GUILayout.Button("复制正式阅读报告路径", GUILayout.Width(160)))
+                        GUIUtility.systemCopyBuffer = displayedAssessment.P2PublicationMarkdownPath;
+                    GUILayout.Label("以下为规则原稿，供回查（不是模型改写版）：", label);
+                }
+                if (displayedAssessment.OverallAnalysisLines.Count > 0)
+                {
+                    GUILayout.Label(displayedAssessment.HasP2Review ? "规则原稿 · 总体分析" : "总体分析", label);
+                    foreach (var line in displayedAssessment.OverallAnalysisLines)
+                        GUILayout.Label(line, label);
+                }
+                // Existing specific findings stay in the middle of the result section.
                 if (!string.IsNullOrEmpty(displayedAssessment.Summary)) GUILayout.Label(displayedAssessment.Summary, label);
                 if (!string.IsNullOrEmpty(displayedAssessment.Reason)) GUILayout.Label("原因：" + displayedAssessment.Reason, label);
-                GUILayout.Label("复查建议" + (displayedAssessment.ModelStatus == "available"
-                    ? "（接口模型排序：" + displayedAssessment.ModelName + "）" : "（规则版）"), label);
+                bool candidateMode = displayedAssessment.ModelStatus == "available" &&
+                    !string.IsNullOrEmpty(displayedAssessment.ModelMode) &&
+                    displayedAssessment.ModelMode.StartsWith("candidate", StringComparison.Ordinal);
+                GUILayout.Label((displayedAssessment.HasP2Review ? "规则原稿 · 复查建议" : "复查建议") + (candidateMode
+                    ? "（规则版；模型候选解释见下方独立小节）"
+                    : displayedAssessment.ModelStatus == "available"
+                        ? "（接口模型排序：" + displayedAssessment.ModelName + "）" : "（规则版）"), label);
                 for (int i = 0; i < Mathf.Min(3, displayedAssessment.ReviewActions.Count); i++)
                     GUILayout.Label((i + 1) + "．" + displayedAssessment.ReviewActions[i], label);
                 if (displayedAssessment.ModelStatus == "unavailable" || displayedAssessment.ModelStatus == "invalid_response" ||
                     displayedAssessment.ModelStatus == "invalid_config" || displayedAssessment.ModelStatus == "missing_key")
-                    GUILayout.Label("模型接口未返回可用建议，请检查预设与密钥；已保留规则报告。", label);
+                    GUILayout.Label(candidateMode || !string.IsNullOrEmpty(displayedAssessment.ModelMode)
+                        ? "模型接口未返回可用候选解释，请检查预设与密钥；已保留规则报告。"
+                        : "模型接口未返回可用建议，请检查预设与密钥；已保留规则报告。", label);
                 GUILayout.Label("参考资料（非正式规范依据）", label);
                 if (displayedAssessment.Citations.Count == 0)
                     GUILayout.Label("暂无相关参考资料。", label);
                 foreach (var citation in displayedAssessment.Citations) GUILayout.Label(citation, label);
+                if (displayedAssessment.FormalClauseLines.Count > 0)
+                {
+                    GUILayout.Label("正式条款检索（仅经人工批准且权利确认；状态：" +
+                        (string.IsNullOrEmpty(displayedAssessment.FormalClauseStatus)
+                            ? "未知" : displayedAssessment.FormalClauseStatus) + "）", label);
+                    foreach (var line in displayedAssessment.FormalClauseLines)
+                        GUILayout.Label(line, label);
+                }
                 if (!string.IsNullOrEmpty(displayedAssessment.ReportPath) && GUILayout.Button("复制报告路径", GUILayout.Width(128)))
                     GUIUtility.systemCopyBuffer = displayedAssessment.ReportPath;
+                if (displayedAssessment.FutureRiskLines.Count > 0)
+                {
+                    GUILayout.Label("未来风险（条件性分支，非概率预测）", label);
+                    foreach (var line in displayedAssessment.FutureRiskLines)
+                        GUILayout.Label(line, label);
+                }
+                if (displayedAssessment.CandidateLines.Count > 0 || displayedAssessment.ProposedCheckLines.Count > 0)
+                {
+                    GUILayout.Label("模型候选解释（独立旁证，非诊断、非评级，不覆盖规则研判）", label);
+                    foreach (var line in displayedAssessment.CandidateLines)
+                        GUILayout.Label(line, label);
+                    if (displayedAssessment.ProposedCheckLines.Count > 0)
+                    {
+                        GUILayout.Label("模型提议的新检查（需人工判断，不自动执行）", label);
+                        foreach (var line in displayedAssessment.ProposedCheckLines)
+                            GUILayout.Label(line, label);
+                    }
+                }
                 GUILayout.EndVertical();
             }
             else if (!string.IsNullOrEmpty(assessmentMessage)) GUILayout.Label(assessmentMessage, label);

@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "endpoint": "",
+  "model": "",
+  "api_key_env": "YUETU_VIDEO_API_KEY"
+}
