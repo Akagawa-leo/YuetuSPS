@@ -29,12 +29,12 @@
 | Python 研判回归 | **232 项通过，1 项跳过** | `python3 -m unittest discover -s assessment/tests -t . -q`；跳过项为可选 LightRAG。 |
 | 视频模块回归 | **31 项通过** | `python3 -m unittest discover -s inspection_video/tests -t . -q`。 |
 | 新增集成桥测试 | **5 项通过** | `test_p2_integration.py`：正式/风险隔离、规划 solver_unavailable、视频源报告校验与导出、整份回退、CLI 异常回退输出。 |
-| C# 生产代码编译 | **通过** | 用 Unity 自带 Roslyn 离线编译 `Assembly-CSharp` 成功，日志 `LocalData/AssessmentCompile/p2-check.log`；未启动第二个 Unity 编辑器。 |
+| C# 生产代码与测试编译 | **通过（仅编译）** | 用 Unity 自带 Roslyn 离线编译 `Assembly-CSharp` 与 `AssessmentRunnerTests.cs` 成功，日志 `LocalData/AssessmentCompile/p2-check.log`、`p2-tests-check.log`；未启动第二个 Unity 编辑器，测试运行器未执行。 |
 | Unity EditMode／实屏 | **未执行** | 当前 `Unity.exe` 正在运行且 `Temp/UnityLockfile` 存在；未抢焦点、未杀进程、未并行启动。需空闲后复跑 `AssessmentRunnerTests` 并实屏核对 P2／风险提示。 |
 | 真实 DeepSeek 对照 | **通过核心证据变化，仍有部分降级** | 有邻近证据 6 条有效可见修改，无邻近证据 0 条；两组 `partial_fallback`，个别条目保留风险提示／规则原文。 |
 | 正式条款／授权材料 | **未具备** | 获批条款 0 条；待审摘录未启用。 |
 | 规划求解器 | **未实现／未验收** | 仅观测驱动计划与 `solver_unavailable` 明确降级；不把推演规划当已计算。 |
-| 远端推送 | **待凭据** | 本地提交已完成；远端 GitHub 分支尚未更新，需可用凭据。 |
+| 远端推送 | **已完成** | 集成提交已推送到 GitHub `feature/assessment-v1`；本次验收文档修订随最终提交一并推送。 |
 
 ## 4. 必做项与未通过项
 
