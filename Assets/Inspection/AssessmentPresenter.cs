@@ -56,7 +56,7 @@ namespace Yuetu.Inspection
             Texture2D image = null;
             try
             {
-                string path = Path.Combine(Application.dataPath, "..", "LocalData", "AssessmentAvatar", "xiaoyou.png");
+                string path = AssessmentSpeech.LocalPortrait(Path.Combine(Application.dataPath, ".."));
                 if (!File.Exists(path)) return null;
                 using (var file = File.OpenRead(path))
                 using (var reader = new BinaryReader(file))

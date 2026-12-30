@@ -2,19 +2,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const stage = process.argv[2];
+const stage = process.argv[2] || path.resolve(__dirname, '../../LocalData/AssessmentAvatar');
 const {chromium} = require(require.resolve('playwright-core', {paths: [stage, __dirname]}));
 
-(async () => {
-    const browser = await chromium.launch(process.env.BROWSER ?
-        {executablePath: process.env.BROWSER} : {channel: 'msedge'});
+async function render(browser, patrol) {
+    const page = await browser.newPage({deviceScaleFactor: 1});
     try {
-        const page = await browser.newPage({deviceScaleFactor: 1});
-        const html = path.join(stage, 'render.html');
-        fs.copyFileSync(path.join(__dirname, 'xiaoyou-player.js'), path.join(stage, 'player.js'));
-        fs.writeFileSync(html, '<meta charset="UTF-8"><script src="xiaoyou.js"></script><script src="player.js"></script>');
+        const html = path.join(stage, 'render-' + process.pid + '.html');
         await page.route(/^https?:/, route => route.abort());
-        await page.goto(pathToFileURL(html).href);
+        fs.writeFileSync(html, '<meta charset="UTF-8"><script src="xiaoyou.js"></script>', {flag:'wx'});
+        try {
+            await page.goto(pathToFileURL(html).href);
+        } finally {
+            fs.unlinkSync(html);
+        }
+        if (patrol) await page.addScriptTag({path:path.join(__dirname,'patrol-uniform.js')});
+        await page.addScriptTag({path:path.join(__dirname,'xiaoyou-player.js')});
         const pixels = await page.evaluate(async () => {
             const canvas = document.createElement('canvas');
             const avatar = await createXiaoyou(canvas, 320);
@@ -34,7 +37,20 @@ const {chromium} = require(require.resolve('playwright-core', {paths: [stage, __
             if (seen.size !== 8) throw new Error('Expected eight distinct eye and mouth combinations.');
             return sheet.toDataURL('image/png').split(',')[1];
         });
-        fs.writeFileSync(path.join(stage, 'xiaoyou.png'), Buffer.from(pixels, 'base64'));
+        const name = patrol ? 'xiaoyou-patrol.png' : 'xiaoyou.png';
+        fs.writeFileSync(path.join(stage, name), Buffer.from(pixels, 'base64'));
+    } finally {
+        await page.close();
+    }
+}
+
+(async () => {
+    const browser = await chromium.launch(process.env.BROWSER ?
+        {executablePath: process.env.BROWSER} : {channel: 'msedge'});
+    try {
+        // A full ZIP import runs in staging. A local re-fit leaves the original atlas intact.
+        if (process.argv[2]) await render(browser, false);
+        await render(browser, true);
     } finally {
         await browser.close();
     }

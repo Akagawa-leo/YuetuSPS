@@ -78,6 +78,15 @@ namespace Yuetu.Inspection
             return Regex.Replace(t, @"\s+", "").TrimEnd('，');
         }
 
+        // Unity and the browser must use the same outfit, even without WebGL.
+        internal static string LocalPortrait(string project)
+        {
+            string directory = Path.Combine(project, "LocalData", "AssessmentAvatar");
+            string patrol = Path.Combine(directory, "xiaoyou-patrol.png");
+            return File.Exists(patrol) && File.Exists(Path.Combine(project, "tools", "avatar", "patrol-uniform.js"))
+                ? patrol : Path.Combine(directory, "xiaoyou.png");
+        }
+
         public sealed class Recording
         {
             public readonly string Text;
@@ -102,10 +111,11 @@ namespace Yuetu.Inspection
                 string folder = Path.Combine(project, "LocalData", "VoicePreview");
                 Directory.CreateDirectory(folder);
                 string output = Path.Combine(folder, demo ? "index.html" : "current.html");
-                bool xiaoyou = File.Exists(Path.Combine(local, "xiaoyou.js")) &&
-                    File.Exists(Path.Combine(local, "xiaoyou.png"));
-                string portrait = xiaoyou ? Path.Combine(local, "xiaoyou.png") :
-                    Path.Combine(project, "Assets", "Resources", "AssessmentPresenter.png");
+                string portrait = LocalPortrait(project);
+                bool xiaoyou = File.Exists(Path.Combine(local, "xiaoyou.js")) && File.Exists(portrait);
+                if (!xiaoyou) portrait = Path.Combine(project, "Assets", "Resources", "AssessmentPresenter.png");
+                string uniform = Path.GetFileName(portrait) == "xiaoyou-patrol.png"
+                    ? File.ReadAllText(Path.Combine(tools, "patrol-uniform.js")) + "\n" : "";
                 var frames = new StringBuilder();
                 for (int i = 0; i < Samples.Length; i += Rate / 25)
                     frames.Append((char)('0' + Mouth(Samples, i)));
@@ -118,7 +128,7 @@ namespace Yuetu.Inspection
                     .Replace("AVATAR_CREDIT", xiaoyou ? "小优 · 模型作者 2b" : "巡检讲解员")
                     .Replace("LOCAL_RENDERER", xiaoyou ?
                         "<script src=\"../AssessmentAvatar/xiaoyou.js\"></script><script>" +
-                        File.ReadAllText(Path.Combine(tools, "xiaoyou-player.js")) + "</script>" : "")
+                        uniform + File.ReadAllText(Path.Combine(tools, "xiaoyou-player.js")) + "</script>" : "")
                     .Replace("MOUTH_FRAMES", frames.ToString())
                     .Replace("SPEECH_TITLE", System.Net.WebUtility.HtmlEncode(title))
                     .Replace("SPEECH_TEXT", System.Net.WebUtility.HtmlEncode(body))

@@ -29,8 +29,16 @@ powershell.exe -NoProfile -File ./tools/Preview-Assessment.ps1
 
 - 导入器只读取 `xiaoyou-course` 内的 VRM、动作库、渲染器和必要的 Three.js 模块，核对已检查版本的文件摘要。其他分支和未知版本会被拒绝。请勿跳过校验。导入不需要部署 GPU 服务、运行 Android 应用或连接原项目后端。
 - `LocalData/AssessmentAvatar/xiaoyou.js` 保存本机渲染代码和未改动的模型。浏览器在本地使用 WebGL 2 驱动模型、点头、眨眼和口型。WebGL 不可用时显示随语音变化的图集。生成的页面通过相对路径引用同机脚本，请保持两个目录的相对位置。
-- `LocalData/AssessmentAvatar/xiaoyou.png` 由模型渲染成 1280×640 的 4×2 透明图集。Unity 在面板内显示图集，按音量驱动四档嘴形，不做逐音素对齐。没有导入或图集无法读取时会显示内置讲解员。正常播放无需 Node.js。
+- 导入时生成原装和巡检工装两张 1280×640 的 4×2 透明图集。Unity 在面板内显示图集，按音量驱动四档嘴形，不做逐音素对齐。没有导入或图集无法读取时会显示内置讲解员。正常播放无需 Node.js。
 - 如需切回内置角色，关闭汇报页面并将 `LocalData/AssessmentAvatar` 目录改名，重新生成试听页或重新打开 Unity 对比面板。
+
+## 切换巡检工装
+
+巡检工装适用于小优的半身汇报视角。[工装脚本](../tools/avatar/patrol-uniform.js) 将头灯、安全帽和耳麦挂在头部骨骼上，工装、反光背心、胸牌和对讲机跟随上身。原始 VRM 文件保持不变。
+
+- **已导入旧版小优**时，在仓库根目录运行 `node tools/avatar/render_xiaoyou.cjs`，就能从本机模型生成工装图集。需要 Edge 和 playwright-core，无需再次解压。
+- **换回原装**时，把 `LocalData/AssessmentAvatar/xiaoyou-patrol.png` 改名为 `xiaoyou-patrol.off.png`，系统会使用保留的 `xiaoyou.png`。恢复文件名即可重新穿上工装。
+- 修改工装颜色或胸牌文字后，重新运行渲染命令。每次切换后重开 Unity 对比面板并重新生成研判，或从启动菜单选 5 生成新版试听页。
 
 ## 验证
 

@@ -71,6 +71,7 @@ def install(archive):
         subprocess.run([node, str(HERE / "render_xiaoyou.cjs"), str(stage)], check=True, timeout=120)
         # Preserve the previous working presenter on bad archives or render failures.
         (stage / "xiaoyou.png").replace(DEST / "xiaoyou.png")
+        (stage / "xiaoyou-patrol.png").replace(DEST / "xiaoyou-patrol.png")
         script.replace(DEST / "xiaoyou.js")
     print("Imported Xiaoyou (VRM 5 v2, author 2b) for local use. Do not redistribute.")
     print(DEST)
