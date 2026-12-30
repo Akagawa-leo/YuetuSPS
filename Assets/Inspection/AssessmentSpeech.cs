@@ -85,7 +85,12 @@ namespace Yuetu.Inspection
 
         internal static byte[] ReadPatrolAtlas(string project)
         {
-            string path = Path.Combine(project, "LocalData", "AssessmentAvatar", "xiaoyou-patrol.png");
+            return ReadAtlas(Path.Combine(project, "LocalData", "AssessmentAvatar", "xiaoyou-patrol.png"))
+                ?? ReadAtlas(Path.Combine(project, "tools", "avatar", "runtime", "xiaoyou-patrol.png"));
+        }
+
+        static byte[] ReadAtlas(string path)
+        {
             if (!File.Exists(path)) return null;
             try
             {
@@ -104,12 +109,21 @@ namespace Yuetu.Inspection
             catch (UnauthorizedAccessException) { return null; }
         }
 
-        internal static bool HasPatrolRenderer(string project)
+        // Paths are relative to LocalData/VoicePreview. A local import remains optional.
+        static string RendererUrl(string project)
         {
             string tools = Path.Combine(project, "tools", "avatar");
-            return File.Exists(Path.Combine(project, "LocalData", "AssessmentAvatar", "xiaoyou.js"))
-                && File.Exists(Path.Combine(tools, "patrol-uniform.js"))
-                && File.Exists(Path.Combine(tools, "xiaoyou-player.js"));
+            if (!File.Exists(Path.Combine(tools, "patrol-uniform.js"))
+                || !File.Exists(Path.Combine(tools, "xiaoyou-player.js"))) return null;
+            if (File.Exists(Path.Combine(project, "LocalData", "AssessmentAvatar", "xiaoyou.js")))
+                return "../AssessmentAvatar/xiaoyou.js";
+            return File.Exists(Path.Combine(tools, "runtime", "xiaoyou.js"))
+                ? "../../tools/avatar/runtime/xiaoyou.js" : null;
+        }
+
+        internal static bool HasPatrolRenderer(string project)
+        {
+            return RendererUrl(project) != null;
         }
 
         public sealed class Recording
@@ -136,7 +150,7 @@ namespace Yuetu.Inspection
                 Directory.CreateDirectory(folder);
                 string output = Path.Combine(folder, demo ? "index.html" : "current.html");
                 byte[] portrait = ReadPatrolAtlas(project);
-                bool render3D = portrait != null && HasPatrolRenderer(project);
+                string renderer = portrait == null ? null : RendererUrl(project);
                 var frames = new StringBuilder();
                 for (int i = 0; i < Samples.Length; i += Rate / 25)
                     frames.Append((char)('0' + Mouth(Samples, i)));
@@ -148,8 +162,8 @@ namespace Yuetu.Inspection
                     .Replace("PAGE_CONTEXT", demo ? "模拟档案" : "当前档案")
                     .Replace("PORTRAIT_MODE", portrait == null ? "voice-only" : "patrol")
                     .Replace("AVATAR_CREDIT", portrait == null ? "中文语音汇报" : "地铁巡检员小优 · 模型作者 2b")
-                    .Replace("LOCAL_RENDERER", render3D ?
-                        "<script src=\"../AssessmentAvatar/xiaoyou.js\"></script><script>" +
+                    .Replace("LOCAL_RENDERER", renderer != null ?
+                        "<script src=\"" + renderer + "\"></script><script>" +
                         File.ReadAllText(Path.Combine(tools, "patrol-uniform.js")) + "\n" +
                         File.ReadAllText(Path.Combine(tools, "xiaoyou-player.js")) + "</script>" : "")
                     .Replace("MOUTH_FRAMES", frames.ToString())

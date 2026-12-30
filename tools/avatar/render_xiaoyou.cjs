@@ -3,6 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const stage = process.argv[2] || path.resolve(__dirname, '../../LocalData/AssessmentAvatar');
+const script = path.join(stage, 'xiaoyou.js');
+const source = !process.argv[2] && !fs.existsSync(script)
+    ? path.join(__dirname, 'runtime', 'xiaoyou.js') : script;
 const {chromium} = require(require.resolve('playwright-core', {paths: [stage, __dirname]}));
 
 async function render(browser) {
@@ -10,7 +13,9 @@ async function render(browser) {
     try {
         const html = path.join(stage, 'render-' + process.pid + '.html');
         await page.route(/^https?:/, route => route.abort());
-        fs.writeFileSync(html, '<meta charset="UTF-8"><script src="xiaoyou.js"></script>', {flag:'wx'});
+        fs.mkdirSync(stage, {recursive: true});
+        fs.writeFileSync(html, '<meta charset="UTF-8"><script src="' +
+            pathToFileURL(source).href + '"></script>', {flag:'wx'});
         try {
             await page.goto(pathToFileURL(html).href);
         } finally {

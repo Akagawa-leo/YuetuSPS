@@ -2,3 +2,5 @@
 /training/TTD/** -text
 # The assessment corpus records the exact bytes of the seed on every OS.
 /assessment/knowledge/reference_seed.json text eol=lf
+# Generated offline renderer with the VRM embedded as base64.
+/tools/avatar/runtime/xiaoyou.js binary

@@ -7,9 +7,11 @@ const local = path.resolve(__dirname, '../../LocalData');
 const avatar = path.join(local, 'AssessmentAvatar');
 const {chromium} = require(require.resolve('playwright-core', {paths: [avatar, __dirname]}));
 const preview = pathToFileURL(path.join(local, 'VoicePreview/index.html')).href;
-const atlasPath = path.join(avatar,'xiaoyou-patrol.png');
+const runtime = path.resolve(__dirname,'../../tools/avatar/runtime');
+const resource = name => fs.existsSync(path.join(avatar,name)) ? path.join(avatar,name) : path.join(runtime,name);
+const atlasPath = resource('xiaoyou-patrol.png');
 const patrol = fs.existsSync(atlasPath);
-const canRender = patrol && fs.existsSync(path.join(avatar,'xiaoyou.js')) &&
+const canRender = patrol && fs.existsSync(resource('xiaoyou.js')) &&
     ['patrol-uniform.js','xiaoyou-player.js'].every(name =>
         fs.existsSync(path.resolve(__dirname,'../../tools/avatar',name)));
 

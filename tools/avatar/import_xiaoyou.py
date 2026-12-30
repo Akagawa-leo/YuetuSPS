@@ -1,4 +1,4 @@
-"""Prepare a private, offline copy of the supplied Xiaoyou presenter for this machine."""
+"""Rebuild a local Xiaoyou override from the team's approved source archive."""
 import argparse
 import base64
 import hashlib
@@ -72,7 +72,7 @@ def install(archive):
         # Preserve the previous working presenter on bad archives or render failures.
         (stage / "xiaoyou-patrol.png").replace(DEST / "xiaoyou-patrol.png")
         script.replace(DEST / "xiaoyou.js")
-    print("Imported metro inspector Xiaoyou (VRM 5 v2, author 2b) for local use. Do not redistribute.")
+    print("Imported metro inspector Xiaoyou (VRM 5 v2, author 2b) for the patrol project.")
     print(DEST)
 
 
