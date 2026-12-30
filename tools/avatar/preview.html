@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>巡检讲解员 · 裂缝复查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#071927;color:#f4fafc;font:16px/1.75 "Microsoft YaHei",sans-serif}
+main{width:min(840px,94vw);padding:clamp(16px,4vw,40px)}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:16px}
+header{color:#82e5da;letter-spacing:.12em;font-weight:bold}small,footer{color:#adbfca;font-size:14px;letter-spacing:normal;font-weight:400}
+section{display:grid;grid-template-columns:32% 1fr;align-items:center;gap:6%;border-block:1px solid #294455;padding:32px 0;margin:20px 0}
+#face{width:100%;aspect-ratio:1;background:url(data:image/png;base64,AVATAR_DATA) no-repeat;background-size:400% 200%}
+h1{font-size:clamp(22px,3.8vw,32px);line-height:1.4;margin:10px 0 12px}p{margin:0;color:#d7e6ef}
+b{color:#ffca7d;font-size:14px}audio{width:100%;color-scheme:dark;margin:0 0 12px}
+@media(max-width:600px){section{display:flex;flex-direction:column;padding-top:16px;gap:16px}#face{max-width:170px}small,footer{font-size:12px}}
+</style></head>
+<body><main>
+<header>巡检讲解员 <small>离线演示 · 模拟档案</small></header>
+<section><div id="face" role="img" aria-label="戴安全帽的虚拟巡检讲解员"></div>
+<article><b>裂缝复查　/　证据有限</b><h1>两次观测能否直接比较？</h1><p>SPEECH_TEXT</p></article></section>
+<audio id="voice" controls preload="metadata" src="data:audio/wav;base64,AUDIO_DATA"></audio>
+<footer><span id="state">点击播放，收听研判汇报</span><span>本地合成 · 中文语音</span></footer>
+</main><script>
+const frames="MOUTH_FRAMES",audio=document.getElementById('voice'),face=document.getElementById('face'),statusText=document.getElementById('state');
+function update(t){
+ const mouth=audio.paused?0:Number(frames[Math.floor(audio.currentTime*25)]||0);
+ face.style.backgroundPosition=(mouth*100/3)+'% '+(t%3810<130?'100%':'0%');
+ requestAnimationFrame(update);
+}
+audio.onplaying=()=>statusText.textContent="正在播报";
+audio.onpause=()=>statusText.textContent=audio.ended?"播报结束":"已暂停";
+audio.onended=()=>statusText.textContent="播报结束，可重新播放";
+requestAnimationFrame(update);
+</script></body></html>

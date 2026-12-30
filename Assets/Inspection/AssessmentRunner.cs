@@ -341,7 +341,7 @@ namespace Yuetu.Inspection
             return string.Join(" ", quoted);
         }
 
-        static string QuoteArgument(string arg)
+        internal static string QuoteArgument(string arg)
         {
             if (string.IsNullOrEmpty(arg)) return "\"\"";
             bool needsQuote = false;

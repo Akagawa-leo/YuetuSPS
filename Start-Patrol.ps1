@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Sim','Stand','Gateway','Check')][string]$Mode='Sim',
+    [ValidateSet('Sim','Stand','Gateway','Check','VoicePreview')][string]$Mode='Sim',
     [string]$Editor=$env:UNITY_EDITOR,
     [string]$Python=$env:YUETU_PYTHON,
     [string]$VehicleHost,
@@ -29,6 +29,11 @@ try {
         if ($LASTEXITCODE) { throw 'Dependency install failed.' }
     }
     $env:YUETU_PYTHON=$Python
+    if ($Mode -eq 'VoicePreview') {
+        & ./tools/Preview-Assessment.ps1 -Python $Python
+        Invoke-Item -LiteralPath './LocalData/VoicePreview/index.html'
+        return
+    }
     if ($Mode -eq 'Check') {
         & $Python -B Tests/Inspection/test_agv_link.py -v
         if ($LASTEXITCODE) { throw 'AGV checks failed.' }

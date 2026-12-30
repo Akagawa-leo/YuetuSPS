@@ -22,6 +22,7 @@ namespace Yuetu.Inspection
         readonly Observation[] rows = new Observation[2];
         readonly string[] captions = new string[2];
         readonly AssessmentRunner assessmentRunner = new AssessmentRunner();
+        readonly AssessmentPresenter presenter = new AssessmentPresenter();
         AssessmentSelection pendingAssessment;
         string assessmentMessage = "";
         AssessmentResult displayedAssessment;
@@ -37,10 +38,29 @@ namespace Yuetu.Inspection
         }
 
         void Start() { Refresh(); }
+        void OnDisable() { DiscardPresentation(); }
         void OnDestroy() { assessmentRunner.Dispose(); Clear(); }
+
+        void DiscardPresentation()
+        {
+            assessmentRequested = false;
+            pendingAssessment = null;
+            displayedAssessment = null;
+            assessmentMessage = "";
+            presenter.Clear();
+        }
+
+        bool CurrentSelection()
+        {
+            return visible && assessmentLoaded && experiment == loadedExperiment &&
+                archive == loadedArchive && earlier == loadedEarlier && later == loadedLater &&
+                basePath == loadedBasePath && source == loadedSource;
+        }
 
         void Update()
         {
+            if ((displayedAssessment != null || pendingAssessment != null) && !CurrentSelection())
+                DiscardPresentation();
             if (assessmentRequested && !assessmentRunner.Running)
             {
                 assessmentRequested = false;
@@ -62,10 +82,15 @@ namespace Yuetu.Inspection
             AssessmentResult result;
             if (assessmentRunner.TryTakeResult(out result))
             {
+                if (pendingAssessment == null || !CurrentSelection()) return;
+                pendingAssessment = null;
                 displayedAssessment = result;
                 assessmentMessage = result.Message;
                 if (!result.Success) Debug.LogWarning("Assessment: " + result.Reason);
+                else if (!Application.isBatchMode)
+                    presenter.Show(result, (rows[1] ?? rows[0]).category);
             }
+            if (displayedAssessment != null && visible) presenter.Tick(transform);
         }
 
         string CurrentStoreBase()
@@ -123,8 +148,7 @@ namespace Yuetu.Inspection
         public void Refresh()
         {
             Clear();
-            displayedAssessment = null;
-            assessmentMessage = "";
+            DiscardPresentation();
             assessmentLoaded = false;
             try
             {
@@ -224,11 +248,13 @@ namespace Yuetu.Inspection
             GUI.enabled = CanRunAssessment();
             if (GUILayout.Button("生成研判", GUILayout.Width(96)) && Event.current.type != EventType.Repaint)
             {
+                DiscardPresentation();
                 pendingAssessment = SnapshotAssessment();
                 assessmentRequested = true;
                 assessmentMessage = "研判请求已提交，等待后台执行…";
             }
             GUI.enabled = oldEnabled;
+            presenter.Automatic = GUILayout.Toggle(presenter.Automatic, "自动语音汇报", GUILayout.Width(122));
             GUILayout.Label(source != Source.Inference
                 ? "仅检测识别（Inference）来源可生成研判"
                 : assessmentRequested || assessmentRunner.Running
@@ -239,6 +265,7 @@ namespace Yuetu.Inspection
             if (!string.IsNullOrEmpty(message)) GUILayout.Label(message, label);
             if (displayedAssessment != null && displayedAssessment.Success)
             {
+                presenter.Draw(label);
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.Label("研判结果 · " + displayedAssessment.Status +
                     (displayedAssessment.Reused ? "（复用已有报告）" : ""), label);
