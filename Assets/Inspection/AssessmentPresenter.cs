@@ -11,7 +11,8 @@ namespace Yuetu.Inspection
     {
         const int Size = 128;
         Texture2D atlas;
-        bool atlasChecked, hasRenderer;
+        bool atlasChecked, hasRenderer, hasVoices;
+        string voice = AssessmentSpeech.PreferredVoice();
         AudioSource speaker;
         AudioListener temporaryListener;
         AssessmentSpeech.Recording recording;
@@ -41,7 +42,7 @@ namespace Yuetu.Inspection
             temporaryListener = null;
             if (atlas) UnityEngine.Object.Destroy(atlas);
             atlas = null;
-            atlasChecked = hasRenderer = false;
+            atlasChecked = hasRenderer = hasVoices = false;
             recording = null;
             script = status = "";
         }
@@ -77,6 +78,21 @@ namespace Yuetu.Inspection
             synthesis = null;
             if (speaker) speaker.Stop();
             if (temporaryListener) temporaryListener.enabled = false;
+        }
+
+        void SwitchVoice(bool resume)
+        {
+            Stop();
+            if (speaker && speaker.clip)
+            {
+                var previous = speaker.clip;
+                speaker.clip = null;
+                UnityEngine.Object.Destroy(previous);
+            }
+            recording = null;
+            voice = voice == "warm" ? "steady" : "warm";
+            queued = resume;
+            status = resume ? "" : "已切换音色";
         }
 
         void Play(Transform parent)
@@ -146,6 +162,7 @@ namespace Yuetu.Inspection
                 string root = Path.Combine(Application.dataPath, "..");
                 atlas = LoadPatrolAvatar(root);
                 hasRenderer = atlas && AssessmentSpeech.HasPatrolRenderer(root);
+                hasVoices = voice != "system" && AssessmentSpeech.HasNeuralVoice(root);
             }
             if (temporaryListener && temporaryListener.enabled && (!speaker || !speaker.isPlaying))
                 temporaryListener.enabled = false;
@@ -161,9 +178,10 @@ namespace Yuetu.Inspection
                 }
                 string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
                 string text = script;
+                string selectedVoice = voice;
                 cancel = new CancellationTokenSource();
                 CancellationToken token = cancel.Token;
-                synthesis = Task.Run(() => AssessmentSpeech.Synthesize(project, text, token), token);
+                synthesis = Task.Run(() => AssessmentSpeech.Synthesize(project, text, selectedVoice, token), token);
                 synthesis.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
                 status = "正在合成中文语音…";
             }
@@ -175,7 +193,7 @@ namespace Yuetu.Inspection
             if (finished.IsFaulted || finished.IsCanceled)
             {
                 browser = false;
-                status = "语音不可用，请检查 Windows 中文语音包及脚本权限";
+                status = "语音不可用，请检查离线音色或 Windows 中文语音包";
                 return;
             }
             recording = finished.Result;
@@ -199,6 +217,16 @@ namespace Yuetu.Inspection
             GUILayout.BeginHorizontal();
             GUILayout.Label((atlas ? "地铁巡检员小优  ·  模型作者 2b" : "中文语音汇报") + "    " +
                 (speaking ? "正在播报" : status), label);
+            if (hasVoices)
+            {
+                string tone = recording != null && recording.Voice == "system" ? "系统" :
+                    voice == "warm" ? "温和" : "沉稳";
+                if (GUILayout.Button("音色 · " + tone, GUILayout.Width(90)))
+                {
+                    SwitchVoice(busy);
+                    speaking = false;
+                }
+            }
             if (hasRenderer && GUILayout.Button("浏览器 3D 汇报", GUILayout.Width(126)))
             {
                 // A request during synthesis reuses the pending voice. Never play twice.

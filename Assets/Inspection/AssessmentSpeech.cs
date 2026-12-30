@@ -25,21 +25,23 @@ namespace Yuetu.Inspection
                 default: kind = "病害"; break;
             }
             var lines = new List<string>();
-            if (result.Status == "partial") lines.Add("本次" + kind + "研判的证据有限");
-            else if (result.Status == "needs_review") lines.Add("本次" + kind + "研判需要人工复核");
-            else if (result.Status == "complete") lines.Add(kind + "研判已完成");
+            if (result.Status == "partial") lines.Add("关于这处" + kind + "，目前的证据还不够充分");
+            else if (result.Status == "needs_review") lines.Add("请注意，这次" + kind + "研判需要人工复核");
+            else if (result.Status == "complete") lines.Add("这次" + kind + "研判已经完成");
             else return "";
 
             string summary = Speakable(result.Summary);
             string reason = Speakable(result.Reason);
             if (summary.Length == 0 && reason.Length == 0) return "";
-            if (summary.Length > 0) lines.Add(summary);
             if (reason.Length > 0 && reason != summary) lines.Add(reason);
+            if (summary.Length > 0) lines.Add(summary);
             foreach (string item in result.ReviewActions)
             {
                 string action = Speakable(item);
                 if (action.Length == 0) continue;
-                lines.Add("建议" + (action.StartsWith("建议") ? action.Substring(2) : action));
+                if (action == "补拍完整的病害区域后再比较")
+                    action = "先把这处" + kind + "拍完整，再做对比";
+                lines.Add(action.StartsWith("建议") ? action : "建议" + action);
                 break;
             }
             return string.Join("。", lines.ToArray()) + "。";
@@ -53,27 +55,46 @@ namespace Yuetu.Inspection
             s = s.Replace("（null/unknown）", "").Replace("未知/未记录", "未知或未记录")
                 .Replace("未执行/失败/状态未知", "未执行、失败或状态未知")
                 .Replace("任务状态为 queued/running", "任务正在排队或执行中")
+                .Replace("任务状态为 failed", "任务执行失败")
                 .Replace("覆盖不完整（partial）", "覆盖不完整")
                 .Replace("存在断段/遮挡", "存在断段或遮挡")
                 .Replace("已配置容差/标定条件", "已配置容差和标定条件")
                 .Replace("误差阈值/夹具比较条件未配置", "未配置误差阈值或测试样例的比较条件");
             if (Regex.IsMatch(s, @"[\\/@]|(?i:api[_-]?key|bearer|token|secret|traceback|exception|stack\s*trace)")) return "";
             string t = s.Trim().TrimEnd('。','；','，','.')
-                .Replace("基准日与复查日覆盖标记不一致，仅可查看原始记录值", "两次拍摄的覆盖范围标记不同")
+                .Replace("基准日与复查日覆盖标记不一致，仅可查看原始记录值", "两次拍摄时，标注的覆盖范围不同")
                 .Replace("在完整覆盖条件下复拍，partial 观测不用于确定变化", "补拍完整的病害区域后再比较")
-                .Replace("仅原始差值，不可比，不判趋势", "两次观测不可比，不能据此判断变化趋势")
-                .Replace("仅原始差值，未配置容差，不判趋势", "未配置测量容差，不能据此判断变化趋势")
+                .Replace("（仅原始差值，不可比，不判趋势）", "。但两次观测不可比，不能据此判断变化趋势")
+                .Replace("（仅原始差值，未配置容差，不判趋势）", "。由于未配置测量容差，不能据此判断变化趋势")
                 .Replace("本报告为 P1 离线确定性简报", "本报告由本地规则生成")
+                .Replace("人工复核未归入档案的 review 观测", "先由人工核对尚未归档的观测")
                 .Replace("未归入档案的 review 观测", "尚未归档的观测")
+                .Replace("如条件允许，补充记录宽度等补充测量", "在条件允许时，补测并记录宽度等数据")
                 .Replace("未记录保持 null", "未记录的字段留空")
                 .Replace("仅测试夹具配置容差", "此判断仅适用于测试样例设置的容差")
                 .Replace("（", "，").Replace("）", "")
                 .Replace("→", "到").Replace("mm", "毫米").Replace("cm²", "平方厘米")
                 .Replace("cm2", "平方厘米").Replace("partial", "部分覆盖")
                 .Replace("FMEA", "失效模式分析");
+            // Translate only known assessment fields. An unknown code must never
+            // silently disappear from a limitation or a recommendation.
+            t = Regex.Replace(t, @"^(length|width|area)\s*(?=仅能显示原始差值)", m =>
+                m.Groups[1].Value == "length" ? "长度" : m.Groups[1].Value == "width" ? "宽度" : "面积");
+            t = t.Replace("仅能显示原始差值：误差容差、标定与夹具比较条件未配置",
+                "只能显示原始差值。目前还没有配置测量容差、标定与夹具比较条件");
+            if (t.StartsWith("档案关联检查未通过"))
+            {
+                t = t.Replace("archive_mismatch", "档案不一致").Replace("category_mismatch", "病害类别不一致")
+                    .Replace("wall_mismatch", "墙面不一致").Replace("camera_mismatch", "相机不一致")
+                    .Replace("position_conflict", "位置冲突");
+                t = Regex.Replace(t, @"multiple_observations_(\d{4})-(\d{2})-(\d{2})", "$1年$2月$3日有多条观测");
+            }
+            if (t.StartsWith("相机状态为"))
+                t = t.Replace("degraded", "性能下降").Replace("unavailable", "不可用")
+                    .Replace("not_ready", "尚未就绪").Replace("failed", "故障").Replace("unknown", "未知");
             t = Regex.Replace(t, @"^长\s+", "可见长度");
             t = Regex.Replace(t, @"^宽\s+", "宽度");
-            t = Regex.Replace(t, @"^(可见长度|宽度|面积)\s*(?=[+\-0-9])", "$1的原始差值为");
+            t = Regex.Replace(t, @"^(可见长度|宽度|面积)\s*(?=[+\-0-9])", "$1的原始差值是");
             t = Regex.Replace(t, @"(?<!\d)([+-])(?=\d)", m => m.Value == "+" ? "正" : "负");
             return Regex.Replace(t, @"\s+", "").TrimEnd('，');
         }
@@ -131,9 +152,13 @@ namespace Yuetu.Inspection
             public readonly string Text;
             public readonly byte[] Wave;
             public readonly float[] Samples;
+            public readonly string Voice;
 
-            public Recording(string text, byte[] wav)
+            public Recording(string text, byte[] wav) : this(text, wav, "system") { }
+
+            internal Recording(string text, byte[] wav, string voice)
             {
+                Voice = voice;
                 Text = text;
                 Wave = wav;
                 Samples = Decode(wav);
@@ -177,11 +202,35 @@ namespace Yuetu.Inspection
             }
         }
 
-        // Run off the Unity main thread. Input and output belong to one request.
+        static string VoiceModel(string project)
+        {
+            return Path.Combine(project, "LocalData", "AssessmentVoice", "kokoro-int8-multi-lang-v1_1");
+        }
+
+        public static bool HasNeuralVoice(string project)
+        {
+            string folder = VoiceModel(project);
+            return File.Exists(Path.Combine(project, "tools", "assessment_voice.py")) &&
+                File.Exists(Path.Combine(folder, "model.int8.onnx")) && File.Exists(Path.Combine(folder, "voices.bin")) &&
+                File.Exists(Path.Combine(folder, "tokens.txt")) && File.Exists(Path.Combine(folder, "lexicon-zh.txt"));
+        }
+
+        public static string PreferredVoice()
+        {
+            string value = Environment.GetEnvironmentVariable("YUETU_VOICE");
+            return value == "steady" || value == "system" ? value : "warm";
+        }
+
         public static Recording Synthesize(string project, string script, CancellationToken cancel)
         {
+            return Synthesize(project, script, PreferredVoice(), cancel);
+        }
+
+        // Run off the Unity main thread. Start the selected engine directly so Stop can
+        // cancel it without leaving a child process rendering a previous assessment.
+        public static Recording Synthesize(string project, string script, string voice, CancellationToken cancel)
+        {
             if (string.IsNullOrWhiteSpace(script)) throw new ArgumentException("Empty assessment");
-            string helper = Path.Combine(project, "tools", "assessment_voice.ps1");
             string dir = Path.Combine(Path.GetTempPath(), "Yuetu-voice-" + Guid.NewGuid().ToString("N"));
             string input = Path.Combine(dir, "text.txt");
             string output = Path.Combine(dir, "voice.wav");
@@ -190,6 +239,31 @@ namespace Yuetu.Inspection
             try
             {
                 File.WriteAllText(input, script, new UTF8Encoding(false));
+                if ((voice == "warm" || voice == "steady") && HasNeuralVoice(project))
+                {
+                    string python = AssessmentCommand.ResolvePython(project, true);
+                    if (!string.IsNullOrEmpty(python))
+                    {
+                        var neural = new ProcessStartInfo {
+                            FileName = python,
+                            Arguments = "-B -X utf8 " + AssessmentCommand.QuoteArgument(
+                                Path.Combine(project, "tools", "assessment_voice.py")) + " " +
+                                AssessmentCommand.QuoteArgument(input) + " " +
+                                AssessmentCommand.QuoteArgument(output) + " --voice " + voice,
+                            UseShellExecute = false, CreateNoWindow = true
+                        };
+                        try { return Render(neural, script, output, voice, cancel); }
+                        catch (Exception e)
+                        {
+                            if (!(e is IOException || e is TimeoutException || e is InvalidDataException ||
+                                e is System.ComponentModel.Win32Exception)) throw;
+                            // A missing dependency or unsupported text must not lose the report.
+                            cancel.ThrowIfCancellationRequested();
+                            File.Delete(output);
+                        }
+                    }
+                }
+                string helper = Path.Combine(project, "tools", "assessment_voice.ps1");
                 var start = new ProcessStartInfo {
                     FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
                     Arguments = "-NoProfile -NonInteractive -File " + AssessmentCommand.QuoteArgument(helper)
@@ -197,21 +271,7 @@ namespace Yuetu.Inspection
                         + " -OutputPath " + AssessmentCommand.QuoteArgument(output),
                     UseShellExecute = false, CreateNoWindow = true
                 };
-                using (var process = Process.Start(start))
-                {
-                    var timer = Stopwatch.StartNew();
-                    while (!process.WaitForExit(80))
-                    {
-                        if (!cancel.IsCancellationRequested && timer.Elapsed.TotalSeconds < 30) continue;
-                        if (!process.HasExited) process.Kill();
-                        process.WaitForExit(1500);
-                        cancel.ThrowIfCancellationRequested();
-                        throw new TimeoutException("Voice synthesis timed out");
-                    }
-                    cancel.ThrowIfCancellationRequested();
-                    if (process.ExitCode != 0) throw new IOException("No Chinese speech output");
-                }
-                return new Recording(script, File.ReadAllBytes(output));
+                return Render(start, script, output, "system", cancel);
             }
             finally
             {
@@ -219,6 +279,26 @@ namespace Yuetu.Inspection
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
+        }
+
+        static Recording Render(ProcessStartInfo start, string script, string output, string voice, CancellationToken cancel)
+        {
+            cancel.ThrowIfCancellationRequested();
+            using (var process = Process.Start(start))
+            {
+                var timer = Stopwatch.StartNew();
+                while (!process.WaitForExit(80))
+                {
+                    if (!cancel.IsCancellationRequested && timer.Elapsed.TotalSeconds < 30) continue;
+                    if (!process.HasExited) process.Kill();
+                    process.WaitForExit(1500);
+                    cancel.ThrowIfCancellationRequested();
+                    throw new TimeoutException("Voice synthesis timed out");
+                }
+                cancel.ThrowIfCancellationRequested();
+                if (process.ExitCode != 0) throw new IOException("No Chinese speech output");
+            }
+            return new Recording(script, File.ReadAllBytes(output), voice);
         }
 
         public static float[] Decode(byte[] wav)

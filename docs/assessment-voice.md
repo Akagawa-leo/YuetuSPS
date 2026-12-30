@@ -2,7 +2,23 @@
 
 ## 在 Windows 试听
 
-双击仓库根目录的 [Start-Patrol.cmd](../Start-Patrol.cmd)，选择 **5**，在浏览器中点击播放。可以暂停、拖动进度条、切换语速或重播。需要 64 位 Python 3.10 或更高版本、Windows PowerShell 5.1 和可用的中文桌面语音。播放无需启动 Unity、连接实车或配置模型密钥。
+双击仓库根目录的 [Start-Patrol.cmd](../Start-Patrol.cmd)，首次联网选择 **6** 安装自然音色并试听，以后选择 **5** 离线生成试听页。在浏览器中点击播放，可以暂停、拖动进度条、切换语速或重播。需要 64 位 Python 3.10 或更高版本和 Windows PowerShell 5.1。播放无需启动 Unity、连接实车或配置模型密钥。
+
+默认使用**温和**女声。每个完整句子一次合成，数字和单位连读。温和版沿用原来的音色，节奏和语调参考了沉稳版。合成时只缩短短语内部过长的静音，保留标点附近的停顿，最后再加入句间换气时间。复核提醒和趋势限制后会多停一会儿。两种音色共用同一份研判结果。Unity 中点击「音色 · 温和」或「音色 · 沉稳」可切换。播放中切换会中止旧音频并从头朗读，暂停状态下切换后可点「语音播报」。
+
+选项 6 在项目的 `.venv` 中安装 NumPy、ONNX Runtime，并从 [sherpa-onnx 的 Kokoro v1.1 中文模型发布页](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html) 下载约 147 MB 的压缩包。安装脚本校验 SHA256 后，提取需要的权重、词典和许可证到 `LocalData/AssessmentVoice`。两种音色对应[说话人列表](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html)中的 zf_032 和 zf_083。安装后合成只使用本机 CPU，研判文字和声音不会发往外部服务。语音权重不随 Git 同步。
+
+已有同一版本模型压缩包和依赖时，可执行 `powershell.exe -NoProfile -File ./tools/Install-AssessmentVoice.ps1 -Archive "D:\资料\kokoro-int8-multi-lang-v1_1.tar.bz2"` 离线安装。在终端执行下列任一命令可以单独试听，命令会覆盖样例页面及音频。
+
+```powershell
+powershell.exe -NoProfile -File ./tools/Preview-Assessment.ps1 -Voice warm
+powershell.exe -NoProfile -File ./tools/Preview-Assessment.ps1 -Voice steady
+powershell.exe -NoProfile -File ./tools/Preview-Assessment.ps1 -Voice warm -Snapshot ./assessment/examples/snapshot_not_detected_and_review.json
+```
+
+加上 `-Snapshot` 可以用其他巡检快照试听。输入采用 [研判样例](../assessment/examples/README.md) 的 JSON 格式，预览会根据观测类别选择裂缝或渗漏讲稿。实际研判和预览都按当次报告重新合成。新术语、多音字和很长的句子仍可能影响听感。
+
+启动前设置环境变量 `YUETU_VOICE` 可指定初始音色，支持 `warm`、`steady` 或 `system`。模型缺失、遇到词典外字符、合成失败或超过 30 秒时，程序会尝试用 Windows 中文桌面语音朗读完整讲稿。预览命令的 `Voice` 行显示本次实际使用的声音。两种引擎都不可用时，Unity 仍显示文字报告。
 
 也可以执行 `powershell.exe -NoProfile -File ./tools/Preview-Assessment.ps1`，再打开 `LocalData/VoicePreview/index.html`。样例由本地研判规则读取 [模拟裂缝观测](../assessment/examples/snapshot_crack_gap.json) 生成。页面、音频、讲稿及样例报告保留在 `LocalData/VoicePreview`。样例中的两次观测覆盖范围不同，讲解员会说明原始差值不能用来判断趋势。
 
@@ -48,6 +64,7 @@ powershell.exe -NoProfile -File ./tools/Preview-Assessment.ps1
 | 检查 | 命令 |
 |---|---|
 | 中文语音、单位、覆盖限制、异常静默、PCM 和口型 | `powershell.exe -NoProfile -File ./Tests/Inspection/CheckVoice.ps1` |
+| 温和版连读、复核提醒分句、静音长度和发音保留 | `.\.venv\Scripts\python.exe -B -m unittest discover -s Tests/Inspection -p test_assessment_voice.py` |
 | 生成试听页后，验证离线播放、嘴形、拖动、变速、重播和 WebGL 降级，需要 Edge 和 playwright-core | `node ./Tests/Inspection/check_avatar.cjs` |
 | 研判回归 | `python -B -m unittest discover -s assessment/tests -t . -q` |
 

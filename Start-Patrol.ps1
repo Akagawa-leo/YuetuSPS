@@ -25,11 +25,16 @@ try {
             if ($LASTEXITCODE) { throw 'Cannot create .venv' }
         }
         $Python=$venv
-        & $Python -m pip install -r Detection/requirements.txt
+        if ($Mode -eq 'VoicePreview') {
+            & $Python -m pip install 'numpy>=1.26' 'onnxruntime>=1.22'
+        } else {
+            & $Python -m pip install -r Detection/requirements.txt
+        }
         if ($LASTEXITCODE) { throw 'Dependency install failed.' }
     }
     $env:YUETU_PYTHON=$Python
     if ($Mode -eq 'VoicePreview') {
+        if ($Setup) { & ./tools/Install-AssessmentVoice.ps1 }
         & ./tools/Preview-Assessment.ps1 -Python $Python
         Invoke-Item -LiteralPath './LocalData/VoicePreview/index.html'
         return
