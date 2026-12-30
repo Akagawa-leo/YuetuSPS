@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuetu.local/schemas/inspection_video_handoff.schema.json",
+  "title": "Evidence-bound inspection video handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "inspection_id", "assessment_revision", "as_of_sim_time", "defect_id", "observation_ids", "summary", "claims", "evidence", "assessment_refs", "assessment_revisions", "scenario_refs", "sources", "missing_evidence", "status", "adapter", "disclosure"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "inspection_id": {"$ref": "#/$defs/id"},
+    "assessment_revision": {"$ref": "#/$defs/id"},
+    "as_of_sim_time": {"type": "string"},
+    "defect_id": {"type": ["string", "null"]},
+    "observation_ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+    "summary": {"type": "object"},
+    "claims": {"type": "array", "items": {"$ref": "#/$defs/claim"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "assessment_refs": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "assessment_revisions": {"type": "array", "items": {"type": "object"}},
+    "scenario_refs": {"type": "array", "items": {"type": "string"}},
+    "sources": {"type": "array", "items": {"type": "object"}},
+    "missing_evidence": {"type": "array", "items": {"type": "object"}},
+    "status": {"enum": ["complete", "partial", "needs_review"]},
+    "adapter": {"type": "object"},
+    "disclosure": {"type": "string"}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,160}$"},
+    "claim": {
+      "type": "object",
+      "required": ["claim_id", "inspection_id", "assessment_revision", "defect_id", "type", "text", "status", "evidence_ids", "conditions", "priority", "limitations", "measurements"],
+      "properties": {
+        "claim_id": {"$ref": "#/$defs/id"}, "inspection_id": {"$ref": "#/$defs/id"}, "assessment_revision": {"$ref": "#/$defs/id"},
+        "defect_id": {"type": ["string", "null"]}, "type": {"enum": ["observation", "historical_change", "hypothesis", "rule_result", "recommendation", "scenario", "unknown"]},
+        "text": {"type": "string", "minLength": 1}, "status": {"enum": ["supported", "partial", "unknown"]},
+        "evidence_ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+        "conditions": {"type": "array", "items": {"type": "string"}}, "limitations": {"type": "array", "items": {"type": "string"}},
+        "priority": {"enum": ["report_focus", "mandatory_limitation", "optional"]},
+        "measurements": {"type": "array", "items": {"$ref": "#/$defs/measurement"}}
+      }
+    },
+    "measurement": {
+      "type": "object", "required": ["metric", "value", "unit", "measurement_status", "error"],
+      "properties": {"metric": {"type": "string"}, "value": {"type": ["number", "null"]}, "unit": {"type": ["string", "null"]}, "measurement_status": {"type": "string"}, "error": {"type": ["number", "null"]}, "error_unit": {"type": ["string", "null"]}, "observation_id": {"type": "string"}, "coverage_state": {"type": ["string", "null"]}, "calibration_version": {"type": ["string", "null"]}}
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["evidence_id", "kind", "observation_id", "defect_id", "asset_id", "source_range_seconds", "sim_time", "sim_seconds", "camera_id", "world_position", "snapshot_ref", "capture_capability", "source_label"],
+      "properties": {
+        "evidence_id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["inspection_recording", "inspection_image", "unity_reenactment", "unity_illustration", "scenario_simulation", "chart", "text"]},
+        "observation_id": {"type": ["string", "null"]}, "defect_id": {"type": ["string", "null"]}, "asset_id": {"$ref": "#/$defs/id"},
+        "source_range_seconds": {"type": ["array", "null"], "prefixItems": [{"type": "number", "minimum": 0}, {"type": "number"}], "minItems": 2, "maxItems": 2},
+        "sim_time": {"type": ["string", "null"]}, "sim_seconds": {"type": ["number", "null"]}, "camera_id": {"type": ["string", "null"]},
+        "frame_id": {"type": ["string", "null"]}, "world_position": {"type": ["object", "null"]}, "wall": {"type": ["string", "null"]}, "wall_inferred": {"type": "boolean"},
+        "snapshot_ref": {"type": ["string", "null"]}, "capture_capability": {"enum": ["unverified", "illustration_only", "verified_readonly"]},
+        "media_ref": {"type": ["string", "null"]}, "media_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}, "source_label": {"type": "string"}, "measurement_support": {"type": "boolean"}
+      }
+    }
+  }
+}

@@ -367,7 +367,24 @@ def _negated(text: str, index: int) -> bool:
         if pos != -1:
             window = window[pos + len(boundary):]
             break
-    return any(ch in window for ch in _NEGATION_CHARS)
+    if any(ch in window for ch in _NEGATION_CHARS):
+        return True
+    # A conditional clause (e.g. “若复测后差值消失”) is not a current
+    # assertion.  Only markers in the same clause count; contrast boundaries
+    # above still prevent “不可比但疑似增长” from passing.
+    return any(marker in window for marker in ("若", "如果", "一旦", "假设", "条件", "除非", "是否"))
+
+
+def _conditional_context(text: str, index: int) -> bool:
+    """True when the clause is framed as a condition or after-condition rule."""
+    start = max(text.rfind(ch, 0, index) for ch in "。；;！？!?\n") + 1
+    ends = [pos for ch in "。；;！？!?\n" for pos in [text.find(ch, index)] if pos != -1]
+    end = min(ends) if ends else len(text)
+    clause = text[start:end]
+    return any(
+        marker in clause
+        for marker in ("若", "如果", "一旦", "假设", "条件", "除非", "是否", "时")
+    )
 
 
 def _prose_violations(text: str, *, allow_trend: bool) -> list[str]:
@@ -377,7 +394,7 @@ def _prose_violations(text: str, *, allow_trend: bool) -> list[str]:
     def scan(patterns):
         for pattern in patterns:
             for match in pattern.finditer(text):
-                if _negated(text, match.start()):
+                if _negated(text, match.start()) or _conditional_context(text, match.start()):
                     continue
                 violations.append(match.group(0))
 

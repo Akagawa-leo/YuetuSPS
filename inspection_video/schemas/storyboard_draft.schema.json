@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evidence-bound storyboard draft",
+  "type": "object",
+  "required": ["schema_version", "inspection_id", "assessment_revision", "handoff_hash", "planner", "target_duration_seconds", "segments", "safety"],
+  "properties": {
+    "schema_version": {"const": "1.0"}, "inspection_id": {"type": "string"}, "assessment_revision": {"type": "string"},
+    "handoff_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "planner": {"type": "object"},
+    "target_duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+    "segments": {"type": "array", "items": {"$ref": "#/$defs/segment"}},
+    "safety": {"type": "object"}
+  },
+  "$defs": {
+    "segment": {
+      "type": "object", "required": ["segment_id", "narration", "claim_ids", "required_evidence_ids", "visual_goal", "target_ref", "shot_requests", "estimated_duration", "avatar_layout", "on_screen_labels"],
+      "properties": {
+        "segment_id": {"type": "string"}, "narration": {"type": "string", "minLength": 1},
+        "claim_ids": {"type": "array", "items": {"type": "string"}}, "required_evidence_ids": {"type": "array", "items": {"type": "string"}},
+        "visual_goal": {"type": "string"}, "target_ref": {"type": ["string", "null"]},
+        "shot_requests": {"type": "array", "items": {"$ref": "#/$defs/shot"}}, "estimated_duration": {"type": "number", "exclusiveMinimum": 0},
+        "avatar_layout": {"type": "string"}, "on_screen_labels": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "shot": {
+      "type": "object", "required": ["shot_id", "semantic_role", "source_preferences", "scene_time", "target", "view_constraints", "duration_seconds", "candidate_budget", "required_labels"],
+      "properties": {"shot_id": {"type": "string"}, "semantic_role": {"type": "string"}, "source_preferences": {"type": "array"}, "scene_time": {"type": ["string", "null"]}, "target": {"type": ["object", "null"]}, "view_constraints": {"type": "object"}, "duration_seconds": {"type": "number", "exclusiveMinimum": 0}, "candidate_budget": {"type": "integer", "exclusiveMinimum": 0}, "required_labels": {"type": "array", "items": {"type": "string"}}}
+    }
+  }
+}

@@ -77,6 +77,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--p2-context", help="optional validated p2-context-v1 evidence snapshot for review mode")
     parser.add_argument(
+        "--video-asset-root",
+        help="optional original inspection image root; exports the existing video handoff for validated P2 conclusions",
+    )
+    parser.add_argument(
         "--p2-provider", choices=("ollama", "deepseek"), default="ollama",
         help="review-mode model transport (default local Ollama)",
     )
@@ -311,6 +315,51 @@ def _attach_p2_publication(target, report, payload, args):
     payload["files"].update(p2_review=str(run_dir / "review.json"),
                             publication=str(run_dir / "publication.json"),
                             publication_md=str(run_dir / "publication.md"))
+    try:
+        from .p2_integration import (
+            build_integration_bundle,
+            export_video_handoff_from_bundle,
+        )
+        bundle = build_integration_bundle(report, review, publication)
+        _atomic_write_json(run_dir / "reading_report.json", bundle["reading_report"])
+        _atomic_write_json(run_dir / "planning_handoff.json", bundle["planning_handoff"])
+        _atomic_write_json(run_dir / "video_handoff.json", bundle["video_handoff"])
+        _atomic_write_json(run_dir / "hypothesis_snapshot.json", bundle["hypothesis_snapshot"])
+        _atomic_write_json(run_dir / "video_source_report.json", bundle["video_source_report"])
+        _atomic_write_json(run_dir / "integration_bundle.json", bundle)
+        payload["files"].update(
+            reading_report=str(run_dir / "reading_report.json"),
+            planning_handoff=str(run_dir / "planning_handoff.json"),
+            video_handoff=str(run_dir / "video_handoff.json"),
+            hypothesis_snapshot=str(run_dir / "hypothesis_snapshot.json"),
+            video_source_report=str(run_dir / "video_source_report.json"),
+            integration_bundle=str(run_dir / "integration_bundle.json"),
+        )
+        payload["p2_integration"] = {
+            "status": "available" if not bundle.get("warnings") else "partial_fallback",
+            "warnings": bundle.get("warnings") or [],
+        }
+        if args.video_asset_root:
+            video_export = export_video_handoff_from_bundle(
+                bundle, args.video_asset_root, run_dir / "video_generation_handoff.json"
+            )
+            payload["files"]["video_generation_handoff"] = str(run_dir / "video_generation_handoff.json")
+            payload["p2_integration"]["video_generation_handoff"] = {
+                "status": video_export.get("status"),
+                "claims": len(video_export.get("claims") or []),
+            }
+    except (ContractError, OSError, ValueError, TypeError, KeyError, IndexError) as exc:
+        reason = getattr(exc, "code", type(exc).__name__)
+        failure = {
+            "schema_version": "p2-integration-error-v1",
+            "assessment_id": report.get("assessment_id"),
+            "status": "failed",
+            "error": reason,
+            "message": str(exc)[:500],
+        }
+        _atomic_write_json(run_dir / "integration_error.json", failure)
+        payload["files"]["integration_error"] = str(run_dir / "integration_error.json")
+        payload["p2_integration"] = {"status": "failed", "error": reason}
 
 
 def _attach_requested_model(target, report, payload, args):
