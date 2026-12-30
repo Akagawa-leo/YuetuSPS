@@ -1,33 +1,126 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>巡检讲解员 · 裂缝复查</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src blob: data:; media-src data:; connect-src blob: data:">
+<title>隧道巡检 · 研判汇报</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#071927;color:#f4fafc;font:16px/1.75 "Microsoft YaHei",sans-serif}
-main{width:min(840px,94vw);padding:clamp(16px,4vw,40px)}
-header,footer{display:flex;justify-content:space-between;align-items:center;gap:16px}
-header{color:#82e5da;letter-spacing:.12em;font-weight:bold}small,footer{color:#adbfca;font-size:14px;letter-spacing:normal;font-weight:400}
-section{display:grid;grid-template-columns:32% 1fr;align-items:center;gap:6%;border-block:1px solid #294455;padding:32px 0;margin:20px 0}
-#face{width:100%;aspect-ratio:1;background:url(data:image/png;base64,AVATAR_DATA) no-repeat;background-size:400% 200%}
-h1{font-size:clamp(22px,3.8vw,32px);line-height:1.4;margin:10px 0 12px}p{margin:0;color:#d7e6ef}
-b{color:#ffca7d;font-size:14px}audio{width:100%;color-scheme:dark;margin:0 0 12px}
-@media(max-width:600px){section{display:flex;flex-direction:column;padding-top:16px;gap:16px}#face{max-width:170px}small,footer{font-size:12px}}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#75e5d4;--muted:#a4b8c8}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 50%,#122b3b,#071420 65%);color:#f4fafc;font:16px/1.8 "Microsoft YaHei",sans-serif}
+main{width:min(930px,95vw);padding:clamp(16px,4vw,36px)}
+header,footer,.player,.row{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+header{letter-spacing:.08em;font-weight:600}
+small,footer{color:var(--muted);font-size:13px;letter-spacing:normal;font-weight:400}
+header svg{color:var(--accent)}.divider{color:#516e80}
+section{display:grid;grid-template-columns:37% 1fr;align-items:center;gap:6%;margin:24px 0 0;padding:24px 0 0;border-top:1px solid #28404e}
+#portrait{position:relative;aspect-ratio:1;align-self:end;overflow:hidden;background:radial-gradient(ellipse at center bottom,#276a73,transparent 71%)}
+#portrait:before,#portrait:after{content:"";position:absolute;inset:13% 12% -40%;border:1px solid #75e5d433;border-radius:50% 50% 0 0 / 31% 31% 0 0}
+#portrait:after{inset:5% 4% -48%;border-color:#75e5d415}
+#face,canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+#face{background:url(data:image/png;base64,AVATAR_DATA) no-repeat;background-size:400% 200%}
+article{padding-bottom:28px}
+h1{font-size:clamp(23px,3.2vw,32px);line-height:1.4;margin:10px 0 15px;letter-spacing:.01em}
+p{margin:0;color:#c9dbe5;font-size:clamp(16px,1.8vw,18px);line-height:1.95}
+.eyebrow{color:var(--accent);font-size:14px;letter-spacing:.12em}
+.player{padding:23px 0;border-block:1px solid #2a4454;gap:20px}
+button{display:grid;place-items:center;border:0;cursor:pointer;background:none;color:inherit;padding:0;font:inherit}
+button:focus-visible,.track:focus-within{outline:2px solid var(--accent);outline-offset:4px}
+#toggle{background:var(--accent);color:#07202b;width:52px;height:52px;border-radius:50%;flex-shrink:0}
+#toggle:hover{background:#a3f7ea}
+.track{position:relative;flex:1;height:44px;display:flex;align-items:center;gap:2px}
+.track i{flex:1;border-radius:2px;background:#3a596b}
+.track i.played{background:var(--accent)}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+time{color:#ebf7fa;font:14px Consolas,monospace}time span{color:var(--muted)}
+#speed{font:14px Consolas,monospace;border:1px solid #436173;padding:8px 10px;border-radius:6px;min-width:66px}
+#speed:hover{border-color:var(--accent)}
+footer{padding-top:16px}#state{color:#bfe5e1}
+@media(max-width:650px){
+ section{display:flex;flex-direction:column;padding-top:8px;gap:18px;margin-top:12px}
+ #portrait{width:min(60vw,225px);align-self:center;border-bottom:1px solid #305565}
+ .player{gap:12px;padding:16px 0}#toggle{width:44px;height:44px}
+ small,footer{font-size:12px}header,.row{gap:8px}header{font-size:14px}.track{gap:1px}
+ #speed{padding:6px;min-width:52px}article{padding-bottom:18px}
+}
 </style></head>
 <body><main>
-<header>巡检讲解员 <small>离线演示 · 模拟档案</small></header>
-<section><div id="face" role="img" aria-label="戴安全帽的虚拟巡检讲解员"></div>
-<article><b>裂缝复查　/　证据有限</b><h1>两次观测能否直接比较？</h1><p>SPEECH_TEXT</p></article></section>
-<audio id="voice" controls preload="metadata" src="data:audio/wav;base64,AUDIO_DATA"></audio>
-<footer><span id="state">点击播放，收听研判汇报</span><span>本地合成 · 中文语音</span></footer>
-</main><script>
-const frames="MOUTH_FRAMES",audio=document.getElementById('voice'),face=document.getElementById('face'),statusText=document.getElementById('state');
-function update(t){
- const mouth=audio.paused?0:Number(frames[Math.floor(audio.currentTime*25)]||0);
- face.style.backgroundPosition=(mouth*100/3)+'% '+(t%3810<130?'100%':'0%');
- requestAnimationFrame(update);
+<header><div class="row">
+<svg width="30" height="29" viewBox="0 0 32 30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M2 26V15a14 14 0 0 1 28 0v11M8 26V15a8 8 0 0 1 16 0v11M13 26l2-8m4 8-2-8"/></svg>
+隧道巡检 <span class="divider">/</span> 研判汇报</div><small>双日对比 · PAGE_CONTEXT</small></header>
+<section>
+<div id="portrait" role="img" aria-label="虚拟巡检讲解员"><div id="face"></div><canvas hidden></canvas></div>
+<article><div class="eyebrow">研判结论与复查建议</div><h1>SPEECH_TITLE</h1><p>SPEECH_TEXT</p></article>
+</section>
+<audio id="voice" controls preload="auto" src="data:audio/wav;base64,AUDIO_DATA"></audio>
+<div class="player">
+<button id="toggle" aria-label="播放"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3L21 12L6 21Z"/></svg></button>
+<div class="track"><input type="range" min="0" max="1000" value="0" aria-label="播放进度"></div>
+<time>00:00 <span>/ 00:00</span></time><button id="speed" aria-label="切换播放速度">1.0×</button>
+</div>
+<footer><span id="state" aria-live="polite">点击播放，收听中文汇报</span><span>AVATAR_CREDIT</span></footer>
+</main>
+LOCAL_RENDERER
+<script>
+const frames="MOUTH_FRAMES", $=s=>document.querySelector(s);
+const audio=$('audio'),face=$('#face'),canvas=$('canvas'),state=$('#state'),toggle=$('#toggle'),range=$('input');
+audio.controls=false;
+const bars=Array.from({length:72},(_,i)=>{
+ const bar=document.createElement('i');
+ const slice=Array.from(frames.slice(i*frames.length/72,(i+1)*frames.length/72),Number);
+ const energy=slice.reduce((a,b)=>a+b,0)/Math.max(1,slice.length);
+ bar.style.height=(4+energy*13)+'px';
+ $('.track').append(bar);
+ return bar;
+});
+const clock=s=>[Math.floor(s/60),Math.floor(s%60)].map(x=>String(x).padStart(2,'0')).join(':');
+function progress(){
+ const duration=audio.duration||0,pos=audio.currentTime,fraction=duration?pos/duration:0;
+ range.value=Math.round(fraction*1000);
+ range.setAttribute('aria-valuetext',clock(pos));
+ $('time').innerHTML=clock(pos)+' <span>/ '+clock(duration)+'</span>';
+ bars.forEach((b,i)=>b.classList.toggle('played',i/bars.length<fraction));
 }
-audio.onplaying=()=>statusText.textContent="正在播报";
-audio.onpause=()=>statusText.textContent=audio.ended?"播报结束":"已暂停";
-audio.onended=()=>statusText.textContent="播报结束，可重新播放";
+function controls(){
+ const paused=audio.paused;
+ toggle.setAttribute('aria-label',paused?'播放':'暂停');
+ $('#toggle path').setAttribute('d',paused?'M6 3L21 12L6 21Z':'M5 4H10V20H5ZM14 4H19V20H14Z');
+ state.textContent=audio.ended?'播报结束，可重新播放':paused?'已暂停':'正在播报';
+ progress();
+}
+toggle.onclick=()=>audio.paused?audio.play().catch(()=>state.textContent='无法播放，请检查音频设置'):audio.pause();
+const rates=[1,1.25,1.5,0.75];
+$('#speed').onclick=()=>{
+ audio.playbackRate=rates[(rates.indexOf(audio.playbackRate)+1)%rates.length];
+ $('#speed').textContent=(audio.playbackRate===1?'1.0':audio.playbackRate)+'×';
+};
+range.oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*range.value/1000;progress()};
+audio.onloadedmetadata=audio.ontimeupdate=progress;
+audio.onplaying=audio.onpause=audio.onended=controls;
+progress();
+
+let actor=null,last=0;
+function fallback(){
+ actor?.destroy(); actor=null; canvas.hidden=true; face.hidden=false;
+}
+if (window.xiaoyouModules && typeof createXiaoyou==='function'){
+ canvas.addEventListener('webglcontextlost',fallback);
+ createXiaoyou(canvas,420).then(model=>{
+    actor=model; canvas.hidden=false; face.hidden=true;
+ }).catch(fallback);
+}
+function update(ms){
+ requestAnimationFrame(update);
+ const playing=!audio.paused&&!audio.ended;
+ if (ms-last<(playing?32:65)) return;
+ const dt=Math.min(.08,(ms-last)/1000);
+ last=ms;
+ const pos=audio.currentTime, level=playing?Number(frames[Math.floor(pos*25)]||0):0;
+ if (actor){
+    try {actor.apply(xiaoyouPose(level,ms/1000,dt,playing,pos,audio.duration));return;}
+    catch {fallback()}
+ }
+ face.style.backgroundPosition=(level*100/3)+'% '+(ms%3810<130?'100%':'0%');
+}
 requestAnimationFrame(update);
 </script></body></html>

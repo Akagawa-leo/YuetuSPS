@@ -28,20 +28,10 @@ Path("LocalData/VoicePreview/result.json").write_text(json.dumps(report,ensure_a
     $inputFile=Join-Path $dir 'narration.txt'
     $wave=Join-Path $dir 'narration.wav'
     [IO.File]::WriteAllText($inputFile,$text,[Text.UTF8Encoding]::new($false))
-    & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/assessment_voice.ps1" -InputPath $inputFile -OutputPath $wave
-    if ($LASTEXITCODE) { throw 'Voice synthesis failed.' }
-    $audio=[IO.File]::ReadAllBytes($wave)
-    $samples=[Yuetu.Inspection.AssessmentSpeech]::Decode($audio)
-    $frames=for ($i=0;$i -lt $samples.Length;$i+=882) {
-        [Yuetu.Inspection.AssessmentSpeech]::Mouth($samples,$i)
-    }
-    if (($frames | Measure-Object -Maximum).Maximum -lt 2) { throw 'Voice appears silent.' }
-    $atlas=[IO.File]::ReadAllBytes((Resolve-Path 'Assets/Resources/AssessmentPresenter.png').Path)
-    $page=[IO.File]::ReadAllText("$PSScriptRoot/avatar/preview.html")
-    $page=$page.Replace('SPEECH_TEXT',[Net.WebUtility]::HtmlEncode($text)).Replace('MOUTH_FRAMES',($frames -join ''))
-    $page=$page.Replace('AVATAR_DATA',[Convert]::ToBase64String($atlas)).Replace('AUDIO_DATA',[Convert]::ToBase64String($audio))
-    $preview=Join-Path $dir 'index.html'
-    [IO.File]::WriteAllText($preview,$page,[Text.UTF8Encoding]::new($false))
+    $project=(Get-Location).Path
+    $recording=[Yuetu.Inspection.AssessmentSpeech]::Synthesize($project,$text,[Threading.CancellationToken]::None)
+    [IO.File]::WriteAllBytes($wave,$recording.Wave)
+    $preview=$recording.SavePage($project,$true)
     Write-Output $text
     Write-Output $preview
 }

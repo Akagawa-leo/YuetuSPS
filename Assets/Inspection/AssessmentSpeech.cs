@@ -21,7 +21,7 @@ namespace Yuetu.Inspection
             {
                 case "crack": case "裂缝": kind = "裂缝"; break;
                 case "seepage": case "water": case "leak": case "leakage":
-                case "渗水": case "漏水": kind = "渗漏"; break;
+                case "渗水": case "漏水": case "渗漏": kind = "渗漏"; break;
                 default: kind = "病害"; break;
             }
             var lines = new List<string>();
@@ -49,14 +49,24 @@ namespace Yuetu.Inspection
         {
             // Skip technical diagnostics entirely; never truncate away a trend caveat.
             if (string.IsNullOrWhiteSpace(s) || s.Length > 320) return "";
+            // Only expand known report phrases. A remaining slash may be a path or URL.
             s = s.Replace("（null/unknown）", "").Replace("未知/未记录", "未知或未记录")
-                .Replace("未执行/失败/状态未知", "未执行、失败或状态未知");
-            if (Regex.IsMatch(s, @"[\\/@]|(?i:api[_-]?key|bearer|token|secret)")) return "";
+                .Replace("未执行/失败/状态未知", "未执行、失败或状态未知")
+                .Replace("任务状态为 queued/running", "任务正在排队或执行中")
+                .Replace("覆盖不完整（partial）", "覆盖不完整")
+                .Replace("存在断段/遮挡", "存在断段或遮挡")
+                .Replace("已配置容差/标定条件", "已配置容差和标定条件")
+                .Replace("误差阈值/夹具比较条件未配置", "未配置误差阈值或测试样例的比较条件");
+            if (Regex.IsMatch(s, @"[\\/@]|(?i:api[_-]?key|bearer|token|secret|traceback|exception|stack\s*trace)")) return "";
             string t = s.Trim().TrimEnd('。','；','，','.')
                 .Replace("基准日与复查日覆盖标记不一致，仅可查看原始记录值", "两次拍摄的覆盖范围标记不同")
                 .Replace("在完整覆盖条件下复拍，partial 观测不用于确定变化", "补拍完整的病害区域后再比较")
                 .Replace("仅原始差值，不可比，不判趋势", "两次观测不可比，不能据此判断变化趋势")
                 .Replace("仅原始差值，未配置容差，不判趋势", "未配置测量容差，不能据此判断变化趋势")
+                .Replace("本报告为 P1 离线确定性简报", "本报告由本地规则生成")
+                .Replace("未归入档案的 review 观测", "尚未归档的观测")
+                .Replace("未记录保持 null", "未记录的字段留空")
+                .Replace("仅测试夹具配置容差", "此判断仅适用于测试样例设置的容差")
                 .Replace("（", "，").Replace("）", "")
                 .Replace("→", "到").Replace("mm", "毫米").Replace("cm²", "平方厘米")
                 .Replace("cm2", "平方厘米").Replace("partial", "部分覆盖")
@@ -68,8 +78,59 @@ namespace Yuetu.Inspection
             return Regex.Replace(t, @"\s+", "").TrimEnd('，');
         }
 
+        public sealed class Recording
+        {
+            public readonly string Text;
+            public readonly byte[] Wave;
+            public readonly float[] Samples;
+
+            public Recording(string text, byte[] wav)
+            {
+                Text = text;
+                Wave = wav;
+                Samples = Decode(wav);
+                if (!Array.Exists(Samples, value => Math.Abs(value) > .008f))
+                    throw new InvalidDataException("Silent speech recording");
+            }
+
+            // Only write a page on an explicit browser preview request. Keep the sample
+            // separate from real inspection data. Both use the exact audio heard in Unity.
+            public string SavePage(string project, bool demo)
+            {
+                string tools = Path.Combine(project, "tools", "avatar");
+                string local = Path.Combine(project, "LocalData", "AssessmentAvatar");
+                string folder = Path.Combine(project, "LocalData", "VoicePreview");
+                Directory.CreateDirectory(folder);
+                string output = Path.Combine(folder, demo ? "index.html" : "current.html");
+                bool xiaoyou = File.Exists(Path.Combine(local, "xiaoyou.js")) &&
+                    File.Exists(Path.Combine(local, "xiaoyou.png"));
+                string portrait = xiaoyou ? Path.Combine(local, "xiaoyou.png") :
+                    Path.Combine(project, "Assets", "Resources", "AssessmentPresenter.png");
+                var frames = new StringBuilder();
+                for (int i = 0; i < Samples.Length; i += Rate / 25)
+                    frames.Append((char)('0' + Mouth(Samples, i)));
+
+                int first = Text.IndexOf('。');
+                string title = first <= 0 ? "病害研判汇报" : Text.Substring(0, first);
+                string body = first <= 0 ? Text : Text.Substring(first + 1);
+                string page = File.ReadAllText(Path.Combine(tools, "preview.html"))
+                    .Replace("PAGE_CONTEXT", demo ? "模拟档案" : "当前档案")
+                    .Replace("AVATAR_CREDIT", xiaoyou ? "小优 · 模型作者 2b" : "巡检讲解员")
+                    .Replace("LOCAL_RENDERER", xiaoyou ?
+                        "<script src=\"../AssessmentAvatar/xiaoyou.js\"></script><script>" +
+                        File.ReadAllText(Path.Combine(tools, "xiaoyou-player.js")) + "</script>" : "")
+                    .Replace("MOUTH_FRAMES", frames.ToString())
+                    .Replace("SPEECH_TITLE", System.Net.WebUtility.HtmlEncode(title))
+                    .Replace("SPEECH_TEXT", System.Net.WebUtility.HtmlEncode(body))
+                    .Replace("AVATAR_DATA", Convert.ToBase64String(File.ReadAllBytes(portrait)))
+                    .Replace("AUDIO_DATA", Convert.ToBase64String(Wave));
+                File.WriteAllText(output, page, new UTF8Encoding(false));
+                return output;
+            }
+        }
+
         // Run off the Unity main thread. Input and output belong to one request.
-        public static float[] Synthesize(string project, string script, CancellationToken cancel)
+        public static Recording Synthesize(string project, string script, CancellationToken cancel)
         {
             if (string.IsNullOrWhiteSpace(script)) throw new ArgumentException("Empty assessment");
             string helper = Path.Combine(project, "tools", "assessment_voice.ps1");
@@ -102,7 +163,7 @@ namespace Yuetu.Inspection
                     cancel.ThrowIfCancellationRequested();
                     if (process.ExitCode != 0) throw new IOException("No Chinese speech output");
                 }
-                return Decode(File.ReadAllBytes(output));
+                return new Recording(script, File.ReadAllBytes(output));
             }
             finally
             {
