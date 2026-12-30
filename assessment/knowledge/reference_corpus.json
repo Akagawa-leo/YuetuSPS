@@ -1,0 +1,804 @@
+{
+  "schema_version": "1.0.0",
+  "corpus_kind": "reference_knowledge_corpus",
+  "corpus_version": "1.0.0",
+  "last_updated": "2026-12-28",
+  "usage_policy": {
+    "reference_only": true,
+    "non_engineering": true,
+    "formal_clause_corpus": false,
+    "separate_from_formal_clauses": true,
+    "contains_formal_clauses": false,
+    "contains_rating_thresholds": false,
+    "contains_auto_recommendations": false,
+    "research_reference_layer": true,
+    "retrieval_mode": "offline_lexical_baseline",
+    "review_status": "upstream_extraction_expert_reviewed_not_project_verified"
+  },
+  "source_attribution": [
+    {
+      "source_id": "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026",
+      "upstream_repository": "https://github.com/Amandahuang-336/Tunnel-DT2026",
+      "upstream_commit": "521b0a75945ca1b9a055a508b80dd2257b3fc16b",
+      "upstream_path": "data/fmea_chains_aashto.json",
+      "upstream_git_blob_sha": "8135d4aaa1e1621f9d36db6939e5667bd27a1718",
+      "upstream_license": {
+        "id": "MIT",
+        "copyright": "Copyright (c) 2026 Mengqi Huang and contributors",
+        "note": "Applies to the upstream repository and its extracted FMEA JSON. The underlying AASHTO DCRT text is copyrighted and is not redistributed."
+      },
+      "underlying_reference": "AASHTO DCRT Chapter 16 (extracted upstream; source document not included here)",
+      "adaptation_note": "Only chain structure, identifiers, descriptions, indicators, causes and intervention cautions were adapted. Threshold entries, severity/condition grading and any numeric decision criteria were removed. Chinese labels are working translations, not authoritative standard text."
+    }
+  ],
+  "research_references": [
+    {
+      "source_id": "SRC-RESEARCH-CHEN-2022-FRONTIERS",
+      "title": "Numerical simulation and analysis of crack disease in tunnel lining structure",
+      "authors": [
+        "Song Chen",
+        "Zhao Yang",
+        "Shuo Liu",
+        "Liufang Li",
+        "Yibo Zheng",
+        "Ying Yuan"
+      ],
+      "year": 2022,
+      "journal": "Frontiers in Materials",
+      "doi": "10.3389/fmats.2022.1007855",
+      "url": "https://doi.org/10.3389/fmats.2022.1007855",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "verification": "Publisher article page states Creative Commons Attribution License (CC BY) with CC BY 4.0 link; Crossref licence URL also CC BY 4.0 (checked 2026-12-28)."
+      },
+      "access_date": "2026-12-28",
+      "verified_locator": "Abstract; section 'Analysis of the distribution of cracks in the lining' on frontiersin.org",
+      "rights_status": "open_access_cc_by_4_0_attributed",
+      "usage_scope": "reference_only_mechanism_context",
+      "verbatim_excerpts_stored": false,
+      "numeric_thresholds_ingested": false,
+      "rights_notes": "Paraphrased summary atoms only; the paper's numeric crack grading/threshold table and all numeric simulation cases are excluded."
+    },
+    {
+      "source_id": "SRC-RESEARCH-ZHANG-2019-CEJ",
+      "title": "Analysis and Study on Crack Characteristics of Highway Tunnel Lining",
+      "authors": [
+        "Nian Zhang",
+        "Xuejian Zhu",
+        "Yifan Ren"
+      ],
+      "year": 2019,
+      "journal": "Civil Engineering Journal",
+      "doi": "10.28991/cej-2019-03091316",
+      "url": "https://doi.org/10.28991/cej-2019-03091316",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "verification": "Article license tab on civilejournal.org states Creative Commons Attribution 4.0 International License; Crossref licence URL also CC BY 4.0 (checked 2026-12-28). Journal site footer carries generic theme text mentioning other licences, so the article-level licence was used."
+      },
+      "access_date": "2026-12-28",
+      "verified_locator": "Abstract and article license tab on civilejournal.org",
+      "rights_status": "open_access_cc_by_4_0_attributed",
+      "usage_scope": "reference_only_mechanism_context",
+      "verbatim_excerpts_stored": false,
+      "numeric_thresholds_ingested": false,
+      "rights_notes": "Highway-tunnel field-study reference only; descriptive orientation/statistics wording taken from the verified abstract. No unverified causal passage, numeric statistics or thresholds are stored."
+    },
+    {
+      "source_id": "SRC-RESEARCH-WANG-2020-APPLSCI",
+      "title": "Multiscale Analytical Method and Its Parametric Study for Lining Joint Leakage of Shield Tunnel",
+      "authors": [
+        "Yajian Wang",
+        "Yuyou Yang",
+        "Fei Su",
+        "Linbing Wang"
+      ],
+      "year": 2020,
+      "journal": "Applied Sciences",
+      "doi": "10.3390/app10238528",
+      "url": "https://doi.org/10.3390/app10238528",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "verification": "Publisher article page states Creative Commons Attribution (CC BY) license with CC BY 4.0 link; Crossref licence URL also CC BY 4.0 (checked 2026-12-28)."
+      },
+      "access_date": "2026-12-28",
+      "verified_locator": "Abstract; section '1. Introduction'; section 'Conclusions' on mdpi.com",
+      "rights_status": "open_access_cc_by_4_0_attributed",
+      "usage_scope": "reference_only_mechanism_context",
+      "verbatim_excerpts_stored": false,
+      "numeric_thresholds_ingested": false,
+      "rights_notes": "Shield-tunnel segment joint leakage mechanism reference only; paraphrased summaries without numeric predictions, thresholds, diagnoses or repair advice."
+    }
+  ],
+  "build_provenance": {
+    "seed_file": "assessment/knowledge/reference_seed.json",
+    "seed_schema_version": "1.0.0",
+    "seed_content_hash": "45b97f30fc328597c2ccbcfaf75fc38c5702ed1d8090e53cfc70bc66d4f6a68c",
+    "chain_ids": [
+      "FMEA-CRACK-CONC-STRUCT-01",
+      "FMEA-LEAK-CONC-CRACK-01"
+    ],
+    "source_ids": [
+      "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+    ],
+    "research_source_ids": [
+      "SRC-RESEARCH-CHEN-2022-FRONTIERS",
+      "SRC-RESEARCH-WANG-2020-APPLSCI",
+      "SRC-RESEARCH-ZHANG-2019-CEJ"
+    ],
+    "builder": "assessment/reference_kb.py",
+    "builder_version": "1.0.0",
+    "build_mode": "deterministic_from_curated_fmea_chains"
+  },
+  "atoms": [
+    {
+      "atom_id": "KB-CRACK-COMP-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "component",
+      "title": "混凝土隧道衬砌—结构裂缝",
+      "content": "混凝土隧道衬砌—结构裂缝（Concrete Tunnel Lining - Structural Cracks）；部件编号：COMP-LIN-CONC-03。",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "Concrete Tunnel Lining - Structural Cracks",
+        "混凝土隧道衬砌—结构裂缝",
+        "COMP-LIN-CONC-03"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "component",
+        "item_id": "COMP-LIN-CONC-03"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-CRACK-MECH-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "mechanism",
+      "title": "混凝土隧道衬砌—结构裂缝（机理）",
+      "content": "设计未计入的应力导致的结构开裂（如差异沉降、结构超载），区别于温度/收缩裂缝。（机理类别：Structural_Movement_Overload；机理编号：MECH-STRUCT-CRACK-01）",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "Structural_Movement_Overload",
+        "MECH-STRUCT-CRACK-01"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "mechanism",
+        "item_id": "MECH-STRUCT-CRACK-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-CRACK-DEF-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "defect",
+      "title": "混凝土隧道衬砌结构裂缝",
+      "content": "混凝土隧道衬砌结构裂缝（Structural cracks in concrete tunnel liner）：结构性位移引起的裂缝；记录时需与温度/收缩裂缝区分，不得据此自动判定成因或等级。（病害编号：DEF-CRACK-STRUCT-01）",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "DEF-CRACK-STRUCT-01"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "defect",
+        "item_id": "DEF-CRACK-STRUCT-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-CRACK-IND-CRACK-MOVEMENT-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "indicator",
+      "title": "裂缝位移监测（指标）",
+      "content": "裂缝位移监测（Crack movement monitoring）；指标类型：Deformation；来源单位：mm or inches；测量方式：Crack gages (grid visual or electrical LVDT) or repeated measurement over a monitoring period.；指标编号：IND-CRACK-MOVEMENT-01",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "Crack movement monitoring",
+        "裂缝位移监测",
+        "IND-CRACK-MOVEMENT-01",
+        "Deformation"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "indicators",
+        "item_id": "IND-CRACK-MOVEMENT-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-CRACK-IND-CRACK-TYPE-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "indicator",
+      "title": "裂缝类型识别（指标）",
+      "content": "裂缝类型识别（Crack type classification）；指标类型：Visual；来源单位：categorical；测量方式：Engineering assessment to distinguish thermal/shrinkage cracks from structural cracks; requires structural analysis of the lining.；来源描述编码：CR-1=Structural crack（Crack resulting from structural movement such as settlement）；CR-T=Thermal/shrinkage crack（Crack resulting from thermal activity or shrinkage）；指标编号：IND-CRACK-TYPE-01",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "Crack type classification",
+        "裂缝类型识别",
+        "IND-CRACK-TYPE-01",
+        "Visual",
+        "Structural crack",
+        "CR-1",
+        "Thermal/shrinkage crack",
+        "CR-T"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "indicators",
+        "item_id": "IND-CRACK-TYPE-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-CRACK-CAUSE-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "cause",
+      "title": "混凝土隧道衬砌—结构裂缝（成因）",
+      "content": "差异沉降、邻近施工引起的地层移动、结构超载或设计不足等结构应力；仅为候选背景，需现场验证。（成因类别：Settlement；相关因素：Differential settlement；Ground movement from adjacent construction；Structural overload；Design deficiency；成因编号：CAUSE-STRUCT-CRACK-01）",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "Settlement",
+        "CAUSE-STRUCT-CRACK-01",
+        "Differential settlement",
+        "Ground movement from adjacent construction",
+        "Structural overload",
+        "Design deficiency"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "cause",
+        "item_id": "CAUSE-STRUCT-CRACK-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-CRACK-INT-01",
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "category": "crack",
+      "topic": "intervention",
+      "title": "环氧树脂注入结构裂缝粘结（仅作参考背景）",
+      "content": "环氧树脂注入结构裂缝粘结（仅作参考背景）（Structural crack rebonding with epoxy resin injection）；注意事项：Never structurally rebond thermal/shrinkage cracks.；Never structurally rebond actively moving cracks; investigate ongoing movement.；Monitoring period and structural analysis are prerequisites to any rebonding decision.；Resin selection and overhead work require manufacturer and engineering guidance.；干预编号：INT-CRACK-REBOND-01。",
+      "keywords": [
+        "Structural cracks in concrete tunnel liner",
+        "混凝土隧道衬砌结构裂缝",
+        "Structural crack rebonding with epoxy resin injection",
+        "环氧树脂注入结构裂缝粘结（仅作参考背景）",
+        "INT-CRACK-REBOND-01"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+        "field": "intervention_reference",
+        "item_id": "INT-CRACK-REBOND-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-COMP-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "component",
+      "title": "混凝土隧道衬砌—接缝与裂缝",
+      "content": "混凝土隧道衬砌—接缝与裂缝（Concrete Tunnel Lining - Joints and Cracks）；部件编号：COMP-LIN-CONC-02。",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Concrete Tunnel Lining - Joints and Cracks",
+        "混凝土隧道衬砌—接缝与裂缝",
+        "COMP-LIN-CONC-02"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "component",
+        "item_id": "COMP-LIN-CONC-02"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-MECH-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "mechanism",
+      "title": "混凝土隧道衬砌—接缝与裂缝（机理）",
+      "content": "地下水经施工缝、止水带缺陷或贯通裂缝渗入衬砌，可能受水压、季节变化及裂缝/接缝位移影响。（机理类别：Leakage_Water；机理编号：MECH-LEAK-01）",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Leakage_Water",
+        "MECH-LEAK-01"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "mechanism",
+        "item_id": "MECH-LEAK-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-DEF-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "defect",
+      "title": "衬砌裂缝与接缝渗漏",
+      "content": "衬砌裂缝与接缝渗漏（Leaking cracks and joints in tunnel liner）：贯通裂缝或失效施工缝出现渗水，从表面潮湿到连续流水；需结合现场观察与测量记录。（病害编号：DEF-LEAK-CRACK-01）",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "DEF-LEAK-CRACK-01"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "defect",
+        "item_id": "DEF-LEAK-CRACK-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-IND-LEAK-MOIST-STATE-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "indicator",
+      "title": "渗漏湿润状态（指标）",
+      "content": "渗漏湿润状态（Leakage moisture state）；指标类型：Visual；来源单位：categorical；测量方式：Visual condition survey using upstream source leakage coding.；来源描述编码：D=Dry（No signs of moisture）；PM=Past Moisture（Indications of previous wetness, calcification etc.）；M=Moist（Discoloration of lining surface, moist to touch）；GS=Glistening Surface（Visible movement of a film of water across a surface）；F=Flowing（Continuous flow of water; requires volume measurement）；指标编号：IND-LEAK-MOIST-STATE-01",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Leakage moisture state",
+        "渗漏湿润状态",
+        "IND-LEAK-MOIST-STATE-01",
+        "Visual",
+        "Dry",
+        "D",
+        "Past Moisture",
+        "PM",
+        "Moist",
+        "M",
+        "Glistening Surface",
+        "GS",
+        "Flowing",
+        "F"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "indicators",
+        "item_id": "IND-LEAK-MOIST-STATE-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-IND-LEAK-FLOW-RATE-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "indicator",
+      "title": "渗漏流量（指标）",
+      "content": "渗漏流量（Water flow volume）；指标类型：Dimensional；来源单位：volume per time (project specific)；测量方式：Volume measurement when flowing water is observed.；指标编号：IND-LEAK-FLOW-RATE-01",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Water flow volume",
+        "渗漏流量",
+        "IND-LEAK-FLOW-RATE-01",
+        "Dimensional"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "indicators",
+        "item_id": "IND-LEAK-FLOW-RATE-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-IND-LEAK-CRACK-WIDTH-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "indicator",
+      "title": "裂缝宽度（指标）",
+      "content": "裂缝宽度（Crack width）；指标类型：Dimensional；来源单位：mm or inches；测量方式：Direct measurement of crack opening; repeat over time if movement is suspected.；指标编号：IND-LEAK-CRACK-WIDTH-01",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Crack width",
+        "裂缝宽度",
+        "IND-LEAK-CRACK-WIDTH-01",
+        "Dimensional"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "indicators",
+        "item_id": "IND-LEAK-CRACK-WIDTH-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-IND-LEAK-JOINT-MOVEMENT-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "indicator",
+      "title": "接缝/裂缝位移（指标）",
+      "content": "接缝/裂缝位移（Joint/crack movement）；指标类型：Deformation；来源单位：mm or inches；测量方式：Crack gages or repeated measurement over a sufficient monitoring period.；指标编号：IND-LEAK-JOINT-MOVEMENT-01",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Joint/crack movement",
+        "接缝/裂缝位移",
+        "IND-LEAK-JOINT-MOVEMENT-01",
+        "Deformation"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "indicators",
+        "item_id": "IND-LEAK-JOINT-MOVEMENT-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-CAUSE-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "cause",
+      "title": "混凝土隧道衬砌—接缝与裂缝（成因）",
+      "content": "地下水压力作用于施工缝、失效止水带或贯通结构裂缝；受地下水化学性质、冻融和水头等场地因素影响。（成因类别：Groundwater；相关因素：Hydrostatic pressure from external groundwater；Failed or damaged liner gaskets；Construction joint defects；Crack/joint movement (thermal, structural, or settlement-induced)；Seasonal variation in groundwater level；Chemical composition of groundwater (pH, chlorides, hardness)；成因编号：CAUSE-GW-LEAK-01）",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Groundwater",
+        "CAUSE-GW-LEAK-01",
+        "Hydrostatic pressure from external groundwater",
+        "Failed or damaged liner gaskets",
+        "Construction joint defects",
+        "Crack/joint movement (thermal, structural, or settlement-induced)",
+        "Seasonal variation in groundwater level",
+        "Chemical composition of groundwater (pH, chlorides, hardness)"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "cause",
+        "item_id": "CAUSE-GW-LEAK-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-LEAK-INT-01",
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "category": "water",
+      "topic": "intervention",
+      "title": "化学注浆封堵渗漏（仅作参考背景）",
+      "content": "化学注浆封堵渗漏（仅作参考背景）（Chemical grout injection for leak sealing）；注意事项：Grout selection depends on site conditions, moisture state, movement potential and crack width.；Moving cracks/joints require monitoring and flexible chemical grout; particle grout may fracture.；Structural rebonding requires prior monitoring to confirm dormancy.；Some resins are unsuitable for damp/wet cracks; follow engineering and manufacturer guidance.；干预编号：INT-LEAK-GROUT-01。",
+      "keywords": [
+        "Leaking cracks and joints in tunnel liner",
+        "衬砌裂缝与接缝渗漏",
+        "Chemical grout injection for leak sealing",
+        "化学注浆封堵渗漏（仅作参考背景）",
+        "INT-LEAK-GROUT-01"
+      ],
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "locator": {
+        "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+        "field": "intervention_reference",
+        "item_id": "INT-LEAK-GROUT-01"
+      },
+      "reference_only": true,
+      "formal_clause": false
+    }
+  ],
+  "research_atoms": [
+    {
+      "atom_id": "KB-RES-CHEN-2022-CRACK-LOCATIONS",
+      "category": "crack",
+      "topic": "indicator",
+      "title": "衬砌裂缝主要分布部位（拱顶、拱肩、边墙）",
+      "content": "数值模拟与裂缝分布分析指出，隧道衬砌裂缝主要集中分布在拱顶（vault）、拱肩（shoulder）与边墙（sidewall）区域；该文针对这三个部位设置不同裂缝宽度与深度的有限元工况开展分析。仅作裂缝部位检查背景参考，不作评级或正式依据。",
+      "keywords": [
+        "vault",
+        "shoulder",
+        "sidewall",
+        "crack distribution",
+        "crack disease",
+        "拱顶",
+        "拱肩",
+        "边墙",
+        "裂缝分布",
+        "衬砌裂缝"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-CHEN-2022-FRONTIERS"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-CHEN-2022-FRONTIERS",
+        "section": "Analysis of the distribution of cracks in the lining",
+        "detail": "Crack distribution concentrated in vault, shoulder and sidewall areas (also stated in Abstract)."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-CHEN-2022-STRESS-CONCENTRATION",
+      "category": "crack",
+      "topic": "mechanism",
+      "title": "裂缝宽度与深度对裂缝尖端应力集中的影响（数值模拟）",
+      "content": "有限元数值模拟结果表明：裂缝尖端附近的应力集中随裂缝宽度增大而减弱，随裂缝深度增大而增强；裂缝出现后衬砌其他主要部位应力增大，对衬砌承载能力与稳定性不利。仅作机理背景参考，不包含数值分级阈值。",
+      "keywords": [
+        "stress concentration",
+        "crack tip",
+        "crack width",
+        "crack depth",
+        "numerical simulation",
+        "应力集中",
+        "裂缝尖端",
+        "裂缝宽度",
+        "裂缝深度",
+        "有限元"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-CHEN-2022-FRONTIERS"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-CHEN-2022-FRONTIERS",
+        "section": "Abstract",
+        "detail": "Findings on stress concentration around crack tip vs crack width/depth."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-CHEN-2022-DEFORMATION-EFFECT",
+      "category": "crack",
+      "topic": "mechanism",
+      "title": "裂缝对衬砌变形与内力分布的影响（数值模拟）",
+      "content": "数值模拟结果显示：随裂缝宽度与深度增大，拱顶沉降与仰拱隆起变形增大，而衬砌开裂对侧向变形影响较小；与拱顶和拱肩裂缝相比，边墙裂缝对裂缝周边衬砌内力分布的影响更明显。仅作机理背景参考。",
+      "keywords": [
+        "vault settlement",
+        "invert heave",
+        "lateral deformation",
+        "internal force",
+        "sidewall crack",
+        "拱顶沉降",
+        "仰拱隆起",
+        "侧向变形",
+        "内力分布",
+        "边墙裂缝"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-CHEN-2022-FRONTIERS"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-CHEN-2022-FRONTIERS",
+        "section": "Abstract",
+        "detail": "Deformation and internal force distribution effects by crack location/width/depth."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-ZHANG-2019-CRACK-ORIENTATION",
+      "category": "crack",
+      "topic": "indicator",
+      "title": "公路隧道衬砌裂缝走向分类与数量/长度统计（描述性参考）",
+      "content": "基于多条公路隧道现场检测数据，衬砌裂缝按走向分为环向（annular/circumferential）、纵向（longitudinal）与斜向（inclined）裂缝；统计显示环向裂缝的数量与长度明显高于其他两类，纵向裂缝的开裂程度大于环向与斜向裂缝。该结论来自公路隧道检测数据，仅作描述性参考，不等同于地铁隧道依据。",
+      "keywords": [
+        "annular cracks",
+        "circumferential cracks",
+        "longitudinal cracks",
+        "inclined cracks",
+        "crack orientation",
+        "highway tunnel",
+        "环向裂缝",
+        "纵向裂缝",
+        "斜向裂缝",
+        "公路隧道",
+        "裂缝统计"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-ZHANG-2019-CEJ"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-ZHANG-2019-CEJ",
+        "section": "Abstract",
+        "detail": "Crack orientation classification and descriptive number/length comparison."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-ZHANG-2019-CRACK-SAFETY-INFLUENCE",
+      "category": "crack",
+      "topic": "mechanism",
+      "title": "不同走向裂缝对结构安全影响程度的描述（公路隧道）",
+      "content": "该文基于公路隧道检测数据给出描述性判断：纵向裂缝对隧道结构安全的影响相对最大，斜向裂缝次之，环向裂缝相对较小。仅为公路隧道描述性参考，不用于地铁隧道评级、预测或诊断。",
+      "keywords": [
+        "longitudinal cracks",
+        "inclined cracks",
+        "annular cracks",
+        "structural safety",
+        "highway tunnel",
+        "纵向裂缝",
+        "斜向裂缝",
+        "环向裂缝",
+        "结构安全",
+        "影响程度"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-ZHANG-2019-CEJ"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-ZHANG-2019-CEJ",
+        "section": "Abstract",
+        "detail": "Descriptive influence comparison by crack orientation (longitudinal > inclined > annular)."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-WANG-2020-JOINT-LEAKAGE-LOCATION",
+      "category": "water",
+      "topic": "mechanism",
+      "title": "盾构隧道管片接缝渗漏多发部位与潜在影响",
+      "content": "盾构隧道衬砌由纵向与环向接缝组成，接缝渗漏主要起始于管片接缝位置且环向接缝占比明显更高；渗漏发展后水流可能冲刷隧道周围土体，引起隧道变形并进一步加剧渗漏。仅作机理背景参考。",
+      "keywords": [
+        "shield tunnel",
+        "segment joint",
+        "circumferential joint",
+        "joint leakage",
+        "seepage",
+        "管片接缝",
+        "环向接缝",
+        "接缝渗漏",
+        "渗漏",
+        "盾构隧道"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-WANG-2020-APPLSCI"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-WANG-2020-APPLSCI",
+        "section": "1. Introduction",
+        "detail": "Joint leakage origin and higher share at circumferential joints."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-WANG-2020-INFLUENCING-FACTORS",
+      "category": "water",
+      "topic": "cause",
+      "title": "盾构接缝渗漏模型考虑的影响因素（参数分析）",
+      "content": "基于 Persson 接触力学与渗流理论的盾构接缝渗漏解析模型纳入接缝间隙（joint gap）、接缝错台（joint offset）、接触面/密封材料粗糙度（roughness）、服役时间（service time）与地下水压力（groundwater pressure）等因素；在模型假设下的参数分析认为接触面粗糙度影响最大，其次为服役时间、地下水压力与接缝间隙，接缝错台影响较小。仅作因素背景参考，不输出数值预测。",
+      "keywords": [
+        "Persson model",
+        "contact mechanics",
+        "joint gap",
+        "joint offset",
+        "roughness",
+        "service time",
+        "groundwater pressure",
+        "接缝间隙",
+        "错台",
+        "粗糙度",
+        "服役时间",
+        "地下水压力",
+        "影响因素"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-WANG-2020-APPLSCI"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-WANG-2020-APPLSCI",
+        "section": "Conclusions",
+        "detail": "Influencing factors and their relative influence ordering under model assumptions (also Abstract)."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    },
+    {
+      "atom_id": "KB-RES-WANG-2020-MODEL-LIMITATIONS",
+      "category": "water",
+      "topic": "mechanism",
+      "title": "盾构接缝渗漏解析模型的适用边界说明",
+      "content": "该文指出其接缝渗漏模型基于多尺度接触力学与渗流理论假设；由于模型假设与实际工程存在差异，模型用于帮助理解盾构接缝渗漏过程与各因素影响规律，而不是用于精确预测渗漏状态。仅作机理背景参考，不作诊断、阈值或维修依据。",
+      "keywords": [
+        "model limitations",
+        "Persson model",
+        "multiscale contact mechanics",
+        "percolation theory",
+        "模型局限",
+        "多尺度接触力学",
+        "渗流理论",
+        "解析模型",
+        "盾构接缝渗漏"
+      ],
+      "source_ids": [
+        "SRC-RESEARCH-WANG-2020-APPLSCI"
+      ],
+      "locator": {
+        "source_id": "SRC-RESEARCH-WANG-2020-APPLSCI",
+        "section": "Conclusions",
+        "detail": "Applicability caveat: understand processes/factor laws rather than accurate prediction."
+      },
+      "content_mode": "paraphrase_summary",
+      "reference_only": true,
+      "formal_clause": false
+    }
+  ]
+}

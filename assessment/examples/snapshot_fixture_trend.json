@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "experiment_id": "fixture-exp",
+  "archive_id": "A-fixture-001",
+  "baseline_day": "2026-01-02",
+  "review_day": "2026-01-03",
+  "fixture": true,
+  "comparison": {
+    "tolerance_length_mm": 5.0,
+    "tolerance_width_mm": 0.2,
+    "calibration_id": "CAL-FIXTURE-1"
+  },
+  "tasks": [
+    {
+      "task_id": "T-fixture-2",
+      "day": "2026-01-02",
+      "state": "done",
+      "coverage_evidence": "confirmed",
+      "detection_valid": true
+    },
+    {
+      "task_id": "T-fixture-3",
+      "day": "2026-01-03",
+      "state": "done",
+      "coverage_evidence": "confirmed",
+      "detection_valid": true
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs-fixture-base",
+      "task": "T-fixture-2",
+      "day": "2026-01-02",
+      "capturedSec": 3600.0,
+      "stoppedSec": 0.5,
+      "frame": "F10",
+      "camera": "right",
+      "category": "crack",
+      "archive": "A-fixture-001",
+      "decision": "new",
+      "source": "inference",
+      "xM": 6.0,
+      "yM": 2.5,
+      "zM": 16.0,
+      "confidence": 0.9,
+      "lengthMm": 1000.0,
+      "widthMm": 2.0,
+      "areaCm2": null,
+      "coverage": "right-right",
+      "missingReason": null,
+      "photo": "obs-obs-fixture-base/photo.png",
+      "wall": "right",
+      "stop_id": "stop-fixture-1",
+      "calibration_version": "CAL-FIXTURE-1",
+      "length_error_mm": 2.0,
+      "width_error_mm": 0.1,
+      "area_error_cm2": null,
+      "camera_status": "ok",
+      "coverage_evidence": "confirmed"
+    },
+    {
+      "id": "obs-fixture-review",
+      "task": "T-fixture-3",
+      "day": "2026-01-03",
+      "capturedSec": 7200.0,
+      "stoppedSec": 0.5,
+      "frame": "F20",
+      "camera": "right",
+      "category": "crack",
+      "archive": "A-fixture-001",
+      "decision": "matched",
+      "source": "inference",
+      "xM": 6.0,
+      "yM": 2.5,
+      "zM": 16.0,
+      "confidence": 0.9,
+      "lengthMm": 1012.0,
+      "widthMm": 2.1,
+      "areaCm2": null,
+      "coverage": "right-right",
+      "missingReason": null,
+      "photo": "obs-obs-fixture-review/photo.png",
+      "wall": "right",
+      "stop_id": "stop-fixture-2",
+      "calibration_version": "CAL-FIXTURE-1",
+      "length_error_mm": 2.0,
+      "width_error_mm": 0.1,
+      "area_error_cm2": null,
+      "camera_status": "ok",
+      "coverage_evidence": "confirmed"
+    }
+  ]
+}

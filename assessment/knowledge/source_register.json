@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0.0",
+  "register_kind": "knowledge_source_register",
+  "assessment_target": {
+    "type": "urban_rail_transit_tunnel",
+    "name_zh": "地铁隧道",
+    "confirmed_by": "user",
+    "confirmed_on": "2026-12-28",
+    "assessment_reference_date": null,
+    "cjj_t_289_2018_authorized_text_available": false,
+    "standard_access_note": "User confirmed on 2026-12-28 that no authorized CJJ/T 289-2018 full text is currently available; use verified public regulatory candidates, keep disease-specific technical clauses pending."
+  },
+  "last_updated": "2026-12-28",
+  "registration_rules": {
+    "formal_clause_eligibility": [
+      "source identity, edition/date and applicability checked by a human reviewer",
+      "permission or license confirmed for storage and retrieval of clause text",
+      "clause locator (section/table/page) and text hash recorded",
+      "review_status set to approved"
+    ],
+    "default_when_unverified": "pending_human_verification",
+    "no_upload_without_permission": true,
+    "unverified_sources_must_not_enter_formal_retrieval": true
+  },
+  "sources": [
+    {
+      "source_id": "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026",
+      "title": "AASHTO DCRT Chapter 16 FMEA chains (reference extract via Tunnel-DT2026)",
+      "kind": "foreign_reference_fmea_extract",
+      "language": "en",
+      "version": "upstream commit 521b0a75945ca1b9a055a508b80dd2257b3fc16b",
+      "url": "https://github.com/Amandahuang-336/Tunnel-DT2026/blob/521b0a75945ca1b9a055a508b80dd2257b3fc16b/data/fmea_chains_aashto.json",
+      "locator": "data/fmea_chains_aashto.json (git blob 8135d4aaa1e1621f9d36db6939e5667bd27a1718)",
+      "license": {
+        "id": "MIT",
+        "copyright": "Copyright (c) 2026 Mengqi Huang and contributors",
+        "scope": "Upstream repository files; underlying AASHTO DCRT text is copyrighted and not redistributed"
+      },
+      "rights_status": "upstream_mit_license_attributed",
+      "verification_status": "upstream_expert_reviewed_not_project_verified",
+      "formal_clause_use": false,
+      "allowed_use": [
+        "reference_only_non_engineering_context",
+        "traceability_by_source_id"
+      ],
+      "forbidden_use": [
+        "formal_clause_retrieval",
+        "automatic_rating_or_threshold_decision",
+        "engineering_or_safety_judgement"
+      ],
+      "clauses": [],
+      "notes": [
+        "Adapted into reference_seed.json with source attribution; thresholds and grading removed.",
+        "Only the structural crack and leakage chains were extracted for this tranche."
+      ]
+    },
+    {
+      "source_id": "SRC-JTG-5130-2026-NOTICE",
+      "title": "JTG 5130-2026 official notice for 公路隧道养护技术规范",
+      "kind": "official_standard_notice",
+      "language": "zh",
+      "version": "JTG 5130-2026",
+      "notice_url": "https://xxgk.mot.gov.cn/jigou/glj/202607/t20260714_4209592.html",
+      "effective_from": "2026-09-01",
+      "replaces": "JTG H12-2015",
+      "application_basis": "assessment_reference_date_not_simulation_day",
+      "scope": "China highway tunnels; not selected for the current metro target. Do not apply unless a reviewer identifies a separate highway scope.",
+      "license": {
+        "id": "unknown",
+        "note": "No redistribution or storage permission confirmed."
+      },
+      "rights_status": "pending_permission",
+      "verification_status": "pending_human_verification",
+      "formal_clause_use": false,
+      "allowed_use": [
+        "register_entry_only"
+      ],
+      "forbidden_use": [
+        "formal_clause_retrieval",
+        "quotation_or_fulltext_upload",
+        "automatic_rating_or_threshold_decision",
+        "assuming_edition_applicability_without_review"
+      ],
+      "clauses": [],
+      "notes": [
+        "Notice URL, title and effective date independently checked by the parent agent against the official announcement; not selected for the user-confirmed metro scope.",
+        "No formal clauses are registered. Add clauses only after human verification of edition, applicability, locator, text and permission."
+      ]
+    },
+    {
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "title": "城市轨道交通设施设备运行维护管理办法",
+      "kind": "official_normative_document_gazette",
+      "language": "zh",
+      "version": "交运规〔2024〕9号",
+      "issued_on": "2024-11-09",
+      "effective_from": "2024-11-09",
+      "replaces": "交运规〔2019〕8号",
+      "url": "https://www.gov.cn/gongbao/2024/issue_11746/202412/content_6991646.html",
+      "scope": "投入运营的地铁、轻轨设施设备，包括隧道；具体场景仍需专业复核。",
+      "rights_status": "pending_permission",
+      "verification_status": "official_source_and_eight_short_excerpts_verified_pending_professional_review",
+      "formal_clause_use": false,
+      "candidate_pack": "assessment/knowledge/metro_regulatory_candidates.json",
+      "candidate_count": 8,
+      "allowed_use": ["candidate_excerpt_review", "traceability_by_source_id_and_locator"],
+      "forbidden_use": ["report_activation", "formal_clause_retrieval", "automatic_rating_or_threshold_decision"],
+      "clauses": [],
+      "notes": ["Eight verbatim short excerpts were checked against the official gazette page.", "The document supplies management requirements, not crack-width or leakage severity thresholds."]
+    },
+    {
+      "source_id": "LEAD-CJJ-T-289-2018",
+      "title": "城市轨道交通隧道结构养护技术标准（待官方复核线索）",
+      "kind": "technical_standard_lead",
+      "language": "zh",
+      "version": "CJJ/T 289-2018",
+      "portal": "https://www.mohurd.gov.cn/",
+      "verification_status": "lead_only_no_stable_official_page_or_authorized_fulltext",
+      "formal_clause_use": false,
+      "clauses": [],
+      "notes": ["User confirmed no authorized full text is available.", "Do not register or infer crack/leakage technical clauses from third-party copies or memory."]
+    }
+  ],
+  "clauses": [],
+  "pending_reviews": [
+    {
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "items": [
+        "professional review of eight candidate excerpts for the actual metro operating context",
+        "confirm storage, retrieval and quotation permission before activation",
+        "keep patrol frequencies separate from disease severity thresholds"
+      ]
+    },
+    {
+      "source_id": "LEAD-CJJ-T-289-2018",
+      "items": [
+        "obtain an authorized edition or clause excerpts",
+        "verify official title, edition, status and applicability",
+        "review crack/leakage inspection, measurement, evaluation and reinspection clauses before registration"
+      ]
+    },
+    {
+      "source_id": "SRC-JTG-5130-2026-NOTICE",
+      "items": [
+        "retain as a verified highway notice only; no action unless a separate highway scope is approved"
+      ]
+    }
+  ]
+}

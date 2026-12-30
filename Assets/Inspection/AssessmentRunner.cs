@@ -1,0 +1,863 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace Yuetu.Inspection
+{
+    public sealed class AssessmentSelection
+    {
+        public string experiment, archive, earlier, later, archiveStore, tasksDir, outputRoot;
+    }
+
+    public sealed class AssessmentResult
+    {
+        public bool Success, Reused;
+        public string Status, Reason, Summary, ReportPath, Message;
+        public string KnowledgeStatus, ModelStatus, ModelName;
+        public readonly List<string> Citations = new List<string>();
+        public readonly List<string> ReviewActions = new List<string>();
+
+        public static AssessmentResult Failure(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) reason = "未知错误";
+            return new AssessmentResult {
+                Success = false, Reason = reason, Message = "研判失败：" + reason
+            };
+        }
+    }
+
+    // Runs the P1 offline CLI in archive mode. Process output is captured and parsed
+    // tolerantly so optional report fields added later cannot break the panel.
+    public sealed class AssessmentRunner : IDisposable
+    {
+        readonly object gate = new object();
+        Process process;
+        Thread worker;
+        bool disposed, cancelRequested, running, hasResult;
+        AssessmentResult pendingResult;
+
+        public bool Running
+        {
+            get { lock (gate) return running; }
+        }
+
+        public bool Start(AssessmentSelection selection, string python, string projectRoot, int timeoutSeconds)
+        {
+            if (selection == null || string.IsNullOrEmpty(python))
+                return false;
+            lock (gate)
+            {
+                if (disposed || running) return false;
+                running = true;
+                cancelRequested = false;
+                hasResult = false;
+                pendingResult = null;
+            }
+
+            Process p = null;
+            try
+            {
+                string outputRoot = selection.outputRoot;
+                if (string.IsNullOrEmpty(outputRoot))
+                    outputRoot = AssessmentCommand.OutputRoot(projectRoot);
+                var info = new ProcessStartInfo(python,
+                    AssessmentCommand.BuildArguments(selection, projectRoot))
+                {
+                    WorkingDirectory = projectRoot,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                };
+                info.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+                p = new Process { StartInfo = info };
+                var stdout = new StringBuilder();
+                var stderr = new StringBuilder();
+                p.OutputDataReceived += (sender, e) => {
+                    if (e.Data != null) lock (gate) stdout.AppendLine(e.Data);
+                };
+                p.ErrorDataReceived += (sender, e) => {
+                    if (e.Data != null) lock (gate) stderr.AppendLine(e.Data);
+                };
+                p.Start();
+                lock (gate)
+                {
+                    if (disposed || cancelRequested)
+                    {
+                        try { if (!p.HasExited) p.Kill(); } catch { }
+                        p.Dispose();
+                        running = false;
+                        hasResult = true;
+                        pendingResult = AssessmentResult.Failure("研判已取消");
+                        return false;
+                    }
+                    process = p;
+                }
+                try
+                {
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                }
+                catch { }
+                worker = new Thread(() => Run(p, stdout, stderr, outputRoot, timeoutSeconds));
+                worker.IsBackground = true;
+                worker.Start();
+                return true;
+            }
+            catch (Exception e)
+            {
+                if (p != null)
+                {
+                    try { if (!p.HasExited) p.Kill(); } catch { }
+                    try { p.Dispose(); } catch { }
+                }
+                lock (gate)
+                {
+                    process = null;
+                    running = false;
+                    hasResult = true;
+                    pendingResult = AssessmentResult.Failure("无法启动 Python：" + e.Message);
+                }
+                return false;
+            }
+        }
+
+        void Run(Process p, StringBuilder stdout, StringBuilder stderr, string outputRoot, int timeoutSeconds)
+        {
+            bool timedOut = false, cancelled = false;
+            try
+            {
+                var clock = Stopwatch.StartNew();
+                while (!p.WaitForExit(100))
+                {
+                    lock (gate) cancelled = disposed || cancelRequested;
+                    if (cancelled)
+                    {
+                        try { if (!p.HasExited) p.Kill(); } catch { }
+                        break;
+                    }
+                    if (timeoutSeconds > 0 && clock.Elapsed.TotalSeconds > timeoutSeconds)
+                    {
+                        timedOut = true;
+                        try { if (!p.HasExited) p.Kill(); } catch { }
+                        break;
+                    }
+                }
+                try { p.WaitForExit(); } catch { }
+                int exitCode = -1;
+                try { if (p.HasExited) exitCode = p.ExitCode; } catch { }
+                string outText, errText;
+                lock (gate)
+                {
+                    outText = stdout.ToString();
+                    errText = stderr.ToString();
+                }
+                AssessmentResult result;
+                if (cancelled || cancelledAfterWait())
+                    result = AssessmentResult.Failure("研判已取消");
+                else if (timedOut)
+                    result = AssessmentResult.Failure("后台研判超时（" + timeoutSeconds + " 秒）");
+                else
+                    result = AssessmentCommand.Parse(outText, errText, exitCode, outputRoot);
+                lock (gate)
+                {
+                    if (!disposed && !cancelRequested)
+                    {
+                        pendingResult = result;
+                        hasResult = true;
+                    }
+                    running = false;
+                }
+            }
+            catch (Exception e)
+            {
+                lock (gate)
+                {
+                    if (!disposed && !cancelRequested)
+                    {
+                        pendingResult = AssessmentResult.Failure("研判后台异常：" + e.Message);
+                        hasResult = true;
+                    }
+                    running = false;
+                }
+            }
+            finally
+            {
+                try { p.Dispose(); } catch { }
+                lock (gate)
+                {
+                    if (ReferenceEquals(process, p)) process = null;
+                }
+            }
+        }
+
+        bool cancelledAfterWait()
+        {
+            lock (gate) return disposed || cancelRequested;
+        }
+
+        public bool TryTakeResult(out AssessmentResult result)
+        {
+            lock (gate)
+            {
+                if (hasResult)
+                {
+                    result = pendingResult;
+                    pendingResult = null;
+                    hasResult = false;
+                    return true;
+                }
+            }
+            result = null;
+            return false;
+        }
+
+        public void Dispose()
+        {
+            Process toKill;
+            Thread thread;
+            lock (gate)
+            {
+                if (disposed) return;
+                disposed = true;
+                cancelRequested = true;
+                toKill = process;
+                thread = worker;
+            }
+            if (toKill != null)
+            {
+                try { if (!toKill.HasExited) toKill.Kill(); } catch { }
+            }
+            if (thread != null && thread.IsAlive && thread != Thread.CurrentThread)
+            {
+                try { thread.Join(1000); } catch { }
+            }
+        }
+    }
+
+    public static class AssessmentCommand
+    {
+        static readonly Regex Identifier = new Regex(@"\A[A-Za-z0-9_-]{1,80}\z");
+
+        public static bool IsIdentifier(string value)
+        {
+            return Identifier.IsMatch(value ?? "");
+        }
+
+        public static string OutputRoot(string projectRoot)
+        {
+            return Path.GetFullPath(Path.Combine(projectRoot, "LocalData", "Assessment"));
+        }
+
+        // Matches PatrolDetection.ResolvePython: YUETU_PYTHON, repo/parent .venv, then PATH.
+        public static string ResolvePython(string projectRoot, bool windows)
+        {
+            string env = Environment.GetEnvironmentVariable("YUETU_PYTHON");
+            if (!string.IsNullOrEmpty(env) && File.Exists(env)) return env;
+            string[] rels = {
+                ".venv/Scripts/python.exe", ".venv/bin/python",
+                "../.venv/Scripts/python.exe", "../.venv/bin/python",
+                "../../.venv/Scripts/python.exe", "../../.venv/bin/python"
+            };
+            foreach (string rel in rels)
+            {
+                string candidate = Path.GetFullPath(Path.Combine(
+                    projectRoot, rel.Replace('/', Path.DirectorySeparatorChar)));
+                if (File.Exists(candidate)) return candidate;
+            }
+            string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+            string[] names = windows
+                ? new[] { "python.exe", "python3.exe" }
+                : new[] { "python3", "python" };
+            foreach (string dir in pathEnv.Split(Path.PathSeparator))
+            {
+                string trimmed = dir.Trim().Trim('"');
+                if (string.IsNullOrEmpty(trimmed)) continue;
+                foreach (string name in names)
+                {
+                    try
+                    {
+                        string candidate = Path.Combine(trimmed, name);
+                        if (File.Exists(candidate)) return candidate;
+                    }
+                    catch { }
+                }
+            }
+            return null;
+        }
+
+        // Known repo layout: <run root>/Inspection with sibling <run root>/tasks.
+        // Only return the sibling when it actually exists; never invent directories.
+        public static string ResolveTasksDir(string archiveStore)
+        {
+            if (string.IsNullOrEmpty(archiveStore)) return null;
+            try
+            {
+                string fullStore = Path.GetFullPath(archiveStore)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (!string.Equals(Path.GetFileName(fullStore), "Inspection", StringComparison.OrdinalIgnoreCase))
+                    return null;
+                string runRoot = Path.GetDirectoryName(fullStore);
+                if (string.IsNullOrEmpty(runRoot)) return null;
+                string tasksDir = Path.Combine(runRoot, "tasks");
+                return Directory.Exists(tasksDir) ? tasksDir : null;
+            }
+            catch { return null; }
+        }
+
+        public static string BuildArguments(AssessmentSelection selection, string projectRoot = null)
+        {
+            var raw = new List<string> {
+                "-B", "-u", "-m", "assessment.cli",
+                "--archive-store", selection.archiveStore,
+                "--experiment", selection.experiment,
+                "--archive", selection.archive,
+                "--baseline-day", selection.earlier,
+                "--review-day", selection.later
+            };
+            string tasksDir = !string.IsNullOrEmpty(selection.tasksDir)
+                ? selection.tasksDir : ResolveTasksDir(selection.archiveStore);
+            if (!string.IsNullOrEmpty(tasksDir) && Directory.Exists(tasksDir))
+            {
+                raw.Add("--tasks-dir");
+                raw.Add(tasksDir);
+            }
+            // Always pass the same output root that Parse validates against; when the
+            // caller omitted it, resolve the project default here instead of passing "".
+            string outputRoot = selection.outputRoot;
+            if (string.IsNullOrEmpty(outputRoot) && !string.IsNullOrEmpty(projectRoot))
+                outputRoot = OutputRoot(projectRoot);
+            raw.Add("--out");
+            raw.Add(outputRoot);
+            var quoted = new string[raw.Count];
+            for (int i = 0; i < raw.Count; ++i) quoted[i] = QuoteArgument(raw[i]);
+            return string.Join(" ", quoted);
+        }
+
+        static string QuoteArgument(string arg)
+        {
+            if (string.IsNullOrEmpty(arg)) return "\"\"";
+            bool needsQuote = false;
+            for (int i = 0; i < arg.Length; ++i)
+            {
+                if (char.IsWhiteSpace(arg[i]) || arg[i] == '"') { needsQuote = true; break; }
+            }
+            if (!needsQuote) return arg;
+            var builder = new StringBuilder("\"");
+            int backslashes = 0;
+            for (int i = 0; i < arg.Length; ++i)
+            {
+                char c = arg[i];
+                if (c == '\\') backslashes++;
+                else if (c == '"')
+                {
+                    builder.Append('\\', backslashes * 2 + 1);
+                    builder.Append('"');
+                    backslashes = 0;
+                }
+                else
+                {
+                    if (backslashes > 0) { builder.Append('\\', backslashes); backslashes = 0; }
+                    builder.Append(c);
+                }
+            }
+            if (backslashes > 0) builder.Append('\\', backslashes * 2);
+            builder.Append('"');
+            return builder.ToString();
+        }
+
+        public static AssessmentResult Parse(string stdout, string stderr, int exitCode, string outputRoot)
+        {
+            if (exitCode != 0)
+            {
+                string errorReason = ExtractError(stderr);
+                if (string.IsNullOrEmpty(errorReason))
+                {
+                    string trimmed = (stderr ?? "").Trim();
+                    errorReason = trimmed.Length > 0 ? trimmed : "Python 退出码 " + exitCode;
+                }
+                return AssessmentResult.Failure(errorReason);
+            }
+
+            Dictionary<string, object> doc;
+            try
+            {
+                doc = AssessmentJson.Parse(stdout) as Dictionary<string, object>;
+                if (doc == null) throw new FormatException("expected JSON object");
+            }
+            catch (Exception e)
+            {
+                return AssessmentResult.Failure("无法解析 CLI 输出：" + e.Message);
+            }
+
+            string reportDir = GetString(doc, "report_dir");
+            if (string.IsNullOrEmpty(reportDir))
+            {
+                var files = AsObject(GetValue(doc, "files"));
+                string resultFile = GetString(files, "result");
+                if (!string.IsNullOrEmpty(resultFile))
+                    reportDir = Path.GetDirectoryName(resultFile);
+            }
+            if (string.IsNullOrEmpty(reportDir))
+                return AssessmentResult.Failure("CLI 输出缺少结果路径");
+            string fullReportDir;
+            try { fullReportDir = Path.GetFullPath(reportDir); }
+            catch (Exception e) { return AssessmentResult.Failure("结果路径无效：" + e.Message); }
+            string root;
+            try { root = OutputRootSafe(outputRoot); }
+            catch (Exception e) { return AssessmentResult.Failure("结果目录无效：" + e.Message); }
+            if (!IsUnderRoot(fullReportDir, root))
+                return AssessmentResult.Failure("结果路径不在 LocalData/Assessment 内：" + reportDir);
+
+            string reportStatus = GetString(doc, "report_status");
+            bool reused = false;
+            object reusedRaw = GetValue(doc, "reused");
+            if (reusedRaw != null && reusedRaw.GetType() == typeof(bool)) reused = (bool)reusedRaw;
+
+            string status = reportStatus;
+            string reason = null;
+            string summary = null;
+            string knowledgeStatus = null;
+            var citations = new List<string>();
+            var reviewActions = new List<string>();
+            var modelReview = AsObject(GetValue(doc, "model_review"));
+            string modelStatus = GetString(modelReview, "status");
+            if (modelStatus == "available")
+                AppendStrings(reviewActions, GetValue(modelReview, "prioritized_actions"));
+            try
+            {
+                string resultPath = Path.GetFullPath(Path.Combine(fullReportDir, "result.json"));
+                if (IsUnderRoot(resultPath, root) && File.Exists(resultPath))
+                {
+                    var report = AssessmentJson.Parse(File.ReadAllText(resultPath, Encoding.UTF8))
+                        as Dictionary<string, object>;
+                    if (report != null)
+                    {
+                        string value = GetString(report, "status");
+                        if (!string.IsNullOrEmpty(value)) status = value;
+                        // Only blocking evidence gaps are the failure/limitation reason; reference
+                        // FMEA notes are non-blocking context and must not hide the change summary.
+                        reason = FirstBlockingItemText(report, "missing_evidence");
+                        summary = ChangeSummary(report);
+                        if (reviewActions.Count == 0) AppendStrings(reviewActions, GetValue(report, "followup_actions"));
+                        var knowledge = AsObject(GetValue(report, "knowledge_references"));
+                        knowledgeStatus = GetString(knowledge, "status");
+                        var entries = GetValue(knowledge, "citations") as List<object>;
+                        if (entries != null)
+                        {
+                            foreach (var entry in entries)
+                            {
+                                var cite = AsObject(entry);
+                                var title = GetString(cite, "title");
+                                var locator = GetString(cite, "locator");
+                                if (!string.IsNullOrEmpty(title) && !string.IsNullOrEmpty(locator) &&
+                                    Equals(GetValue(cite, "reference_only"), true))
+                                    citations.Add(title + " · " + locator);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(status)) parts.Add("状态 " + status);
+            if (!string.IsNullOrEmpty(reason)) parts.Add("原因 " + reason);
+            if (!string.IsNullOrEmpty(summary)) parts.Add("摘要 " + summary);
+            string detail = string.Join("；", parts.ToArray());
+            string message = "研判完成";
+            if (!string.IsNullOrEmpty(detail)) message += "：" + detail;
+            if (reused) message += "（复用已有报告）";
+            message += "\n结果：" + fullReportDir;
+            var parsed = new AssessmentResult {
+                Success = true,
+                Reused = reused,
+                Status = status,
+                Reason = reason,
+                Summary = summary,
+                ReportPath = fullReportDir,
+                Message = message,
+                KnowledgeStatus = knowledgeStatus,
+                ModelStatus = modelStatus,
+                ModelName = GetString(modelReview, "model")
+            };
+            parsed.Citations.AddRange(citations);
+            parsed.ReviewActions.AddRange(reviewActions);
+            return parsed;
+        }
+
+        static void AppendStrings(List<string> target, object values)
+        {
+            var list = values as List<object>;
+            if (list == null) return;
+            foreach (var value in list)
+            {
+                var text = value as string;
+                if (!string.IsNullOrWhiteSpace(text)) target.Add(text);
+            }
+        }
+
+        static string OutputRootSafe(string outputRoot)
+        {
+            if (string.IsNullOrEmpty(outputRoot))
+                throw new ArgumentException("outputRoot is required");
+            return Path.GetFullPath(outputRoot);
+        }
+
+        static string ExtractError(string stderr)
+        {
+            string trimmed = (stderr ?? "").Trim();
+            if (trimmed.Length == 0) return null;
+            try
+            {
+                var doc = AssessmentJson.Parse(trimmed) as Dictionary<string, object>;
+                if (doc != null)
+                {
+                    string code = GetString(doc, "error");
+                    string message = GetString(doc, "message");
+                    if (!string.IsNullOrEmpty(code) && !string.IsNullOrEmpty(message))
+                        return code + ": " + message;
+                    if (!string.IsNullOrEmpty(message)) return message;
+                    if (!string.IsNullOrEmpty(code)) return code;
+                }
+            }
+            catch { }
+            return trimmed;
+        }
+
+        static bool IsUnderRoot(string path, string root)
+        {
+            string fullPath = Path.GetFullPath(path);
+            string fullRoot = Path.GetFullPath(root)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            StringComparison comparison = Path.DirectorySeparatorChar == '\\'
+                ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return fullPath.StartsWith(fullRoot, comparison);
+        }
+
+        static object GetValue(Dictionary<string, object> obj, string key)
+        {
+            if (obj == null) return null;
+            object value;
+            return obj.TryGetValue(key, out value) ? value : null;
+        }
+
+        static Dictionary<string, object> AsObject(object value)
+        {
+            return value as Dictionary<string, object>;
+        }
+
+        static string GetString(Dictionary<string, object> obj, string key)
+        {
+            object value = GetValue(obj, key);
+            return value as string;
+        }
+
+        static string FirstBlockingItemText(Dictionary<string, object> doc, string key)
+        {
+            var items = GetValue(doc, key) as List<object>;
+            if (items == null) return null;
+            foreach (object item in items)
+            {
+                var obj = item as Dictionary<string, object>;
+                if (obj == null) continue;
+                object blocking = GetValue(obj, "blocking");
+                if (blocking is bool && !(bool)blocking) continue;
+                string text = GetString(obj, "message");
+                if (string.IsNullOrEmpty(text)) text = GetString(obj, "note");
+                if (!string.IsNullOrEmpty(text)) return text;
+            }
+            return null;
+        }
+
+        // Prefer a guarded trend, else a guarded raw delta with units, falling back to notes.
+        // Water/leakage reports prioritize area over length/width; crack reports the reverse.
+        static string ChangeSummary(Dictionary<string, object> report)
+        {
+            var changes = new List<Dictionary<string, object>>();
+            var rawChanges = GetValue(report, "changes") as List<object>;
+            if (rawChanges != null)
+            {
+                foreach (object item in rawChanges)
+                {
+                    var obj = item as Dictionary<string, object>;
+                    if (obj != null) changes.Add(obj);
+                }
+            }
+            string[] order = IsWaterReport(report)
+                ? new[] { "area", "width", "length" }
+                : new[] { "length", "width", "area" };
+            foreach (string metric in order)
+            {
+                foreach (var change in changes)
+                {
+                    if (!string.Equals(GetString(change, "metric"), metric,
+                        StringComparison.OrdinalIgnoreCase)) continue;
+                    string trend = GetString(change, "trend");
+                    if (!string.IsNullOrEmpty(trend))
+                        return MetricLabel(metric) + " " + TrendLabel(trend) + TrendDetail(change);
+                    string raw = RawDeltaText(change, metric);
+                    if (!string.IsNullOrEmpty(raw)) return raw;
+                }
+            }
+            return FirstArrayString(report, "notes");
+        }
+
+        static bool IsWaterReport(Dictionary<string, object> report)
+        {
+            var facts = GetValue(report, "observed_facts") as List<object>;
+            if (facts == null) return false;
+            foreach (object item in facts)
+            {
+                var fact = item as Dictionary<string, object>;
+                if (fact == null) continue;
+                string group = GetString(fact, "category_group");
+                if (string.IsNullOrEmpty(group)) group = GetString(fact, "category");
+                if (IsWaterCategory(group)) return true;
+            }
+            return false;
+        }
+
+        static bool IsWaterCategory(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            switch (value.Trim().ToLowerInvariant())
+            {
+                case "water":
+                case "seepage":
+                case "leak":
+                case "leakage":
+                    return true;
+            }
+            return value == "渗水" || value == "漏水";
+        }
+
+        static string MetricLabel(string metric)
+        {
+            if (string.Equals(metric, "length", StringComparison.OrdinalIgnoreCase)) return "长";
+            if (string.Equals(metric, "width", StringComparison.OrdinalIgnoreCase)) return "宽";
+            if (string.Equals(metric, "area", StringComparison.OrdinalIgnoreCase)) return "面积";
+            return metric;
+        }
+
+        static string TrendLabel(string trend)
+        {
+            if (string.Equals(trend, "increase", StringComparison.OrdinalIgnoreCase)) return "增长";
+            if (string.Equals(trend, "decrease", StringComparison.OrdinalIgnoreCase)) return "减小";
+            if (string.Equals(trend, "stable", StringComparison.OrdinalIgnoreCase)) return "稳定";
+            return trend;
+        }
+
+        static string UnitText(string unit)
+        {
+            if (string.IsNullOrEmpty(unit)) return "";
+            if (string.Equals(unit, "cm2", StringComparison.OrdinalIgnoreCase)) return "cm²";
+            return unit;
+        }
+
+        static string TrendDetail(Dictionary<string, object> change)
+        {
+            string unit = UnitText(GetString(change, "units"));
+            double? before = ToDouble(GetValue(change, "baseline_value"));
+            double? after = ToDouble(GetValue(change, "review_value"));
+            if (!before.HasValue || !after.HasValue)
+                return unit.Length > 0 ? "（仅测试夹具配置容差，" + unit + "）" : "";
+            return "（" + FormatNumber(before.Value) + " → " + FormatNumber(after.Value) +
+                (unit.Length > 0 ? " " + unit : "") + "，仅测试夹具配置容差）";
+        }
+
+        static string RawDeltaText(Dictionary<string, object> change, string metric)
+        {
+            object allowedRaw = GetValue(change, "raw_delta_allowed");
+            if (!(allowedRaw is bool) || !(bool)allowedRaw) return null;
+            double? delta = ToDouble(GetValue(change, "raw_delta"));
+            if (!delta.HasValue) return null;
+            string unit = UnitText(GetString(change, "units"));
+            object comparableRaw = GetValue(change, "comparable");
+            bool comparable = comparableRaw is bool && (bool)comparableRaw;
+            string status = GetString(change, "status");
+            bool notComparable = !comparable ||
+                string.Equals(status, "raw_only_not_comparable", StringComparison.OrdinalIgnoreCase);
+            string guard = notComparable
+                ? "仅原始差值，不可比，不判趋势"
+                : "仅原始差值，未配置容差，不判趋势";
+            string signed = delta.Value > 0
+                ? "+" + FormatNumber(delta.Value) : FormatNumber(delta.Value);
+            return MetricLabel(metric) + " " + signed + (unit.Length > 0 ? " " + unit : "") +
+                "（" + guard + "）";
+        }
+
+        static double? ToDouble(object value)
+        {
+            if (value is double) return (double)value;
+            if (value is long) return (long)value;
+            if (value is int) return (int)value;
+            return null;
+        }
+
+        static string FormatNumber(double value)
+        {
+            return value.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        static string FirstArrayString(Dictionary<string, object> doc, string key)
+        {
+            var items = GetValue(doc, key) as List<object>;
+            if (items == null) return null;
+            foreach (object item in items)
+            {
+                string text = item as string;
+                if (!string.IsNullOrEmpty(text)) return text;
+            }
+            return null;
+        }
+    }
+
+    // Minimal tolerant JSON reader: ignores unknown/optional fields such as FMEA.
+    sealed class AssessmentJson
+    {
+        const int MaxDepth = 64;
+        readonly string text;
+        int index;
+
+        AssessmentJson(string text) { this.text = text ?? ""; }
+
+        public static object Parse(string text)
+        {
+            var reader = new AssessmentJson(text);
+            reader.Skip();
+            if (reader.index >= reader.text.Length) throw new FormatException("empty JSON");
+            object value = reader.ReadValue(0);
+            reader.Skip();
+            if (reader.index != reader.text.Length) throw new FormatException("trailing JSON");
+            return value;
+        }
+
+        void Skip()
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index])) index++;
+        }
+
+        object ReadValue(int depth)
+        {
+            if (depth > MaxDepth) throw new FormatException("JSON nesting too deep");
+            Skip();
+            if (index >= text.Length) throw new FormatException("unexpected end of JSON");
+            char c = text[index];
+            if (c == '{') return ReadObject(depth + 1);
+            if (c == '[') return ReadArray(depth + 1);
+            if (c == '"') return ReadString();
+            if (c == 't') { Expect("true"); return true; }
+            if (c == 'f') { Expect("false"); return false; }
+            if (c == 'n') { Expect("null"); return null; }
+            return ReadNumber();
+        }
+
+        Dictionary<string, object> ReadObject(int depth)
+        {
+            var result = new Dictionary<string, object>(StringComparer.Ordinal);
+            index++; // {
+            Skip();
+            if (index < text.Length && text[index] == '}') { index++; return result; }
+            while (true)
+            {
+                Skip();
+                if (index >= text.Length || text[index] != '"')
+                    throw new FormatException("expected object key");
+                string key = ReadString();
+                Skip();
+                if (index >= text.Length || text[index] != ':')
+                    throw new FormatException("expected colon");
+                index++;
+                result[key] = ReadValue(depth);
+                Skip();
+                if (index >= text.Length) throw new FormatException("unterminated object");
+                if (text[index] == ',') { index++; continue; }
+                if (text[index] == '}') { index++; return result; }
+                throw new FormatException("expected object separator");
+            }
+        }
+
+        List<object> ReadArray(int depth)
+        {
+            var result = new List<object>();
+            index++; // [
+            Skip();
+            if (index < text.Length && text[index] == ']') { index++; return result; }
+            while (true)
+            {
+                result.Add(ReadValue(depth));
+                Skip();
+                if (index >= text.Length) throw new FormatException("unterminated array");
+                if (text[index] == ',') { index++; continue; }
+                if (text[index] == ']') { index++; return result; }
+                throw new FormatException("expected array separator");
+            }
+        }
+
+        string ReadString()
+        {
+            index++; // opening quote
+            var builder = new StringBuilder();
+            while (index < text.Length)
+            {
+                char c = text[index++];
+                if (c == '"') return builder.ToString();
+                if (c != '\\') { builder.Append(c); continue; }
+                if (index >= text.Length) throw new FormatException("unterminated escape");
+                char escape = text[index++];
+                switch (escape)
+                {
+                    case '"': builder.Append('"'); break;
+                    case '\\': builder.Append('\\'); break;
+                    case '/': builder.Append('/'); break;
+                    case 'b': builder.Append('\b'); break;
+                    case 'f': builder.Append('\f'); break;
+                    case 'n': builder.Append('\n'); break;
+                    case 'r': builder.Append('\r'); break;
+                    case 't': builder.Append('\t'); break;
+                    case 'u':
+                        if (index + 4 > text.Length) throw new FormatException("invalid unicode escape");
+                        int code = int.Parse(text.Substring(index, 4),
+                            NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                        index += 4;
+                        builder.Append((char)code);
+                        break;
+                    default: throw new FormatException("unknown escape");
+                }
+            }
+            throw new FormatException("unterminated string");
+        }
+
+        object ReadNumber()
+        {
+            int start = index;
+            while (index < text.Length)
+            {
+                char c = text[index];
+                if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E')
+                    index++;
+                else break;
+            }
+            if (index == start) throw new FormatException("expected JSON value");
+            return double.Parse(text.Substring(start, index - start),
+                NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        void Expect(string token)
+        {
+            if (index + token.Length > text.Length ||
+                string.CompareOrdinal(text, index, token, 0, token.Length) != 0)
+                throw new FormatException("expected " + token);
+            index += token.Length;
+        }
+    }
+}

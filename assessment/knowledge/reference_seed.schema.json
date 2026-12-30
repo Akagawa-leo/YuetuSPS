@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "assessment/knowledge/reference_seed.schema.json",
+  "title": "Reference knowledge seed",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "seed_kind",
+    "usage_policy",
+    "source_attribution",
+    "chains"
+  ],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "seed_kind": { "const": "reference_knowledge_seed" },
+    "usage_policy": {
+      "type": "object",
+      "required": [
+        "intended_use",
+        "forbidden_use",
+        "reference_only",
+        "non_engineering",
+        "contains_rating_thresholds",
+        "contains_formal_clauses",
+        "review_status"
+      ],
+      "properties": {
+        "intended_use": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "forbidden_use": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "reference_only": { "const": true },
+        "non_engineering": { "const": true },
+        "contains_rating_thresholds": { "const": false },
+        "contains_formal_clauses": { "const": false },
+        "review_status": { "type": "string" }
+      }
+    },
+    "source_attribution": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "upstream_repository",
+        "upstream_commit",
+        "upstream_path",
+        "upstream_git_blob_sha",
+        "upstream_license",
+        "underlying_reference",
+        "adaptation_note"
+      ],
+      "properties": {
+        "source_id": { "type": "string" },
+        "upstream_repository": { "type": "string", "format": "uri" },
+        "upstream_commit": { "type": "string" },
+        "upstream_path": { "type": "string" },
+        "upstream_git_blob_sha": { "type": "string" },
+        "upstream_license": {
+          "type": "object",
+          "required": ["id", "copyright", "note"],
+          "properties": {
+            "id": { "type": "string" },
+            "copyright": { "type": "string" },
+            "note": { "type": "string" }
+          }
+        },
+        "underlying_reference": { "type": "string" },
+        "adaptation_note": { "type": "string" }
+      }
+    },
+    "chains": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "chain_id",
+          "reference_only",
+          "non_engineering",
+          "source_ids",
+          "source_documents",
+          "component",
+          "mechanism",
+          "defect",
+          "indicators",
+          "cause",
+          "intervention_reference"
+        ],
+        "not": {
+          "anyOf": [
+            { "required": ["thresholds"] },
+            { "required": ["threshold"] },
+            { "required": ["rating"] }
+          ]
+        },
+        "properties": {
+          "chain_id": { "type": "string", "pattern": "^FMEA-" },
+          "reference_only": { "const": true },
+          "non_engineering": { "const": true },
+          "source_ids": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "source_documents": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "source_reference": { "type": "string" },
+          "component": {
+            "type": "object",
+            "required": ["component_id", "name"],
+            "properties": {
+              "component_id": { "type": "string" },
+              "name": { "type": "string" },
+              "name_zh": { "type": "string" }
+            }
+          },
+          "mechanism": {
+            "type": "object",
+            "required": ["mechanism_id", "category"],
+            "properties": {
+              "mechanism_id": { "type": "string" },
+              "category": { "type": "string" },
+              "summary_zh": { "type": "string" }
+            }
+          },
+          "defect": {
+            "type": "object",
+            "required": ["defect_id", "name"],
+            "properties": {
+              "defect_id": { "type": "string" },
+              "name": { "type": "string" },
+              "name_zh": { "type": "string" },
+              "summary_zh": { "type": "string" },
+              "grading": { "type": "string" }
+            }
+          },
+          "indicators": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["indicator_id", "name", "type", "source_unit", "measurement_method"],
+              "properties": {
+                "indicator_id": { "type": "string" },
+                "name": { "type": "string" },
+                "name_zh": { "type": "string" },
+                "type": { "type": "string" },
+                "source_unit": { "type": "string" },
+                "measurement_method": { "type": "string" },
+                "coding_system": { "type": ["array", "null"] },
+                "source_codes": { "type": "array" },
+                "note": { "type": "string" }
+              }
+            }
+          },
+          "cause": {
+            "type": "object",
+            "required": ["cause_id", "category", "contributing_factors"],
+            "properties": {
+              "cause_id": { "type": "string" },
+              "category": { "type": "string" },
+              "summary_zh": { "type": "string" },
+              "contributing_factors": { "type": "array", "items": { "type": "string" } },
+              "inference_confidence_upstream": { "type": "string" }
+            }
+          },
+          "intervention_reference": {
+            "type": "object",
+            "required": ["intervention_id", "name", "not_auto_recommended", "cautions"],
+            "properties": {
+              "intervention_id": { "type": "string" },
+              "name": { "type": "string" },
+              "name_zh": { "type": "string" },
+              "source_reference": { "type": "string" },
+              "not_auto_recommended": { "const": true },
+              "cautions": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}
