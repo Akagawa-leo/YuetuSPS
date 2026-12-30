@@ -315,6 +315,7 @@ public sealed class InspectionRig : MonoBehaviour
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             replay.Bridge.ShowAnnotations=GUILayout.Toggle(replay.Bridge.ShowAnnotations,"辅助标注(A · 人眼专用)");
+            Detector.VideoButton();
             GUILayout.EndHorizontal();
             if(!string.IsNullOrEmpty(replay.Bridge.LastReportStatus))
                 GUILayout.Label(replay.Bridge.LastReportStatus);

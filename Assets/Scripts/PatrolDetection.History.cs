@@ -43,6 +43,7 @@ public sealed partial class PatrolDetection
         GUILayout.Label("历史档案   /   当前实验 "+Short(session)+"   ·   "+Archive.Rows.Count+" 条观测");
         if(GUILayout.Button("返回巡检",GUILayout.Width(105))) CloseHistory();
         GUILayout.EndHorizontal();
+        VideoHistory();
         if(Archive.Rows.Count==0)
             GUILayout.Label("本实验暂无自动停车观测。返回巡检，点击出发后等待首次归档。");
         else

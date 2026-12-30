@@ -4,6 +4,8 @@
 
 **数字人语音汇报**　首次选 6 安装温和、沉稳两种中文女声并试听，以后选 5 离线播放。未安装自然音色时，选 5 使用 Windows 中文桌面语音。仓库自带完整的 3D 模型、动作和巡检工装图集。实际巡检时，在“档案双日对比(B)”查询同一档案的两期观测并选择“生成研判”，小优会播报结果、证据限制和复查建议。详见[数字人试听与验证](docs/assessment-voice.md)。
 
+**整趟巡检视频**　联合巡检完成一次往返并归档后，后台自动生成 3–5 分钟的中文视频。点「研判视频」或「历史档案」查看进度、播放与更新。小优按本趟统计、重点病害历次照片、研判与处理建议依次播报。打开回放页可跳转章节，展开档案查看每次观测。已有旧环境请先选 4 补齐视频依赖。详见[巡检视频和复核说明](docs/patrol-video.md)。
+
 **个人训练成果**　[19 类训练汇总](runs/dacl10k-ninja-baselines/SUMMARY.md) · [19 套权重](runs/dacl10k-ninja-baselines) · [V2 检测模型](Detection) · [PyTorch 检查点及使用说明](training/README.md)
 
 使用 Unity 6000.7.1f1。正式联调从 PowerShell 运行 `./tools/Stage1.ps1 -Mode Demo`，载入三路 YOLO、V2 和侧摄分割。详见[三方接口与验收](docs/stage1-merge.md)。Unity 菜单 **Demo → Play Unified Patrol (A+B+C)** 保留[无启动参数的基础流程](docs/patrol-replay.md)。

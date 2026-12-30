@@ -1,0 +1,7 @@
+{
+  "command": ["node", "tools/avatar/render-alpha.cjs"],
+  "width": 300,
+  "height": 300,
+  "timeout_seconds": 600,
+  "is_mock": false
+}

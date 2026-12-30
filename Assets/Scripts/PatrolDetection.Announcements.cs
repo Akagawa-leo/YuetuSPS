@@ -53,6 +53,8 @@ public sealed partial class PatrolDetection
                         bridge.CrackLabView.DisplayedEdges>0;
                     File.WriteAllText(path+".tmp",JsonUtility.ToJson(taskRecord,true));
                     File.Move(path+".tmp",path);
+                    // The CSV export below can retry. Queue video only on the first commit.
+                    RegisterPatrolVideo(taskRecord,path,true);
                 }
                 if(replay.Bridge) replay.Bridge.RecordTaskCompleted(taskRecord);
                 Announcements.Send(taskRecord.Event("completed","patrol_completed",

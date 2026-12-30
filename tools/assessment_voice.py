@@ -1,5 +1,6 @@
-"""Offline Mandarin narration for Yuetu. Each process renders one local report."""
+"""Offline Mandarin narration for Yuetu. Reuse one model for a whole report."""
 import argparse
+from functools import lru_cache
 from pathlib import Path
 import re
 import wave
@@ -175,11 +176,9 @@ def trim(samples):
     return samples
 
 
-def render(text, voice, output):
+@lru_cache(maxsize=1)
+def _engine():
     encoder = Mandarin(MODEL)
-    parts = narration_parts(text, encoder, voice)
-    if not parts:
-        raise ValueError("empty narration")
     styles = np.memmap(MODEL / "voices.bin", dtype="<f4", mode="r", shape=(103, 510, 256))
     options = ort.SessionOptions()
     options.intra_op_num_threads = 4
@@ -187,6 +186,15 @@ def render(text, voice, output):
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     session = ort.InferenceSession(str(MODEL / "model.int8.onnx"), options,
                                    providers=["CPUExecutionProvider"])
+    return encoder, styles, session
+
+
+def synthesize(text, voice):
+    """Return mono signed 16-bit PCM at RATE, including natural sentence pauses."""
+    encoder, styles, session = _engine()
+    parts = narration_parts(text, encoder, voice)
+    if not parts:
+        raise ValueError("empty narration")
     audio = [np.zeros(1920, np.float32)]
     for ids, speed, pause in parts:
         data = {"tokens": np.array([[0, *ids, 0]], dtype=np.int64),
@@ -202,9 +210,14 @@ def render(text, voice, output):
     positions = np.arange(0, len(samples), MODEL_RATE / RATE)
     samples = np.interp(positions, np.arange(len(samples)), samples)
     gain = min(.89 / np.max(np.abs(samples)), .095 / np.sqrt(np.mean(samples ** 2)))
+    return np.rint(samples * gain * 32767).astype("<i2").tobytes()
+
+
+def render(text, voice, output):
+    pcm = synthesize(text, voice)
     with wave.open(str(output), "wb") as wav:
         wav.setparams((1, 2, RATE, 0, "NONE", ""))
-        wav.writeframes(np.rint(samples * gain * 32767).astype("<i2").tobytes())
+        wav.writeframes(pcm)
 
 
 if __name__ == "__main__":

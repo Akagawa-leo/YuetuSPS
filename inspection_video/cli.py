@@ -19,7 +19,12 @@ from .supplement import discover_gaps
 
 def parser():
     p = argparse.ArgumentParser(prog="python -m inspection_video", description="证据约束的巡检汇报视频 V1")
-    p.add_argument("command", choices=["export", "plan", "gaps", "render", "status", "cancel"])
+    p.add_argument("command", choices=["patrol", "export", "plan", "gaps", "render", "status", "cancel"])
+    p.add_argument("--root", help="巡检记录根目录，含 tasks 和 Inspection")
+    p.add_argument("--task-id", help="已完成的往返巡检任务编号")
+    p.add_argument("--voice", choices=["warm", "steady", "system"], help="整趟播报声音，默认沿用 YUETU_VOICE")
+    p.add_argument("--sample", action="store_true", help="整片明确标记为模拟样例")
+    p.add_argument("--force", action="store_true", help="档案未变时也重新合成")
     p.add_argument("--report", help="现有研判 result.json")
     p.add_argument("--asset-root", help="原 Inspection 档案根目录（只读）")
     p.add_argument("--out", required=True, help="交接文件或任务输出根目录")
@@ -38,7 +43,14 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        if args.command == "export":
+        if args.command == "patrol":
+            if not args.root or not args.task_id:
+                raise VideoContractError("missing_arguments", "--root 与 --task-id 必填")
+            from .patrol import generate_patrol
+            doc = generate_patrol(args.root, args.task_id, args.out, voice=args.voice,
+                                  sample=args.sample, force=args.force)
+            print(json.dumps(doc, ensure_ascii=False))
+        elif args.command == "export":
             if not args.report or not args.asset_root:
                 raise VideoContractError("missing_arguments", "--report 与 --asset-root 必填")
             doc = export_file(args.report, args.asset_root, args.out)

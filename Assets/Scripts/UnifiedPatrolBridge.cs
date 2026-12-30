@@ -138,8 +138,11 @@ public sealed class UnifiedPatrolBridge : MonoBehaviour
             try
             {
                 var entry=JsonUtility.FromJson<PatrolTaskRecord>(File.ReadAllText(path));
-                if(entry!=null && entry.experiment==experimentKey && entry.day>=2 &&
-                   entry.taskId==Path.GetFileNameWithoutExtension(path)) completed[entry.taskId]=entry;
+                if(entry==null || entry.day<2 || entry.taskId!=Path.GetFileNameWithoutExtension(path)) continue;
+                // Unlocked drafts get a new experiment key on restart. Their videos
+                // remain available for playback, outside the active CSV evaluation.
+                detector.RegisterPatrolVideo(entry,path,false);
+                if(entry.experiment==experimentKey) completed[entry.taskId]=entry;
             }
             catch(ArgumentException e){ Debug.LogWarning("Invalid task "+path+" "+e.Message); }
         }

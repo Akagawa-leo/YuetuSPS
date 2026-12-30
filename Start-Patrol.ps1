@@ -26,11 +26,18 @@ try {
         }
         $Python=$venv
         if ($Mode -eq 'VoicePreview') {
-            & $Python -m pip install 'numpy>=1.26' 'onnxruntime>=1.22'
+            & $Python -m pip install 'numpy>=1.26' 'onnxruntime>=1.22' 'Pillow>=10.0' 'imageio-ffmpeg>=0.5.1'
         } else {
             & $Python -m pip install -r Detection/requirements.txt
         }
         if ($LASTEXITCODE) { throw 'Dependency install failed.' }
+        # Only the optional full VRM renderer needs Node. Without it, video
+        # production stays offline using the included patrol mouth poses.
+        if ((Get-Command npm.cmd -ErrorAction SilentlyContinue) -and
+            !(Test-Path -LiteralPath './LocalData/AssessmentAvatar/node_modules/playwright-core/package.json')) {
+            & npm.cmd install --prefix ./LocalData/AssessmentAvatar --no-save --ignore-scripts --no-audit --no-fund --fetch-retries=1 playwright-core
+            if ($LASTEXITCODE) { Write-Warning 'Using the offline patrol portrait for video playback.' }
+        }
     }
     $env:YUETU_PYTHON=$Python
     if ($Mode -eq 'VoicePreview') {
@@ -47,6 +54,8 @@ try {
     }
     & $Python -B -c 'import cv2,numpy,onnxruntime;assert cv2.ml and tuple(map(int,onnxruntime.__version__.split(chr(46))[:2]))>=(1,22)'
     if ($LASTEXITCODE) { throw 'Run ./Start-Patrol.ps1 -Setup to install the project dependencies.' }
+    & $Python -B -c 'import PIL,imageio_ffmpeg'
+    if ($LASTEXITCODE) { Write-Warning 'Video dependencies missing. Use setup option 4 to enable automatic patrol videos.' }
     $version=((Get-Content ProjectSettings/ProjectVersion.txt -First 1) -split ' ')[-1]
     if (!$Editor) {
         $Editor=@("$env:ProgramFiles\Unity\Hub\Editor\$version\Editor\Unity.exe",
