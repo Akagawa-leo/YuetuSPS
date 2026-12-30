@@ -185,3 +185,17 @@
 - **测试**：新增 `assessment/tests/test_overall_future_risk.py`（裂缝/渗漏分支选择、混合冲突、空观测、未检出与待复核、夹具趋势确定性、严格 schema、Markdown 顺序、无模型回退、CLI 临时目录写入/report.md 缓存修复/旧结果重算）；更新既有 CLI 目录断言包含 `report.md`。全部新测试使用临时目录，未写已有档案或旧 `LocalData` 报告，未联网，未提交推送。
 - **文档**：更新 `docs/assessment-quickstart.md`、`docs/assessment-handoff-current.md`、`docs/assessment-design.md`。
 - **限制/下一步**：未运行 Unity 测试/前台操作，未做现场工程安全判定；Unity 端需在可运行环境编译并复跑 `AssessmentRunnerTests` 与真实面板顺序/长内容滚动核对。
+
+## 2026-12-30｜P2 本机/官方 API 试行与结构化提示修正
+
+- **新任务书**：按用户下载的 `Tunnel_Assessment_P2_Agent.md` 在现有研判上开发，保持一级章节为总体分析、具体研判、条件性未来风险。调研、审查决断、工具查询、正式报告和下游交接分别实现；正式条款仍为 0 条获批，待审摘录不作为正式依据，参考知识仅为参考。
+- **真实模型**：本机 Ollama `qwen3.5:9b` 在首轮 P2 请求中因上下文不足被拒绝；调整 `num_ctx` 后多次在 35/65/120 秒测试上限超时并整份回退 1.1。官方 DeepSeek HTTPS 接口 `api.deepseek.com/v1/chat/completions`、`deepseek-flash` 随后排除了额度问题并可正常返回结构化结果（`deepseek-v4-pro` 也返回过 decide 结果，其纠错超时）。真实请求仅用合成四期夹具测试；`report.assessment_id` 原始规则结果保持不变，P2 结果单独落盘。
+- **发现并修正的提示/回传缺口**：DeepSeek 首次输出结构不符合 P2 的严格字段约束（别名、额外键、未带必需主 `claim_id`）；补充输出字段约定后，进一步发现模型把观察 ID 当作档案 ID、使用了不存在的 `relation` 枚举值。已在 stage1 schema/参数约定中明确档案 ID、允许的 `relation` 值与日期约定；工具调用由此真实到达 `query_nearby_defects`，有/无邻近证据分别返回 `ok`(2条) 与 `no_records`。这些是提示合同修正，不是放宽引用或事实校验。
+- **验收状态（未全通过）**：DeepSeek 两组都真实调用了相邻查询、测量查询和历史查询，正确保留原始 +0.08 mm 与不可比限制，但最终复查排序仍以 C16/C17（统一标定、补误差容差）在前，没有按样例要求把“先核查标定并复测对照点”作为首选；两组均因个别条件语句被判 `unfounded_growth_claim` 而进入 `partial_fallback`（规则原文保留、相关条目待人工复核）。因此真实模型的核心证据影响决断验收尚未通过，不记为 AI 成功。模拟测试只证明校验和工具链可以产生对应效果，不代替真实模型验收。
+- **接口**：新增官方 `assessment/p2_deepseek.py`（仅 `https://api.deepseek.com/v1/chat/completions`，模型限定 `deepseek-flash`/`deepseek-v4-pro`，密钥只读 `DEEPSEEK_API_KEY`），CLI `--model-mode review --p2-provider deepseek --p2-model deepseek-flash` 已通过临时夹具真实冒烟；默认仍为本机 Ollama、未改任何正式预设或旧报告。专项单元测试（含新提示合同与传输错误）通过；Unity/前端及正式条款、规划求解器、真实视频未在本次验收。P2 已单独提交到本地分支，尚未推送。
+
+### 追加｜证据使用门与最终 DeepSeek 成对结果
+
+- 程序新增 `_evidence_gate_errors`：同批次对照返回同向原始变化且复查建议全部原样采纳时，触发一次有界纠错；纠错仍未产生有效改写则整份回退 1.1 并记录 `evidence_not_acted_on`，不能把排序变化标成 AI 审查成功。互补性模拟测试覆盖“仅改排序被拒”和“有依据修正后可发布”。
+- 真实 DeepSeek `deepseek-flash` 两组均 HTTP 200，实际调用 3 次（review/decide/correct），四期夹具原始宽度差 +0.08 mm 保持不可比、不判增长。有邻近证据组查询到 2 条同批次对照记录，正式复查清单第 3 项改为「优先统一标定并交叉复测目标与同批次对照 N1、N2」，第 4 项将单独配置容差标为「暂缓」；无邻近证据组复查建议全部保留规则原文。两组发布状态为 `partial_fallback`（个别正确建议被严格语义校验拦回，保留规则原文待人工复核），不是无降级全部通过。产物保存于 `LocalData/AssessmentExamples/P2-DeepSeek-Pair-Gated-20261230/`（本地忽略目录）。
+- 本轮未交完整三版实测统计、规划求解器验收或 Unity 实屏验收；Unity/Runner 已补 P2 结果解析、决断与降级展示、路径回查与显式调用选项，但未重编译/运行 EditMode。不得把本记录当作完整 P2 验收。

@@ -17,6 +17,7 @@ from .references import integrate_references, load_reference_seed
 from .outlook import build_future_risk, build_overall_analysis
 from .rules import evaluate_rules
 from .report_context import reference_excerpts
+from .formal_retrieval import build_formal_clause_context, formal_context_key
 
 
 def utc_now() -> str:
@@ -133,6 +134,7 @@ def build_report(
     *,
     reference: dict | None = None,
     generated_at: str | None = None,
+    formal_clause_options: dict | None = None,
 ) -> tuple[dict, dict]:
     """Return ``(report, status)`` for a validated, normalized request."""
     if reference is None:
@@ -195,11 +197,20 @@ def build_report(
     reference_meta = reference.get("meta")
     knowledge = reference_excerpts(observed_facts)
     knowledge_key = 'lexical-reference-v1:' + knowledge.get('corpus_hash', knowledge['status'])
-    versions_meta = versions(reference_meta, knowledge_key)
+    options = dict(formal_clause_options or {})
+    formal_context = build_formal_clause_context(
+        registry_path=options.get("registry_path"),
+        as_of_date=options.get("as_of_date"),
+        scope=options.get("scope"),
+        category_groups=[fact["category_group"] for fact in observed_facts],
+    )
+    formal_key = formal_context_key(formal_context)
+    versions_meta = versions(reference_meta, knowledge_key, formal_key)
     report = {
         "schema_version": REPORT_SCHEMA_VERSION,
-        "assessment_id": make_assessment_id(request, reference_meta, knowledge_key),
+        "assessment_id": make_assessment_id(request, reference_meta, knowledge_key, formal_key),
         "knowledge_references": knowledge,
+        "formal_clause_context": formal_context,
         "experiment_id": request["experiment_id"],
         "archive_id": request["archive_id"],
         "baseline_day": baseline_day,

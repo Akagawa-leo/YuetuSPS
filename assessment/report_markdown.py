@@ -213,4 +213,81 @@ def render_report_markdown(report: dict) -> str:
         _bullets(lines, "升级条件", branch.get("escalation_conditions"))
         _bullets(lines, "局限", branch.get("limitations"))
 
+    formal = report.get("formal_clause_context") or {}
+    if formal:
+        lines.append("## 4. 正式条款检索（仅经批准且权利确认的条款）")
+        lines.append("")
+        lines.append(f"- 检索状态：{_value(formal.get('status'))}")
+        lines.append(f"- 评估基准日期（显式）：{_value(formal.get('evaluation_reference_date'))}")
+        lines.append(f"- 适用范围（显式）：{_value(formal.get('scope'))}")
+        groups = formal.get("defect_groups") or []
+        lines.append("- 相关病害组：" + ("、".join(groups) if groups else "无"))
+        lines.append(f"- 返回/符合条款数：{formal.get('returned_clauses')} / {formal.get('registry_eligible_clauses')}")
+        if formal.get("registry_content_hash"):
+            lines.append(f"- 条款清单内容哈希：{formal.get('registry_content_hash')}")
+        if formal.get("disclosure"):
+            lines.append("")
+            lines.append(f"说明：{formal['disclosure']}")
+            lines.append("")
+        for clause in formal.get("clauses") or []:
+            effective = clause.get("effective_from")
+            if clause.get("effective_until"):
+                effective = f"{effective} 至 {clause['effective_until']}"
+            body = clause.get("excerpt")
+            if body is None:
+                body = clause.get("reference_note")
+            lines.append(
+                f"- `{clause.get('clause_id')}` · {clause.get('source_id')} "
+                f"{clause.get('source_version')} · {clause.get('locator')} · 生效 {effective}"
+            )
+            lines.append(f"  - 内容（{clause.get('content_mode')}）：{body}")
+            if clause.get("excerpt_sha256"):
+                lines.append(f"  - 摘录 sha256：{clause.get('excerpt_sha256')}")
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_model_review_markdown(result: dict) -> str:
+    """Deterministically render the separate model candidate sidecar for reading."""
+    lines = ["# 模型候选解释（独立旁证，非诊断、非评级）", ""]
+    lines.append(f"- 状态：{_value(result.get('status'))}")
+    lines.append(f"- 模式：{_value(result.get('mode'))}")
+    lines.append(f"- 模型：{_value(result.get('model'))}")
+    lines.append(f"- 是否影响规则报告：{_value(result.get('canonical_report_affected'))}")
+    lines.append(f"- 是否作为确定结论：{_value(result.get('definitive'))}")
+    if result.get("assessment_id"):
+        lines.append(f"- 对应研判号：{result.get('assessment_id')}")
+    if result.get("conflict_not_definitive"):
+        lines.append("- 存在未解决冲突：候选解释仅作暂定参考，不作为确定结论。")
+    lines.append("")
+    _bullets(lines, "说明", result.get("notes"))
+    for candidate in result.get("candidates") or []:
+        lines.append(f"## {candidate.get('candidate_id', '候选')} · {candidate.get('mechanism_id', '')}")
+        lines.append("")
+        if candidate.get("mechanism_label"):
+            lines.append(f"- 机制词表说明：{candidate['mechanism_label']}")
+        lines.append(f"- 机制来源：{'未验证参考机制词表' if candidate.get('mechanism_reference_only') else '未确定/证据不足'}")
+        lines.append("")
+        lines.append("**支持证据（程序按可信槽位渲染）**")
+        lines.append("")
+        for entry in candidate.get("support") or []:
+            lines.append(f"- [{entry.get('slot')}] {entry.get('kind')} · {entry.get('ref')}：{entry.get('text')}")
+        lines.append("")
+        lines.append("**反证证据**")
+        lines.append("")
+        counter = candidate.get("counter_evidence") or []
+        if not counter:
+            lines.append("- 未选择反证槽位；局限见下方。")
+        for entry in counter:
+            lines.append(f"- [{entry.get('slot')}] {entry.get('kind')} · {entry.get('ref')}：{entry.get('text')}")
+        lines.append("")
+        lines.append(f"**局限**：{candidate.get('limitation', '')}")
+        lines.append("")
+        verification = candidate.get("verification") or {}
+        lines.append(f"**具体验证**（{'已列检查' if verification.get('kind') == 'existing_option' else '模型提议检查'}）：{verification.get('text', '')}")
+        lines.append("")
+    checks = result.get("proposed_checks") or []
+    if checks:
+        _bullets(lines, "模型提议的新检查（需人工判断，不自动执行）", checks)
     return "\n".join(lines).rstrip() + "\n"
