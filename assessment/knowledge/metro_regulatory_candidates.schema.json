@@ -1,0 +1,222 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "assessment/knowledge/metro_regulatory_candidates.schema.json",
+  "title": "Metro regulatory knowledge candidate pack",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "pack_kind",
+    "generated_on",
+    "assessment_target",
+    "usage_policy",
+    "sources",
+    "candidates",
+    "leads",
+    "pending_reviews"
+  ],
+  "propertyNames": {
+    "not": { "pattern": "(threshold|rating|severity|grade)" }
+  },
+  "properties": {
+    "schema_version": { "type": "string" },
+    "pack_kind": { "const": "metro_regulatory_candidate_pack" },
+    "generated_on": { "type": "string" },
+    "assessment_target": {
+      "type": "object",
+      "required": ["type", "name_zh", "confirmed_by", "confirmed_on"],
+      "properties": {
+        "type": { "const": "urban_rail_transit_tunnel" },
+        "name_zh": { "const": "地铁隧道" },
+        "confirmed_by": { "const": "user" },
+        "confirmed_on": { "type": "string" }
+      }
+    },
+    "usage_policy": {
+      "type": "object",
+      "required": [
+        "candidate_only",
+        "active_in_report",
+        "active_in_formal_retrieval",
+        "requires_professional_review",
+        "contains_formal_clauses",
+        "contains_rating_thresholds",
+        "contains_severity_grades",
+        "stores_full_standard_text",
+        "excerpt_policy",
+        "intended_use",
+        "forbidden_use",
+        "review_status"
+      ],
+      "properties": {
+        "candidate_only": { "const": true },
+        "active_in_report": { "const": false },
+        "active_in_formal_retrieval": { "const": false },
+        "requires_professional_review": { "const": true },
+        "contains_formal_clauses": { "const": false },
+        "contains_rating_thresholds": { "const": false },
+        "contains_severity_grades": { "const": false },
+        "stores_full_standard_text": { "const": false },
+        "excerpt_policy": { "type": "string", "minLength": 1 },
+        "intended_use": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "forbidden_use": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "review_status": { "const": "pending_professional_review" }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "title_zh",
+          "document_number",
+          "official_url",
+          "issued_on",
+          "effective_from",
+          "rights_status",
+          "verification_status",
+          "formal_clause_use",
+          "active_in_report",
+          "active_in_formal_retrieval",
+          "full_text_stored",
+          "candidate_ids"
+        ],
+        "properties": {
+          "source_id": { "type": "string", "pattern": "^SRC-" },
+          "official_url": { "type": "string", "format": "uri" },
+          "rights_status": { "type": "string" },
+          "verification_status": { "type": "string" },
+          "formal_clause_use": { "const": false },
+          "active_in_report": { "const": false },
+          "active_in_formal_retrieval": { "const": false },
+          "full_text_stored": { "const": false },
+          "candidate_ids": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^MC-" },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "source_id",
+          "locator",
+          "topic",
+          "excerpt_kind",
+          "excerpt_zh",
+          "excerpt_sha256",
+          "excerpt_chars",
+          "assessment_relevance_zh",
+          "may_support",
+          "must_not_be_used_for",
+          "review_status",
+          "active_in_report",
+          "formal_retrieval_eligible",
+          "open_review_questions"
+        ],
+        "propertyNames": {
+          "not": { "pattern": "(threshold|rating|severity|grade)" }
+        },
+        "properties": {
+          "candidate_id": { "type": "string", "pattern": "^MC-" },
+          "source_id": { "type": "string", "pattern": "^SRC-" },
+          "locator": { "type": "string", "minLength": 1 },
+          "topic": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "excerpt_kind": { "const": "verbatim_short_excerpt" },
+          "excerpt_zh": { "type": "string", "minLength": 10, "maxLength": 200 },
+          "excerpt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "excerpt_chars": { "type": "integer", "minimum": 10 },
+          "assessment_relevance_zh": { "type": "string", "minLength": 1 },
+          "may_support": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "must_not_be_used_for": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "review_status": { "const": "pending_professional_review" },
+          "active_in_report": { "const": false },
+          "formal_retrieval_eligible": { "const": false },
+          "open_review_questions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "leads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "lead_id",
+          "standard_number",
+          "official_page_verified",
+          "full_text_verified",
+          "clauses_registered",
+          "excerpts_stored",
+          "currency_status",
+          "rights_status",
+          "allowed_use",
+          "forbidden_use"
+        ],
+        "properties": {
+          "lead_id": { "type": "string", "pattern": "^LEAD-" },
+          "stable_official_url": { "type": ["string", "null"] },
+          "official_page_verified": { "const": false },
+          "full_text_verified": { "const": false },
+          "clauses_registered": { "const": 0 },
+          "excerpts_stored": { "const": false },
+          "currency_status": { "type": "string" },
+          "rights_status": { "type": "string" },
+          "allowed_use": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "forbidden_use": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 4
+          }
+        }
+      }
+    },
+    "pending_reviews": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["target", "items"],
+        "properties": {
+          "target": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          }
+        }
+      }
+    }
+  }
+}

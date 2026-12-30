@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Versioned formal-clause registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "registry_kind",
+    "last_updated",
+    "usage_policy",
+    "clauses"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "registry_kind": { "const": "formal_clause_registry" },
+    "last_updated": { "$ref": "#/definitions/date" },
+    "usage_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formal_clause_registry",
+        "separate_from_fmea_reference_seed",
+        "requires_human_approval",
+        "requires_confirmed_rights",
+        "contains_rating_thresholds",
+        "stores_full_standard_text"
+      ],
+      "properties": {
+        "formal_clause_registry": { "const": true },
+        "separate_from_fmea_reference_seed": { "const": true },
+        "requires_human_approval": { "const": true },
+        "requires_confirmed_rights": { "const": true },
+        "contains_rating_thresholds": { "const": false },
+        "stores_full_standard_text": { "const": false }
+      }
+    },
+    "clauses": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/clause" }
+    }
+  },
+  "definitions": {
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "dateOrNull": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "sha256OrNull": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "clause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clause_id",
+        "source_id",
+        "source_version",
+        "locator",
+        "effective_from",
+        "effective_until",
+        "scope",
+        "review",
+        "rights",
+        "text"
+      ],
+      "properties": {
+        "clause_id": { "type": "string", "pattern": "^CL-[A-Za-z0-9._-]+$" },
+        "source_id": { "type": "string", "pattern": "^SRC-[A-Za-z0-9._-]+$" },
+        "source_version": { "type": "string", "minLength": 1 },
+        "locator": { "type": "string", "minLength": 1 },
+        "effective_from": { "$ref": "#/definitions/date" },
+        "effective_until": { "$ref": "#/definitions/dateOrNull" },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target_types"],
+          "properties": {
+            "target_types": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "approved_by_human", "reviewed_by", "reviewed_on"],
+          "properties": {
+            "status": {
+              "enum": [
+                "pending_human_approval",
+                "approved",
+                "rejected",
+                "withdrawn"
+              ]
+            },
+            "approved_by_human": { "type": "boolean" },
+            "reviewed_by": { "type": ["string", "null"], "minLength": 1 },
+            "reviewed_on": { "$ref": "#/definitions/dateOrNull" }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "status": { "const": "approved" } } },
+              "then": {
+                "properties": {
+                  "approved_by_human": { "const": true },
+                  "reviewed_by": { "type": "string", "minLength": 1 },
+                  "reviewed_on": { "$ref": "#/definitions/date" }
+                }
+              },
+              "else": {
+                "properties": {
+                  "approved_by_human": { "const": false }
+                }
+              }
+            }
+          ]
+        },
+        "rights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "storage_permitted",
+            "retrieval_permitted",
+            "quotation_permitted",
+            "basis",
+            "confirmed_on"
+          ],
+          "properties": {
+            "status": {
+              "enum": ["confirmed", "pending", "not_assessed", "denied"]
+            },
+            "storage_permitted": { "type": "boolean" },
+            "retrieval_permitted": { "type": "boolean" },
+            "quotation_permitted": { "type": "boolean" },
+            "basis": { "type": ["string", "null"], "minLength": 1 },
+            "confirmed_on": { "$ref": "#/definitions/dateOrNull" }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "status": { "const": "confirmed" } } },
+              "then": {
+                "properties": {
+                  "storage_permitted": { "const": true },
+                  "retrieval_permitted": { "const": true },
+                  "quotation_permitted": { "const": true },
+                  "basis": { "type": "string", "minLength": 1 },
+                  "confirmed_on": { "$ref": "#/definitions/date" }
+                }
+              },
+              "else": {
+                "properties": {
+                  "confirmed_on": { "type": "null" }
+                },
+                "not": {
+                  "properties": {
+                    "storage_permitted": { "const": true },
+                    "retrieval_permitted": { "const": true },
+                    "quotation_permitted": { "const": true }
+                  },
+                  "required": [
+                    "storage_permitted",
+                    "retrieval_permitted",
+                    "quotation_permitted"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "content_mode",
+            "language",
+            "excerpt",
+            "excerpt_sha256",
+            "reference_note",
+            "full_text_stored"
+          ],
+          "properties": {
+            "content_mode": {
+              "enum": ["short_original_excerpt", "reference_only"]
+            },
+            "language": { "type": "string", "minLength": 1 },
+            "excerpt": { "type": ["string", "null"], "minLength": 1, "maxLength": 240 },
+            "excerpt_sha256": { "$ref": "#/definitions/sha256OrNull" },
+            "reference_note": { "type": ["string", "null"], "minLength": 1 },
+            "full_text_stored": { "const": false }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "content_mode": { "const": "short_original_excerpt" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "excerpt": { "type": "string", "minLength": 1, "maxLength": 240 },
+                  "excerpt_sha256": { "$ref": "#/definitions/sha256" },
+                  "reference_note": { "type": "null" }
+                }
+              },
+              "else": {
+                "properties": {
+                  "excerpt": { "type": "null" },
+                  "excerpt_sha256": { "type": "null" },
+                  "reference_note": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

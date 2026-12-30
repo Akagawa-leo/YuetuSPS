@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "registry_kind": "formal_clause_registry",
+  "last_updated": "2026-12-28",
+  "usage_policy": {
+    "formal_clause_registry": true,
+    "separate_from_fmea_reference_seed": true,
+    "requires_human_approval": true,
+    "requires_confirmed_rights": true,
+    "contains_rating_thresholds": false,
+    "stores_full_standard_text": false
+  },
+  "clauses": []
+}

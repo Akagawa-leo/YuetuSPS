@@ -1,0 +1,461 @@
+{
+  "schema_version": "1.0.0",
+  "pack_kind": "metro_regulatory_candidate_pack",
+  "generated_on": "2026-12-28",
+  "assessment_target": {
+    "type": "urban_rail_transit_tunnel",
+    "name_zh": "地铁隧道",
+    "confirmed_by": "user",
+    "confirmed_on": "2026-12-28"
+  },
+  "usage_policy": {
+    "candidate_only": true,
+    "active_in_report": false,
+    "active_in_formal_retrieval": false,
+    "requires_professional_review": true,
+    "contains_formal_clauses": false,
+    "contains_rating_thresholds": false,
+    "contains_severity_grades": false,
+    "stores_full_standard_text": false,
+    "excerpt_policy": "Short single-paragraph verbatim excerpts only; each carries an article/paragraph locator and the sha256 of the stored excerpt string. No full standard or third-party text is copied, and excerpts are not a substitute for the official document.",
+    "intended_use": [
+      "professional/human review of candidate excerpts for the user-confirmed 地铁隧道 target",
+      "traceability back to the official gazette page by source_id + locator + excerpt_sha256",
+      "framing review questions about tunnel patrol/monitoring intervals, maintenance records, instrument checks/calibration and facility condition assessment"
+    ],
+    "forbidden_use": [
+      "formal_clause_retrieval",
+      "report_activation_without_professional_review",
+      "crack_width_or_leakage_severity_threshold_derivation",
+      "automatic_grading_or_rating",
+      "automatic_maintenance_or_structural_safety_conclusion",
+      "public_republication_of_excerpts_without_permission_review",
+      "applying these excerpts to highway or non-metro tunnel types"
+    ],
+    "review_status": "pending_professional_review"
+  },
+  "sources": [
+    {
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "kind": "official_normative_document_gazette_full_text",
+      "title_zh": "城市轨道交通设施设备运行维护管理办法",
+      "notice_title_zh": "交通运输部关于印发《城市轨道交通设施设备运行维护管理办法》的通知",
+      "document_number": "交运规〔2024〕9号",
+      "issuing_authority_zh": "交通运输部",
+      "issued_on": "2024-11-09",
+      "effective_from": "2024-11-09",
+      "effective_basis": {
+        "locator": "第三十四条",
+        "candidate_id": "MC-2024-9-ART34",
+        "note": "文本为“自印发之日起施行”，印发日期由通知落款 2024年11月9日 给出；本包未核对其他官方发布渠道的刊印格式差异。"
+      },
+      "replaces": "交运规〔2019〕8号",
+      "replaces_basis_locator": "第三十四条",
+      "language": "zh",
+      "official_url": "https://www.gov.cn/gongbao/2024/issue_11746/202412/content_6991646.html",
+      "official_publication_zh": "中国政府网 · 国务院公报 2024年第34号",
+      "retrieved_on": "2026-12-28",
+      "retrieval_evidence_zh": "2026-12-28 抓取该 gov.cn 公报页面（HTTP 200），读取到通知全文及办法正文第一条至第三十四条；本包 8 条候选摘录逐条与该页面文本比对一致。",
+      "target_scope_match": {
+        "target_name_zh": "地铁隧道",
+        "locator": "第二条第一款、第二款",
+        "candidate_ids": ["MC-2024-9-ART2-P1", "MC-2024-9-ART2-P2"],
+        "note_zh": "第一条明确地铁、轻轨的设施设备运行维护工作适用本办法；第二条把隧道列入城市轨道交通设施范围。",
+        "limitation_zh": "该办法是运营维护管理规范性文件，给出巡查/监测频率、记录、仪器管理和状态评估要求，但正文不含裂缝宽度或渗漏量级判定的数值分级标准。"
+      },
+      "rights_status": "pending_permission",
+      "rights_note_zh": "未完成存储、检索与引用许可审查；政府公报公开发布本身不视为本项目已取得授权。本包只存极短摘录，不得再分发或复制整份文件。",
+      "source_identity_verified": true,
+      "verification_status": "source_identity_and_excerpt_text_verified_pending_professional_review",
+      "formal_clause_use": false,
+      "active_in_report": false,
+      "active_in_formal_retrieval": false,
+      "full_text_stored": false,
+      "allowed_use": [
+        "candidate_excerpt_review",
+        "traceability_by_source_id_and_locator"
+      ],
+      "forbidden_use": [
+        "formal_clause_retrieval",
+        "report_activation",
+        "quotation_or_redistribution_without_permission_review",
+        "automatic_rating_or_threshold_decision"
+      ],
+      "candidate_ids": [
+        "MC-2024-9-ART2-P1",
+        "MC-2024-9-ART2-P2",
+        "MC-2024-9-ART8-2",
+        "MC-2024-9-ART8-LAST",
+        "MC-2024-9-ART15-P3",
+        "MC-2024-9-ART17",
+        "MC-2024-9-ART29",
+        "MC-2024-9-ART34"
+      ],
+      "notes_zh": [
+        "仅抽取与地铁隧道结构巡查、监测、记录、仪器和状态评估直接相关的条文，其余条文未摘录。",
+        "第三十四条单独摘录，仅用于佐证施行日期与 2019 年第 8 号的同时废止，不进入研判表述。"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "candidate_id": "MC-2024-9-ART2-P1",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第二条第一款",
+      "article_zh": "第二条",
+      "chapter_zh": "第一章 总则",
+      "topic": "scope_applicability",
+      "topic_zh": "适用范围（地铁、轻轨）",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "地铁、轻轨的设施设备运行维护工作适用本办法。单轨、磁浮、有轨电车等参照本办法执行。",
+      "excerpt_sha256": "e2e2a9362545ef8424d9a0d87c1499b6c3cb8a425503ce279bdf7929ecf33b8b",
+      "excerpt_chars": 41,
+      "assessment_relevance_zh": "界定本办法对地铁的适用关系，是判断后续条文能否用于地铁隧道目标的前提。",
+      "may_support": ["applicability_check_for_metro_target"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "本评估对象的地铁线路是否属于运营阶段设施设备运行维护的适用对象（与在建/停运区段如何区分）。",
+        "该规范性文件与地方运营单位企业标准、技术标准并用时的效力顺序。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART2-P2",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第二条第二款",
+      "article_zh": "第二条",
+      "chapter_zh": "第一章 总则",
+      "topic": "scope_definition_tunnel_included",
+      "topic_zh": "设施范围含隧道",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "本办法所称城市轨道交通设施是指投入运营的土建设施及附属软硬件监测设备，包括桥梁、隧道、轨道、路基、车站、控制中心和车辆基地等。",
+      "excerpt_sha256": "759686c9d508f076f0637b015461c00bdc61ca9acc36d46ba61e5c6d8f6de542",
+      "excerpt_chars": 63,
+      "assessment_relevance_zh": "把“隧道”明确列入设施定义，说明本办法的管理要求可覆盖隧道结构本体。",
+      "may_support": ["scope_definition_check_for_tunnel"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "“隧道”在本地评估对象中是否还涉及附属设施（联络通道、旁通道等）的归类归属。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART8-2",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第八条（二）",
+      "article_zh": "第八条",
+      "chapter_zh": "第二章 设施设备运行监测",
+      "topic": "tunnel_patrol_and_monitoring_interval",
+      "topic_zh": "隧道巡查与结构变形监测最低频率",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "（二）隧道。巡查频率不应低于1次/月。隧道结构变形、联络通道等地下区间附属设施变形等第一年内监测频率不应低于1次/6月，第二年监测频率不应低于1次/年，第二年之后频率不应低于1次/3年。",
+      "excerpt_sha256": "ff62ca570dcb2de7c56fa78331b286276f755ee142cc052d798f28a66038fd02",
+      "excerpt_chars": 93,
+      "assessment_relevance_zh": "给出隧道巡查与结构变形监测的最低频率以及按运营年限分段的监测频次，可作为“覆盖是否满足最低要求”的复核问题来源。",
+      "may_support": [
+        "inspection_coverage_interval_question",
+        "monitoring_interval_question",
+        "data_gap_evidence_question"
+      ],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation",
+        "instrument_or_measurement_method_specification",
+        "default_error_tolerance_or_trend_threshold"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "本评估语境下是否要求把“最低频率”作为提示性问题，而不是合规判定。",
+        "运营年限起算点（交付运营时间）由哪份运营资料确认。",
+        "“巡查”“监测”在本办法体系下的具体作业与记录形式是否另有配套规定。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART8-LAST",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第八条末款",
+      "article_zh": "第八条",
+      "chapter_zh": "第二章 设施设备运行监测",
+      "topic": "monitoring_intensification_conditions",
+      "topic_zh": "病害与重点地段加密监测点与次数",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "设施存在病害、遇不良地质地段、发现变形较大地段及其他需要重点关注的地段，应根据实际情况加密监测点并加密监测次数。",
+      "excerpt_sha256": "b266fe3a4b34a81a399e255be1adada62de59c12c78b90b7d1364200a08ebbe1",
+      "excerpt_chars": 56,
+      "assessment_relevance_zh": "指出存在病害、不良地质或变形较大地段时应加密监测点与次数，可作为“证据是否足够支持研判”的提示背景。",
+      "may_support": ["inspection_intensification_question", "insufficient_evidence_question"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "numeric_escalation_trigger",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "“病害”“变形较大”没有给出数值口径，本系统不得自行补出阈值或将其映射为裂缝宽度/渗漏等级。",
+        "加密监测是否触发自动提示，还是仅作为人工复核提醒。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART15-P3",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第十五条第三款",
+      "article_zh": "第十五条",
+      "chapter_zh": "第三章 设施设备维护",
+      "topic": "maintenance_records_and_archiving",
+      "topic_zh": "维护质量检查、记录存档与检修记录保存期",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "关键设施设备维护及关键作业步骤应有自检互检、功能测试、质量验收或其他质量检查措施。设施设备维护应有记录并存档，其中检修记录应保存至土建设施或运营设备的使用寿命终止。",
+      "excerpt_sha256": "6db2367e70b2f06232df7f19f94e38a971b5a3ede64cfb45cd6e2c70a3946f68",
+      "excerpt_chars": 82,
+      "assessment_relevance_zh": "为“记录是否完备、来源是否可追溯”的复核问题提供背景：维护应有记录并存档，检修记录保存至使用寿命终止。",
+      "may_support": ["record_completeness_question", "provenance_traceability_question"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "本条“记录”的具体字段与格式是否由运营单位细则规定，本包未核实。",
+        "影像/测量档案是否属于本条记录的范畴，需人工确认。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART17",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第十七条",
+      "article_zh": "第十七条",
+      "chapter_zh": "第三章 设施设备维护",
+      "topic": "instrument_check_test_calibration",
+      "topic_zh": "工具与仪器仪表的定期检查、试验、校准及禁止使用不合格器具",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "运营单位应建立维护使用的工具、装备、仪器仪表管理制度，对工具、装备、仪器仪表进行定期检查、试验、校准和保养。禁止使用未经检测或检测不合格的工具、装备、仪器仪表对设施设备进行检测和维护。涉及强制检定的工具、装备、仪器仪表等设施设备，必须按照有关规定执行。",
+      "excerpt_sha256": "d62623d019817b8dd1dd33c458490edcae91a7d6bef6bff50d8d1a1d997847af",
+      "excerpt_chars": 126,
+      "assessment_relevance_zh": "支撑“测量器具是否经检查/校准、是否可用”的证据完备性提问；也能解释缺标定数据时不下趋势结论的保守处理。",
+      "may_support": ["instrument_calibration_evidence_question", "measurement_validity_question"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation",
+        "numeric_calibration_acceptance_criteria"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "本评估涉及的相机/标定流程是否落入“工具、装备、仪器仪表”范畴，需人工确认。",
+        "强制检定器具清单及周期不在本包范围内，不得臆测。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART29",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第二十九条",
+      "article_zh": "第二十九条",
+      "chapter_zh": "第五章 监督管理",
+      "topic": "facility_condition_assessment",
+      "topic_zh": "关键设施设备运行状态评估与故障指标分析",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "运营单位应加强关键设施设备运行状态评估，并按月统计设施设备故障情况，定期开展设施设备故障发生次数、平均无故障运行时间、故障发生率等重点指标分析，对设施设备运行状况和服役能力进行持续评估，为设施设备维护及更新改造提供支持。",
+      "excerpt_sha256": "32901f11228f999b34f1c73289d89ae5667513180b0d28dc5e5921310e68a8f1",
+      "excerpt_chars": 110,
+      "assessment_relevance_zh": "说明“状态评估”在本办法中指设施设备运行状况与服役能力的持续评估并依赖故障统计，属于管理视角，不是表观病害分级。",
+      "may_support": ["condition_assessment_framing_question", "record_completeness_question"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "defect_grade_or_rating_mapping",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "本条未定义表观病害（裂缝、渗漏）的分级方法，是否需另寻技术标准支撑。",
+        "故障统计指标的口径与数据来源由谁提供。"
+      ]
+    },
+    {
+      "candidate_id": "MC-2024-9-ART34",
+      "source_id": "SRC-MOT-JYG-2024-9",
+      "locator": "第三十四条",
+      "article_zh": "第三十四条",
+      "chapter_zh": "第六章 附则",
+      "topic": "edition_and_effectiveness",
+      "topic_zh": "施行日期与 2019 年第 8 号废止",
+      "excerpt_kind": "verbatim_short_excerpt",
+      "excerpt_zh": "本办法自印发之日起施行。《交通运输部关于印发〈城市轨道交通设施设备运行维护管理办法〉的通知》（交运规〔2019〕8号）同时废止。",
+      "excerpt_sha256": "a4e6e7131ec121dd2eaa4ab88e3ce5fd88b9d9b1401f3b9ebf0e3bc2057aa232",
+      "excerpt_chars": 64,
+      "assessment_relevance_zh": "仅用于佐证版次身份：2024 年版自印发之日起施行，同时废止 2019 年第 8 号，避免误用旧版。",
+      "may_support": ["edition_selection_traceability"],
+      "must_not_be_used_for": [
+        "crack_width_severity_threshold",
+        "leakage_severity_threshold",
+        "automatic_grade_or_rating",
+        "automatic_maintenance_decision",
+        "formal_clause_retrieval",
+        "report_activation",
+        "technical_requirement_quoting_in_report"
+      ],
+      "review_status": "pending_professional_review",
+      "active_in_report": false,
+      "formal_retrieval_eligible": false,
+      "open_review_questions": [
+        "评估基准日期确定后，是否需要同时确认是否存在更新版本或地方实施细则。"
+      ]
+    }
+  ],
+  "leads": [
+    {
+      "lead_id": "LEAD-CJJ-T-289-2018",
+      "kind": "technical_standard_lead",
+      "lead_role": "primary_technical_lead",
+      "standard_number": "CJJ/T 289-2018",
+      "title_zh_lead": "城市轨道交通隧道结构养护技术标准",
+      "title_verified": false,
+      "issuer_zh_lead": "住房和城乡建设部",
+      "announcement_lead": "2018年第324号",
+      "issue_date_lead": "2018-12-18",
+      "effective_from_lead": "2019-05-01",
+      "metadata_source_zh": "版次、发布/施行日期与公告号由任务下发信息给出；本包未取得官方公告页面或标准正文，未做二次核对。",
+      "publisher_portal": "https://www.mohurd.gov.cn/",
+      "stable_official_url": null,
+      "official_page_verified": false,
+      "full_text_verified": false,
+      "clauses_registered": 0,
+      "excerpts_stored": false,
+      "currency_status": "unknown_not_verified",
+      "replacement_status": "unknown_not_verified",
+      "rights_status": "not_assessed",
+      "target_scope_note_zh": "名称指向城市轨道交通隧道结构养护，是与用户确认的“地铁隧道”目标最贴近的技术标准线索；但在核对官方公告与正文前，不得引用任何条款、不得断言其现行有效性或替代关系。",
+      "allowed_use": [
+        "lead_for_next_review_round",
+        "traceability_by_lead_id"
+      ],
+      "forbidden_use": [
+        "clause_extraction_or_quotation",
+        "formal_clause_retrieval",
+        "report_activation",
+        "asserting_current_currency_or_replacement",
+        "asserting_permission_or_license",
+        "threshold_or_grade_derivation"
+      ],
+      "next_steps_zh": [
+        "在住建部官方门户检索该公告（公告号/发布日期交叉核对）并记录可复现的官方链接或查询路径。",
+        "确认标准全称、主编单位、现行/废止状态与是否存在修订版。",
+        "确认存储、检索与引用许可。",
+        "仅在授权与人工复核后，才考虑按条文定位抽取短摘录。"
+      ],
+      "notes_zh": [
+        "门户站点 2026-12-28 可访问，但站点检索为脚本驱动，未取得可复现的公告深链，故仅登记门户首页作为线索入口。",
+        "本包不包含该标准的任何条款文字或表格。"
+      ]
+    },
+    {
+      "lead_id": "LEAD-GB-55033-2022",
+      "kind": "unverified_lead",
+      "lead_role": "secondary_unverified_lead",
+      "standard_number": "GB 55033-2022",
+      "title_zh_lead": "城市轨道交通工程项目规范",
+      "title_verified": false,
+      "issuer_zh_lead": null,
+      "announcement_lead": null,
+      "issue_date_lead": null,
+      "effective_from_lead": null,
+      "metadata_source_zh": "仅由任务下发信息给出编号；本包未核实官方页面、全称、发布/施行日期与强制性条文范围。",
+      "publisher_portal": null,
+      "stable_official_url": null,
+      "official_page_verified": false,
+      "full_text_verified": false,
+      "clauses_registered": 0,
+      "excerpts_stored": false,
+      "currency_status": "unknown_not_verified",
+      "replacement_status": "unknown_not_verified",
+      "rights_status": "not_assessed",
+      "target_scope_note_zh": "工程建设全文强制性规范线索，可能与本目标相关，但适用范围是否覆盖在役隧道养护与表观病害判定完全未经核实；不得据编号推测任何技术指标。",
+      "allowed_use": ["lead_for_next_review_round"],
+      "forbidden_use": [
+        "clause_extraction_or_quotation",
+        "formal_clause_retrieval",
+        "report_activation",
+        "asserting_scope_coverage",
+        "asserting_current_currency",
+        "threshold_or_grade_derivation"
+      ],
+      "next_steps_zh": [
+        "在官方渠道确认标准全称、发布公告、施行日期与适用范围。",
+        "如与地铁隧道表观病害研判无直接关联，则保持仅线索状态或移出候选。"
+      ],
+      "notes_zh": ["本线索优先级低于 CJJ/T 289-2018，不进入任何报告或检索路径。"]
+    }
+  ],
+  "pending_reviews": [
+    {
+      "target": "all_candidates",
+      "items": [
+        "由专业人员确认 8 条摘录中的管理要求是否适用于本地评估场景与评估基准日期",
+        "确认摘录文本与官方公报的一致性（可用 excerpt_sha256 复核）并记录复核人与日期",
+        "确认存储、检索与引用许可；未确认前不得激活到报告或正式检索",
+        "确认是否需要把“最低频率”“加密监测”表达为提问而非判定，并避免任何裂缝宽度/渗漏等级阈值化"
+      ]
+    },
+    {
+      "target": "LEAD-CJJ-T-289-2018",
+      "items": [
+        "获取官方公告页面与可复现链接，核对公告号、发布日期、施行日期与标准全称",
+        "确认现行/废止状态与是否存在修订版本",
+        "确认许可后，再决定是否抽取与裂缝、渗漏检查及复检相关的条文短摘录"
+      ]
+    },
+    {
+      "target": "LEAD-GB-55033-2022",
+      "items": [
+        "确认是否存在官方页面及标准全称与适用范围",
+        "判断其是否与在役地铁隧道表观病害研判相关"
+      ]
+    }
+  ]
+}

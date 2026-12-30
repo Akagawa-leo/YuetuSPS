@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "template_kind": "deidentified_paired_field_data_request",
+  "contains_field_data": false,
+  "instructions": {
+    "purpose": "Collect authorized, deidentified paired observations of the same tunnel defect at two inspection times.",
+    "missing_values": "Leave unknown fields null. Never substitute 0, empty string or a guess for an unknown value.",
+    "deidentification": "Use randomized aliases for tunnel, section and defect identifiers. Do not include precise project names, coordinates, faces, plates, personal data or contractor names.",
+    "authorization": "Complete request-level authorization before sharing images, measurements or review opinions. If external model upload is not explicitly authorized, keep it null/false.",
+    "evidence_boundary": "Field data only. Do not add simulated ground truth, model predictions or unverified cause labels."
+  },
+  "request": {
+    "request_id": null,
+    "requested_from_role": null,
+    "requested_by_role": null,
+    "request_date": null,
+    "tunnel_type": null,
+    "authorization": {
+      "scope": null,
+      "authorized_by_role": null,
+      "authorization_reference": null,
+      "external_model_upload_allowed": null,
+      "retention_or_deletion_terms": null,
+      "image_sharing_allowed": null
+    },
+    "deidentification_confirmed": null
+  },
+  "pair_record_template": {
+    "pair_id": null,
+    "anonymous_tunnel_id": null,
+    "anonymous_section_id": null,
+    "component_or_wall": null,
+    "mileage_relative_coordinate": {
+      "value": null,
+      "unit": null,
+      "reference_point": null
+    },
+    "defect_alias": null,
+    "defect_category": null,
+    "baseline": {
+      "inspection_date": null,
+      "observation_method": null,
+      "coverage": null,
+      "image_refs": [],
+      "measurements": [
+        {
+          "indicator": null,
+          "value": null,
+          "unit": null,
+          "error": null,
+          "error_basis": null,
+          "method": null,
+          "captured_at": null
+        }
+      ],
+      "calibration_or_method_version": null,
+      "validity_or_confidence_note": null,
+      "review_basis": null
+    },
+    "review": {
+      "inspection_date": null,
+      "observation_method": null,
+      "coverage": null,
+      "image_refs": [],
+      "measurements": [
+        {
+          "indicator": null,
+          "value": null,
+          "unit": null,
+          "error": null,
+          "error_basis": null,
+          "method": null,
+          "captured_at": null
+        }
+      ],
+      "calibration_or_method_version": null,
+      "validity_or_confidence_note": null,
+      "review_basis": null
+    },
+    "between_periods": {
+      "maintenance_performed": null,
+      "maintenance_description": null,
+      "other_interventions": null,
+      "maintenance_record_reference": null
+    },
+    "paired_review": {
+      "same_defect_confirmed": null,
+      "comparability_note": null,
+      "reviewer_role": null,
+      "verification_basis": null,
+      "uncertainty_note": null
+    }
+  },
+  "pairs": []
+}

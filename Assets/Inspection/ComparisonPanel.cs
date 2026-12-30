@@ -15,10 +15,19 @@ namespace Yuetu.Inspection
         public bool visible = true;
         public string[] completedDays = new string[0];
         public string LastMessage => message;
+        public string LastAssessmentMessage => assessmentMessage;
+        public bool AssessmentRunning => assessmentRunner.Running || assessmentRequested;
         public bool HasImage(int index) => index >= 0 && index < 2 && images[index] != null;
         readonly Texture2D[] images = new Texture2D[2];
         readonly Observation[] rows = new Observation[2];
         readonly string[] captions = new string[2];
+        readonly AssessmentRunner assessmentRunner = new AssessmentRunner();
+        AssessmentSelection pendingAssessment;
+        string assessmentMessage = "";
+        AssessmentResult displayedAssessment;
+        bool assessmentRequested, assessmentLoaded;
+        string loadedExperiment, loadedArchive, loadedEarlier, loadedLater, loadedBasePath, loadedStoreBase;
+        Source loadedSource;
         string message;
         Vector2 scroll;
 
@@ -28,13 +37,83 @@ namespace Yuetu.Inspection
         }
 
         void Start() { Refresh(); }
-        void OnDestroy() { Clear(); }
+        void OnDestroy() { assessmentRunner.Dispose(); Clear(); }
+
+        void Update()
+        {
+            if (assessmentRequested && !assessmentRunner.Running)
+            {
+                assessmentRequested = false;
+                // Process launch happens here, never in OnGUI/Repaint.
+                string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                bool windows = Application.platform == RuntimePlatform.WindowsEditor ||
+                    Application.platform == RuntimePlatform.WindowsPlayer;
+                string python = AssessmentCommand.ResolvePython(projectRoot, windows);
+                displayedAssessment = null;
+                if (string.IsNullOrEmpty(python))
+                    assessmentMessage = "研判失败：缺少 Python 环境（请配置 .venv 或 YUETU_PYTHON）";
+                else if (!assessmentRunner.Start(pendingAssessment, python, projectRoot, 120))
+                {
+                    AssessmentResult immediate;
+                    if (assessmentRunner.TryTakeResult(out immediate)) assessmentMessage = immediate.Message;
+                }
+                else assessmentMessage = "研判进行中…";
+            }
+            AssessmentResult result;
+            if (assessmentRunner.TryTakeResult(out result))
+            {
+                displayedAssessment = result;
+                assessmentMessage = result.Message;
+                if (!result.Success) Debug.LogWarning("Assessment: " + result.Reason);
+            }
+        }
+
+        string CurrentStoreBase()
+        {
+            return string.IsNullOrWhiteSpace(basePath)
+                ? Path.Combine(Application.persistentDataPath, "Inspection") : basePath;
+        }
+
+        bool CanRunAssessment()
+        {
+            if (!assessmentLoaded || assessmentRequested || assessmentRunner.Running) return false;
+            if (rows[0] == null && rows[1] == null) return false;
+            // Assessment V1 only interprets inference-detected defects, not sample rows.
+            if (source != Source.Inference || source != loadedSource) return false;
+            if (experiment != loadedExperiment || archive != loadedArchive ||
+                earlier != loadedEarlier || later != loadedLater || basePath != loadedBasePath) return false;
+            if (!AssessmentCommand.IsIdentifier(experiment) || !AssessmentCommand.IsIdentifier(archive)) return false;
+            try
+            {
+                return Path.GetFullPath(CurrentStoreBase()) == loadedStoreBase;
+            }
+            catch { return false; }
+        }
+
+        AssessmentSelection SnapshotAssessment()
+        {
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string archiveStore = Path.GetFullPath(CurrentStoreBase());
+            return new AssessmentSelection {
+                experiment = experiment,
+                archive = archive,
+                earlier = earlier,
+                later = later,
+                archiveStore = archiveStore,
+                tasksDir = AssessmentCommand.ResolveTasksDir(archiveStore),
+                outputRoot = AssessmentCommand.OutputRoot(projectRoot)
+            };
+        }
 
         void Clear()
         {
             for (int i = 0; i < 2; ++i)
             {
-                if (images[i]) Destroy(images[i]);
+                if (images[i])
+                {
+                    if (Application.isPlaying) Destroy(images[i]);
+                    else DestroyImmediate(images[i]);
+                }
                 images[i] = null;
                 rows[i] = null;
                 captions[i] = "";
@@ -44,13 +123,17 @@ namespace Yuetu.Inspection
         public void Refresh()
         {
             Clear();
+            displayedAssessment = null;
+            assessmentMessage = "";
+            assessmentLoaded = false;
             try
             {
                 Archive.CheckDay(earlier);
                 Archive.CheckDay(later);
                 if (string.CompareOrdinal(earlier, later) >= 0 || string.IsNullOrWhiteSpace(archive))
                     throw new ArgumentException("请填写档案号，右侧日期须晚于左侧");
-                var store = string.IsNullOrWhiteSpace(basePath) ? Open(experiment) : new Archive(basePath, experiment);
+                string storeBase = CurrentStoreBase();
+                var store = string.IsNullOrWhiteSpace(basePath) ? Open(experiment) : new Archive(storeBase, experiment);
                 var history = store.All().Where(r => r.archive == archive && r.source == source).ToList();
                 for (int i = 0; i < 2; ++i)
                 {
@@ -59,7 +142,9 @@ namespace Yuetu.Inspection
                     captions[i] = day + "   ";
                     if (r == null)
                     {
-                        captions[i] += completedDays.Contains(day) ? "未检出" : "无巡检完成记录";
+                        // No observation alone is not proof of absence: coverage is unverified here.
+                        captions[i] += completedDays.Contains(day)
+                            ? "无观测（覆盖未确认，不能判定消失或修复）" : "无巡检完成记录";
                         continue;
                     }
                     captions[i] += r.category + "  " + r.camera + "  " + r.capturedSec + " s";
@@ -74,9 +159,18 @@ namespace Yuetu.Inspection
                 var a = rows[0];
                 var b = rows[1];
                 message = a == null || b == null ? "缺少当日观测" :
-                    string.IsNullOrWhiteSpace(a.coverage) || a.coverage != b.coverage || a.camera != b.camera
+                    string.IsNullOrWhiteSpace(a.coverage) || a.coverage != b.coverage || a.camera != b.camera ||
+                    PartialCoverage(a.coverage) || PartialCoverage(b.coverage)
                     ? "镜头或覆盖范围不可比" : "变化量    " + Values(b.lengthMm - a.lengthMm,
                         b.widthMm - a.widthMm, b.areaCm2 - a.areaCm2);
+                assessmentLoaded = true;
+                loadedExperiment = experiment;
+                loadedArchive = archive;
+                loadedEarlier = earlier;
+                loadedLater = later;
+                loadedBasePath = basePath;
+                loadedSource = source;
+                loadedStoreBase = Path.GetFullPath(storeBase);
             }
             catch (Exception e) { Clear(); message = e.Message; }
         }
@@ -88,12 +182,28 @@ namespace Yuetu.Inspection
 
         static string Number(double? v) { return v.HasValue ? v.Value.ToString("0.###") : "—"; }
 
+        static bool PartialCoverage(string coverage)
+        {
+            return !string.IsNullOrEmpty(coverage) &&
+                coverage.IndexOf("partial", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         void OnGUI()
         {
             if (!visible) return;
             var oldFont = GUI.skin.font;
+            int oldDepth = GUI.depth;
+            var oldColor = GUI.color;
             if (labelFont) GUI.skin.font = labelFont;
-            GUILayout.BeginArea(new Rect(8, 84, Mathf.Min(840, Screen.width - 16), Screen.height - 92), GUI.skin.box);
+            // Draw above the legacy IMGUI patrol/replay controls, on an opaque surface.
+            GUI.depth = -100;
+            GUI.color = new Color(0.09f, 0.11f, 0.14f, 1f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = oldColor;
+            var label = new GUIStyle(GUI.skin.label) { wordWrap = true };
+            float contentWidth = Mathf.Min(1040, Mathf.Max(1, Screen.width - 24));
+            GUILayout.BeginArea(new Rect((Screen.width - contentWidth) * 0.5f, 12,
+                contentWidth, Mathf.Max(1, Screen.height - 24)), GUI.skin.box);
             scroll = GUILayout.BeginScrollView(scroll);
             GUILayout.BeginHorizontal();
             GUILayout.Label("双日期对比    实验 / 档案 / 起始日 / 截止日    " + source);
@@ -104,23 +214,67 @@ namespace Yuetu.Inspection
             archive = GUILayout.TextField(archive);
             earlier = GUILayout.TextField(earlier);
             later = GUILayout.TextField(later);
+            bool canRefresh = GUI.enabled;
+            GUI.enabled = canRefresh && !AssessmentRunning;
             if (GUILayout.Button("查询")) Refresh();
+            GUI.enabled = canRefresh;
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            bool oldEnabled = GUI.enabled;
+            GUI.enabled = CanRunAssessment();
+            if (GUILayout.Button("生成研判", GUILayout.Width(96)) && Event.current.type != EventType.Repaint)
+            {
+                pendingAssessment = SnapshotAssessment();
+                assessmentRequested = true;
+                assessmentMessage = "研判请求已提交，等待后台执行…";
+            }
+            GUI.enabled = oldEnabled;
+            GUILayout.Label(source != Source.Inference
+                ? "仅检测识别（Inference）来源可生成研判"
+                : assessmentRequested || assessmentRunner.Running
+                    ? "后台研判进行中…"
+                    : assessmentLoaded && rows[0] == null && rows[1] == null
+                        ? "所选日期无巡检观测，请查询已有档案" : "结果写入 LocalData/Assessment", label);
+            GUILayout.EndHorizontal();
+            if (!string.IsNullOrEmpty(message)) GUILayout.Label(message, label);
+            if (displayedAssessment != null && displayedAssessment.Success)
+            {
+                GUILayout.BeginVertical(GUI.skin.box);
+                GUILayout.Label("研判结果 · " + displayedAssessment.Status +
+                    (displayedAssessment.Reused ? "（复用已有报告）" : ""), label);
+                if (!string.IsNullOrEmpty(displayedAssessment.Summary)) GUILayout.Label(displayedAssessment.Summary, label);
+                if (!string.IsNullOrEmpty(displayedAssessment.Reason)) GUILayout.Label("原因：" + displayedAssessment.Reason, label);
+                GUILayout.Label("复查建议" + (displayedAssessment.ModelStatus == "available"
+                    ? "（接口模型排序：" + displayedAssessment.ModelName + "）" : "（规则版）"), label);
+                for (int i = 0; i < Mathf.Min(3, displayedAssessment.ReviewActions.Count); i++)
+                    GUILayout.Label((i + 1) + "．" + displayedAssessment.ReviewActions[i], label);
+                if (displayedAssessment.ModelStatus == "unavailable" || displayedAssessment.ModelStatus == "invalid_response" ||
+                    displayedAssessment.ModelStatus == "invalid_config" || displayedAssessment.ModelStatus == "missing_key")
+                    GUILayout.Label("模型接口未返回可用建议，请检查预设与密钥；已保留规则报告。", label);
+                GUILayout.Label("参考资料（非正式规范依据）", label);
+                if (displayedAssessment.Citations.Count == 0)
+                    GUILayout.Label("暂无相关参考资料。", label);
+                foreach (var citation in displayedAssessment.Citations) GUILayout.Label(citation, label);
+                if (!string.IsNullOrEmpty(displayedAssessment.ReportPath) && GUILayout.Button("复制报告路径", GUILayout.Width(128)))
+                    GUIUtility.systemCopyBuffer = displayedAssessment.ReportPath;
+                GUILayout.EndVertical();
+            }
+            else if (!string.IsNullOrEmpty(assessmentMessage)) GUILayout.Label(assessmentMessage, label);
             GUILayout.BeginHorizontal();
             for (int i = 0; i < 2; ++i)
             {
-                GUILayout.BeginVertical(GUILayout.Width(Mathf.Min(390, Screen.width * .43f)));
-                GUILayout.Label(captions[i]);
-                Rect box = GUILayoutUtility.GetRect(10, 200, GUILayout.ExpandWidth(true));
+                GUILayout.BeginVertical(GUILayout.Width(Mathf.Max(1, (contentWidth - 42) * 0.5f)));
+                GUILayout.Label(captions[i], label);
+                Rect box = GUILayoutUtility.GetRect(10, Mathf.Clamp(Screen.height * 0.36f, 120, 320), GUILayout.ExpandWidth(true));
                 if (images[i]) GUI.DrawTexture(box, images[i], ScaleMode.ScaleToFit);
                 var r = rows[i];
-                if (r != null) GUILayout.Label(Values(r.lengthMm, r.widthMm, r.areaCm2) + "\n" + r.missingReason);
+                if (r != null) GUILayout.Label(Values(r.lengthMm, r.widthMm, r.areaCm2) + "\n" + r.missingReason, label);
                 GUILayout.EndVertical();
             }
             GUILayout.EndHorizontal();
-            GUILayout.Label(message);
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+            GUI.depth = oldDepth;
             GUI.skin.font = oldFont;
         }
     }

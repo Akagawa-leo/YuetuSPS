@@ -1,0 +1,246 @@
+{
+  "schema_version": "1.0.0",
+  "seed_kind": "reference_knowledge_seed",
+  "usage_policy": {
+    "intended_use": [
+      "reference_context_for_human_review",
+      "evidence_gap_and_followup_prompting",
+      "traceability_to_source_ids"
+    ],
+    "forbidden_use": [
+      "automatic_condition_rating",
+      "engineering_or_safety_decision",
+      "formal_clause_or_standard_citation",
+      "automatic_repair_or_intervention_selection",
+      "treating_source_codes_as_decision_thresholds"
+    ],
+    "reference_only": true,
+    "non_engineering": true,
+    "contains_rating_thresholds": false,
+    "contains_formal_clauses": false,
+    "review_status": "upstream_extraction_expert_reviewed_not_project_verified"
+  },
+  "source_attribution": {
+    "source_id": "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026",
+    "upstream_repository": "https://github.com/Amandahuang-336/Tunnel-DT2026",
+    "upstream_commit": "521b0a75945ca1b9a055a508b80dd2257b3fc16b",
+    "upstream_path": "data/fmea_chains_aashto.json",
+    "upstream_git_blob_sha": "8135d4aaa1e1621f9d36db6939e5667bd27a1718",
+    "upstream_license": {
+      "id": "MIT",
+      "copyright": "Copyright (c) 2026 Mengqi Huang and contributors",
+      "note": "Applies to the upstream repository and its extracted FMEA JSON. The underlying AASHTO DCRT text is copyrighted and is not redistributed."
+    },
+    "underlying_reference": "AASHTO DCRT Chapter 16 (extracted upstream; source document not included here)",
+    "adaptation_note": "Only chain structure, identifiers, descriptions, indicators, causes and intervention cautions were adapted. Threshold entries, severity/condition grading and any numeric decision criteria were removed. Chinese labels are working translations, not authoritative standard text."
+  },
+  "chains": [
+    {
+      "chain_id": "FMEA-CRACK-CONC-STRUCT-01",
+      "reference_only": true,
+      "non_engineering": true,
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "source_documents": [
+        "AASHTO_DCRT_Ch16"
+      ],
+      "source_reference": "AASHTO DCRT Ch16 Section 16.5",
+      "component": {
+        "component_id": "COMP-LIN-CONC-03",
+        "name": "Concrete Tunnel Lining - Structural Cracks",
+        "name_zh": "混凝土隧道衬砌—结构裂缝"
+      },
+      "mechanism": {
+        "mechanism_id": "MECH-STRUCT-CRACK-01",
+        "category": "Structural_Movement_Overload",
+        "summary_zh": "设计未计入的应力导致的结构开裂（如差异沉降、结构超载），区别于温度/收缩裂缝。"
+      },
+      "defect": {
+        "defect_id": "DEF-CRACK-STRUCT-01",
+        "name": "Structural cracks in concrete tunnel liner",
+        "name_zh": "混凝土隧道衬砌结构裂缝",
+        "summary_zh": "结构性位移引起的裂缝；记录时需与温度/收缩裂缝区分，不得据此自动判定成因或等级。",
+        "grading": "NOT_GRADED"
+      },
+      "indicators": [
+        {
+          "indicator_id": "IND-CRACK-MOVEMENT-01",
+          "name": "Crack movement monitoring",
+          "name_zh": "裂缝位移监测",
+          "type": "Deformation",
+          "source_unit": "mm or inches",
+          "measurement_method": "Crack gages (grid visual or electrical LVDT) or repeated measurement over a monitoring period.",
+          "coding_system": null
+        },
+        {
+          "indicator_id": "IND-CRACK-TYPE-01",
+          "name": "Crack type classification",
+          "name_zh": "裂缝类型识别",
+          "type": "Visual",
+          "source_unit": "categorical",
+          "measurement_method": "Engineering assessment to distinguish thermal/shrinkage cracks from structural cracks; requires structural analysis of the lining.",
+          "source_codes": [
+            {
+              "code": "CR-1",
+              "term": "Structural crack",
+              "description": "Crack resulting from structural movement such as settlement"
+            },
+            {
+              "code": "CR-T",
+              "term": "Thermal/shrinkage crack",
+              "description": "Crack resulting from thermal activity or shrinkage"
+            }
+          ],
+          "note": "Codes are descriptive source terminology, not rating criteria."
+        }
+      ],
+      "cause": {
+        "cause_id": "CAUSE-STRUCT-CRACK-01",
+        "category": "Settlement",
+        "summary_zh": "差异沉降、邻近施工引起的地层移动、结构超载或设计不足等结构应力；仅为候选背景，需现场验证。",
+        "contributing_factors": [
+          "Differential settlement",
+          "Ground movement from adjacent construction",
+          "Structural overload",
+          "Design deficiency"
+        ],
+        "inference_confidence_upstream": "Probable"
+      },
+      "intervention_reference": {
+        "intervention_id": "INT-CRACK-REBOND-01",
+        "name": "Structural crack rebonding with epoxy resin injection",
+        "name_zh": "环氧树脂注入结构裂缝粘结（仅作参考背景）",
+        "source_reference": "AASHTO DCRT Ch16 Section 16.5",
+        "not_auto_recommended": true,
+        "cautions": [
+          "Never structurally rebond thermal/shrinkage cracks.",
+          "Never structurally rebond actively moving cracks; investigate ongoing movement.",
+          "Monitoring period and structural analysis are prerequisites to any rebonding decision.",
+          "Resin selection and overhead work require manufacturer and engineering guidance."
+        ]
+      }
+    },
+    {
+      "chain_id": "FMEA-LEAK-CONC-CRACK-01",
+      "reference_only": true,
+      "non_engineering": true,
+      "source_ids": [
+        "SRC-AASHTO-DCRT-CH16-VIA-TUNNEL-DT2026"
+      ],
+      "source_documents": [
+        "AASHTO_DCRT_Ch16"
+      ],
+      "source_reference": "AASHTO DCRT Ch16 Section 16.3",
+      "component": {
+        "component_id": "COMP-LIN-CONC-02",
+        "name": "Concrete Tunnel Lining - Joints and Cracks",
+        "name_zh": "混凝土隧道衬砌—接缝与裂缝"
+      },
+      "mechanism": {
+        "mechanism_id": "MECH-LEAK-01",
+        "category": "Leakage_Water",
+        "summary_zh": "地下水经施工缝、止水带缺陷或贯通裂缝渗入衬砌，可能受水压、季节变化及裂缝/接缝位移影响。"
+      },
+      "defect": {
+        "defect_id": "DEF-LEAK-CRACK-01",
+        "name": "Leaking cracks and joints in tunnel liner",
+        "name_zh": "衬砌裂缝与接缝渗漏",
+        "summary_zh": "贯通裂缝或失效施工缝出现渗水，从表面潮湿到连续流水；需结合现场观察与测量记录。",
+        "grading": "NOT_GRADED"
+      },
+      "indicators": [
+        {
+          "indicator_id": "IND-LEAK-MOIST-STATE-01",
+          "name": "Leakage moisture state",
+          "name_zh": "渗漏湿润状态",
+          "type": "Visual",
+          "source_unit": "categorical",
+          "measurement_method": "Visual condition survey using upstream source leakage coding.",
+          "source_codes": [
+            {
+              "code": "D",
+              "term": "Dry",
+              "description": "No signs of moisture"
+            },
+            {
+              "code": "PM",
+              "term": "Past Moisture",
+              "description": "Indications of previous wetness, calcification etc."
+            },
+            {
+              "code": "M",
+              "term": "Moist",
+              "description": "Discoloration of lining surface, moist to touch"
+            },
+            {
+              "code": "GS",
+              "term": "Glistening Surface",
+              "description": "Visible movement of a film of water across a surface"
+            },
+            {
+              "code": "F",
+              "term": "Flowing",
+              "description": "Continuous flow of water; requires volume measurement"
+            }
+          ],
+          "note": "Codes describe observable states only; no decision threshold or grade is assigned here."
+        },
+        {
+          "indicator_id": "IND-LEAK-FLOW-RATE-01",
+          "name": "Water flow volume",
+          "name_zh": "渗漏流量",
+          "type": "Dimensional",
+          "source_unit": "volume per time (project specific)",
+          "measurement_method": "Volume measurement when flowing water is observed.",
+          "coding_system": null
+        },
+        {
+          "indicator_id": "IND-LEAK-CRACK-WIDTH-01",
+          "name": "Crack width",
+          "name_zh": "裂缝宽度",
+          "type": "Dimensional",
+          "source_unit": "mm or inches",
+          "measurement_method": "Direct measurement of crack opening; repeat over time if movement is suspected.",
+          "coding_system": null
+        },
+        {
+          "indicator_id": "IND-LEAK-JOINT-MOVEMENT-01",
+          "name": "Joint/crack movement",
+          "name_zh": "接缝/裂缝位移",
+          "type": "Deformation",
+          "source_unit": "mm or inches",
+          "measurement_method": "Crack gages or repeated measurement over a sufficient monitoring period.",
+          "coding_system": null
+        }
+      ],
+      "cause": {
+        "cause_id": "CAUSE-GW-LEAK-01",
+        "category": "Groundwater",
+        "summary_zh": "地下水压力作用于施工缝、失效止水带或贯通结构裂缝；受地下水化学性质、冻融和水头等场地因素影响。",
+        "contributing_factors": [
+          "Hydrostatic pressure from external groundwater",
+          "Failed or damaged liner gaskets",
+          "Construction joint defects",
+          "Crack/joint movement (thermal, structural, or settlement-induced)",
+          "Seasonal variation in groundwater level",
+          "Chemical composition of groundwater (pH, chlorides, hardness)"
+        ],
+        "inference_confidence_upstream": "Established"
+      },
+      "intervention_reference": {
+        "intervention_id": "INT-LEAK-GROUT-01",
+        "name": "Chemical grout injection for leak sealing",
+        "name_zh": "化学注浆封堵渗漏（仅作参考背景）",
+        "source_reference": "AASHTO DCRT Ch16 Sections 16.3.1-16.3.2",
+        "not_auto_recommended": true,
+        "cautions": [
+          "Grout selection depends on site conditions, moisture state, movement potential and crack width.",
+          "Moving cracks/joints require monitoring and flexible chemical grout; particle grout may fracture.",
+          "Structural rebonding requires prior monitoring to confirm dormancy.",
+          "Some resins are unsuitable for damp/wet cracks; follow engineering and manufacturer guidance."
+        ]
+      }
+    }
+  ]
+}
