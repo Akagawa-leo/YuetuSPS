@@ -1,0 +1,27 @@
+C07 PASS frontal 可见裂缝约 990 mm
+C07 PASS panel_joint 可见裂缝约 990 mm
+C07 PASS oblique 可见裂缝约 1182 mm
+C07 PASS branch 可见裂缝约 1480 mm
+C07 PASS occlusion 可见裂缝约 780 mm · 仅可辨段
+C07 PASS clipped 可见裂缝约 780 mm · 仅可辨段
+C07 PASS diagonal 可见裂缝约 921 mm
+C07 PASS low resolution
+C07 PASS missing projection
+C07 PASS blank region
+C07 PASS registered_gap
+C07 PASS registered_gap rejects corrupt mask
+C07 PASS registered_endpoint
+C07 PASS registered_endpoint rejects corrupt mask
+C07 PASS registered_corner
+C07 PASS registered_corner rejects corrupt mask
+C07 PASS registered_crop_edge
+C07 PASS registered_crop_edge rejects corrupt mask
+C07 PASS registered_dense_forks
+C07 PASS same registered frame stable True 1780.01 1780.01
+C07 PASS day gap resets
+C07 PASS archive change resets
+C07 PASS pose change resets
+C07 PASS real visible loss remains measurable
+C07 PASS registered_dense_forks rejects corrupt mask
+C07_OK
+VISIBLE_AUDIT_OK 90

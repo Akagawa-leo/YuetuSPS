@@ -90,17 +90,20 @@ public sealed class PatrolArchive
                 seconds=source.seconds,vehicleMetres=source.metres,
                 photo=(source==trigger?"trigger-":"stopped-")+source.poses[h.channel].camera+".png"};
             o.span=PatrolWall.Span(source,h.channel,h.box,out o.lower,out o.upper);
-            if(o.label=="crack")
-            {
-                var rgb=source.rgb!=null && h.channel<source.rgb.Length?source.rgb[h.channel]:null;
-                o.length=CrackLength.Estimate(source,h.channel,h.box,rgb);
-            }
             Assign(o);
             batch.rows.Add(o);
         }
         // Two distinct objects must not silently claim the same daily slot.
         foreach(var clash in batch.rows.Where(o=>o.archive!="").GroupBy(o=>o.archive).Where(g=>g.Count()>1).ToList())
             foreach(var o in clash){o.archive="";o.decision="review";}
+        foreach(var o in batch.rows.Where(r=>r.label=="crack"))
+        {
+            var h=entry.observations.First(item=>item.id==o.observation);
+            var source=h.frame==entry.triggerFrame?trigger:stopped;
+            var rgb=source.rgb!=null && h.channel<source.rgb.Length?source.rgb[h.channel]:null;
+            var previous=rows.LastOrDefault(r=>r.archive==o.archive && r.day==o.day-1);
+            o.length=CrackLength.Track(o,previous,source,h.box,rgb);
+        }
         return batch;
     }
     public void Publish(Batch batch,string folder)

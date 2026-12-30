@@ -129,7 +129,7 @@ public static class RandomMonthCheck
                 }
                 File.WriteAllLines(Path.Combine(ai.Root,"growth.csv"),rows);
             }
-            replay.Show(2,0);
+            replay.Show(RandomMonth.FirstDay,0);
             rig.Enter();
             if(RandomMonth.Reference || RandomMonth.Probe)
             {

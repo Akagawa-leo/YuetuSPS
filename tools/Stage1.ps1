@@ -5,6 +5,7 @@ param(
     [int]$Seed=82631,
     [ValidateRange(4,20)][int]$Count=12,
     [ValidateRange(0,30)][int]$Days=0,
+    [switch]$Late15,
     [string]$RunFolder
 )
 $ErrorActionPreference='Stop'
@@ -34,6 +35,7 @@ if($Mode -in 'RandomDemo','Perf5','Mixed5','Mixed15','Random15','Random30'){
         }
     }
 }
+if ($Late15 -and ($Mode -ne 'Random15' -or !$RunFolder -or $Days -notin 0,30)){throw 'Late15 requires Random15, an isolated RunFolder and a 30-day evolution horizon'}
 $options=@('-projectPath', ('"'+$root+'"'))
 if (!$interactive -and $Mode -ne 'PerfReview'){ $options+='-batchmode' }
 if ($Mode -eq 'EditMode'){
@@ -49,6 +51,7 @@ if ($Mode -eq 'EditMode'){
     if ($Mode -eq 'Perf5'){$options+='-perfValidation'}
     if ($Mode -in 'Mixed5','Perf5','Recheck5'){$options+='-mixedFive'}
     if ($Mode -eq 'Random15'){$options+='-randomFifteen'}
+    if ($Late15){$options+='-late15'}
     if ($Mode -eq 'Mixed15'){$options+='-mixedFifteen'}
     if ($Mode -eq 'Recheck5'){$options+='-rebuildReports'}
     if ($Mode -eq 'Reference'){$options+='-referenceOnly'}

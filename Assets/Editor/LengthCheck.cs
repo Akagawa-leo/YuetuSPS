@@ -81,6 +81,7 @@ public static class LengthCheck
         Begin(0);roi.x=roi.y=40;roi.w=roi.h=80;
         Check(CrackLength.Estimate(sample,0,roi,rgb).status=="unavailable","blank region");
         // Uniform synthetic wall, known 10 mm/px, with unchanged dark structural pixels.
+        p.camera="Left";
         sample.poses[1]=p;
         void Registered(string name,float expected,bool partial,bool pipe=false)
         {
@@ -108,6 +109,37 @@ public static class LengthCheck
             float error=(result.millimetres-expected)*100/expected;
             report.AppendLine(FormattableString.Invariant($"{name},{expected:F1},{result.millimetres:F1},{error:F2},{result.status}"));
             Check(result.registeredMask && Mathf.Abs(error)<8 && result.status==(partial?"partial":"estimated"),name);
+            if(name=="registered_dense_forks")
+            {
+                PatrolArchive.Observation Row(int day)=>new PatrolArchive.Observation{
+                    day=day,wall="right",archive="test",experiment="check",channel=1,confirmed=true,decision="matched"};
+                var first=Row(1);
+                first.length=JsonUtility.FromJson<CrackLength>(JsonUtility.ToJson(result));
+                var now=Row(2);
+                var repeat=CrackLength.Track(now,first,sample,roi,rgb);
+                Check(repeat.anchored && Mathf.Abs(repeat.millimetres-result.millimetres)<.1f,$"same registered frame stable {repeat.anchored} {repeat.millimetres} {result.millimetres}");
+                Check(!CrackLength.Track(Row(3),first,sample,roi,rgb).anchored,"day gap resets");
+                now.archive="different";
+                Check(!CrackLength.Track(now,first,sample,roi,rgb).anchored,"archive change resets");
+                now.archive="test";
+                var pose=p.position;
+                p.position+=Vector3.right*.01f;
+                Check(!CrackLength.Track(now,first,sample,roi,rgb).anchored,"pose change resets");
+                p.position=pose;
+                var cut=JsonUtility.FromJson<Box>(JsonUtility.ToJson(roi));
+                var shorter=(byte[])bits.Clone();
+                for(int i=0;i<12*roi.w;i++)
+                {
+                    int bit=128>>(i&7);
+                    if((shorter[i>>3]&bit)==0) continue;
+                    shorter[i>>3]^=(byte)bit;
+                    cut.changePx--;
+                }
+                cut.visibleBits=Convert.ToBase64String(shorter);
+                var lost=CrackLength.Track(now,first,sample,cut,rgb);
+                Check(!lost.anchored && lost.millimetres>0 && lost.millimetres<result.millimetres-50,
+                    "real visible loss remains measurable");
+            }
             roi.changePx++;
             Check(CrackLength.Estimate(sample,1,roi,rgb).status=="unavailable",name+" rejects corrupt mask");
         }
@@ -119,6 +151,14 @@ public static class LengthCheck
         Begin(0);Line(0,-.5f,0,.5f);
         roi.cropEdge=true;
         Registered("registered_crop_edge",1000,true);
+        // Four terminal branches with a shared trunk. Count the trunk once.
+        Begin(0);Line(0,-.5f,0,.5f);
+        for(int j=0;j<4;j++)
+        {
+            float y=.15f+j*.07f;
+            Line(0,y,j%2==0?.18f:-.18f,y);
+        }
+        Registered("registered_dense_forks",1720,false);
         File.WriteAllText(Path.Combine(dir,"checks.csv"),report.ToString());
         UnityEngine.Object.Destroy(wall);
         Debug.Log("C07_OK");

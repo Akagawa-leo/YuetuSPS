@@ -1,0 +1,687 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="96" result="Passed" total="96" passed="96" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:34:06Z" duration="19.5926743">
+  <test-suite type="TestSuite" id="1000" name="YuetuSPS" fullname="YuetuSPS" runstate="Runnable" testcasecount="96" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:34:06Z" duration="19.592674" total="96" passed="96" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1120" name="Assembly-CSharp-Editor.dll" fullname="E:/WCY-co/大三上实训/个人工作/YuetuSPS-UI01/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="96" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:34:06Z" duration="19.581255" total="96" passed="96" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42748" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestFixture" id="1001" name="CrackHistoryTests" fullname="CrackHistoryTests" classname="CrackHistoryTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.083328" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1002" name="ExampleCanBeReadForwardAndBackwardAtFractionalSeconds" fullname="CrackHistoryTests.ExampleCanBeReadForwardAndBackwardAtFractionalSeconds" methodname="ExampleCanBeReadForwardAndBackwardAtFractionalSeconds" classname="CrackHistoryTests" runstate="Runnable" seed="745906239" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.029019" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="1007" name="InvalidExportsAreRejected" fullname="CrackHistoryTests.InvalidExportsAreRejected" classname="CrackHistoryTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.020140" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1004" name="InvalidExportsAreRejected(&quot;{\&quot;version\&quot;:\&quot;3.0\&quot;,\&quot;timeSec\&quot;:1,\&quot;edges\&quot;:[]}&quot;)" fullname="CrackHistoryTests.InvalidExportsAreRejected(&quot;{\&quot;version\&quot;:\&quot;3.0\&quot;,\&quot;timeSec\&quot;:1,\&quot;edges\&quot;:[]}&quot;)" methodname="InvalidExportsAreRejected" classname="CrackHistoryTests" runstate="Runnable" seed="1828330387" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.002281" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1005" name="InvalidExportsAreRejected(&quot;{\&quot;version\&quot;:\&quot;3.1\&quot;,\&quot;timeSec\&quot;:1,\&quot;edges\&quot;:[{\&quot;from\&quot;:[0,0],\&quot;to\&quot;:[0,1],\&quot;timeSec\&quot;:2}]}&quot;)" fullname="CrackHistoryTests.InvalidExportsAreRejected(&quot;{\&quot;version\&quot;:\&quot;3.1\&quot;,\&quot;timeSec\&quot;:1,\&quot;edges\&quot;:[{\&quot;from\&quot;:[0,0],\&quot;to\&quot;:[0,1],\&quot;timeSec\&quot;:2}]}&quot;)" methodname="InvalidExportsAreRejected" classname="CrackHistoryTests" runstate="Runnable" seed="595722286" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.000212" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1006" name="InvalidExportsAreRejected(&quot;{\&quot;version\&quot;:\&quot;3.1\&quot;,\&quot;timeSec\&quot;:1,\&quot;edges\&quot;:[{\&quot;from\&quot;:[0,0],\&quot;to\&quot;:[251,1],\&quot;timeSec\&quot;:1}]}&quot;)" fullname="CrackHistoryTests.InvalidExportsAreRejected(&quot;{\&quot;version\&quot;:\&quot;3.1\&quot;,\&quot;timeSec\&quot;:1,\&quot;edges\&quot;:[{\&quot;from\&quot;:[0,0],\&quot;to\&quot;:[251,1],\&quot;timeSec\&quot;:1}]}&quot;)" methodname="InvalidExportsAreRejected" classname="CrackHistoryTests" runstate="Runnable" seed="787235569" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.000113" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+        <test-case id="1003" name="ViewShowsOnlyTheSelectedPrefixAndCanResumeFollowingClock" fullname="CrackHistoryTests.ViewShowsOnlyTheSelectedPrefixAndCanResumeFollowingClock" methodname="ViewShowsOnlyTheSelectedPrefixAndCanResumeFollowingClock" classname="CrackHistoryTests" runstate="Runnable" seed="160477765" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.016251" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1008" name="CrackLabParityTests" fullname="CrackLabParityTests" classname="CrackLabParityTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:52Z" duration="5.199263" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="ParameterizedMethod" id="1013" name="BuiltInExamplesMatchReferenceEdgeCounts" fullname="CrackLabParityTests.BuiltInExamplesMatchReferenceEdgeCounts" classname="CrackLabParityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:50Z" duration="3.080168" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1010" name="BuiltInExamplesMatchReferenceEdgeCounts(0.05d,7,10,20)" fullname="CrackLabParityTests.BuiltInExamplesMatchReferenceEdgeCounts(0.05d,7,10,20)" methodname="BuiltInExamplesMatchReferenceEdgeCounts" classname="CrackLabParityTests" runstate="Runnable" seed="741200610" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:47Z" duration="0.237538" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1011" name="BuiltInExamplesMatchReferenceEdgeCounts(0.1d,33,38,38)" fullname="CrackLabParityTests.BuiltInExamplesMatchReferenceEdgeCounts(0.1d,33,38,38)" methodname="BuiltInExamplesMatchReferenceEdgeCounts" classname="CrackLabParityTests" runstate="Runnable" seed="1525098206" result="Passed" start-time="2026-12-30 01:33:47Z" end-time="2026-12-30 01:33:48Z" duration="0.407944" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1012" name="BuiltInExamplesMatchReferenceEdgeCounts(0.15d,44,158,226)" fullname="CrackLabParityTests.BuiltInExamplesMatchReferenceEdgeCounts(0.15d,44,158,226)" methodname="BuiltInExamplesMatchReferenceEdgeCounts" classname="CrackLabParityTests" runstate="Runnable" seed="380430005" result="Passed" start-time="2026-12-30 01:33:48Z" end-time="2026-12-30 01:33:50Z" duration="2.433156" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+        <test-case id="1015" name="IncreasedPressureCanCreateNewEdgesAndNoPressureDoesNotStartAFreshCrack" fullname="CrackLabParityTests.IncreasedPressureCanCreateNewEdgesAndNoPressureDoesNotStartAFreshCrack" methodname="IncreasedPressureCanCreateNewEdgesAndNoPressureDoesNotStartAFreshCrack" classname="CrackLabParityTests" runstate="Runnable" seed="506951364" result="Passed" start-time="2026-12-30 01:33:50Z" end-time="2026-12-30 01:33:52Z" duration="1.721152" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1014" name="SamplePositionsCrackAndSideCameraAtTheSameTunnelMileage" fullname="CrackLabParityTests.SamplePositionsCrackAndSideCameraAtTheSameTunnelMileage" methodname="SamplePositionsCrackAndSideCameraAtTheSameTunnelMileage" classname="CrackLabParityTests" runstate="Runnable" seed="579989382" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.023057" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1009" name="Seed42LoadUnloadReloadMatchesOriginalV31Export" fullname="CrackLabParityTests.Seed42LoadUnloadReloadMatchesOriginalV31Export" methodname="Seed42LoadUnloadReloadMatchesOriginalV31Export" classname="CrackLabParityTests" runstate="Runnable" seed="642486362" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.370946" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1016" name="OperatorAnnotationsTests" fullname="OperatorAnnotationsTests" classname="OperatorAnnotationsTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.254390" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1019" name="OverlayIsOptInAndOnlyAttachedToHumanUiWithoutReplacingFeeds" fullname="OperatorAnnotationsTests.OverlayIsOptInAndOnlyAttachedToHumanUiWithoutReplacingFeeds" methodname="OverlayIsOptInAndOnlyAttachedToHumanUiWithoutReplacingFeeds" classname="OperatorAnnotationsTests" runstate="Runnable" seed="1955738904" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.060985" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1017" name="ProjectionClampsPartiallyVisibleBox" fullname="OperatorAnnotationsTests.ProjectionClampsPartiallyVisibleBox" methodname="ProjectionClampsPartiallyVisibleBox" classname="OperatorAnnotationsTests" runstate="Runnable" seed="1649558257" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.002044" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1018" name="ProjectionRejectsOffscreenBehindAndOutOfDepth" fullname="OperatorAnnotationsTests.ProjectionRejectsOffscreenBehindAndOutOfDepth" methodname="ProjectionRejectsOffscreenBehindAndOutOfDepth" classname="OperatorAnnotationsTests" runstate="Runnable" seed="550881109" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.000260" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1020" name="SampleSceneBindsAFontWithChineseAnnotationGlyphs" fullname="OperatorAnnotationsTests.SampleSceneBindsAFontWithChineseAnnotationGlyphs" methodname="SampleSceneBindsAFontWithChineseAnnotationGlyphs" classname="OperatorAnnotationsTests" runstate="Runnable" seed="861694488" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:52Z" duration="0.186022" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1021" name="PatrolDecisionTests" fullname="PatrolDecisionTests" classname="PatrolDecisionTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:53Z" duration="0.146756" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1022" name="ConfirmationTrackerRequiresTwoDistinctFramesAndRejectsSameFrameDoubleCount" fullname="PatrolDecisionTests.ConfirmationTrackerRequiresTwoDistinctFramesAndRejectsSameFrameDoubleCount" methodname="ConfirmationTrackerRequiresTwoDistinctFramesAndRejectsSameFrameDoubleCount" classname="PatrolDecisionTests" runstate="Runnable" seed="1724716987" result="Passed" start-time="2026-12-30 01:33:52Z" end-time="2026-12-30 01:33:53Z" duration="0.003982" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1025" name="EarlySmallAreaSeepageConfirmsAcrossTwoFramesWhileCleanNoiseStaysExcluded" fullname="PatrolDecisionTests.EarlySmallAreaSeepageConfirmsAcrossTwoFramesWhileCleanNoiseStaysExcluded" methodname="EarlySmallAreaSeepageConfirmsAcrossTwoFramesWhileCleanNoiseStaysExcluded" classname="PatrolDecisionTests" runstate="Runnable" seed="1861620368" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.005056" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1026" name="StandaloneNeuralProjectsThroughForegroundPipeOntoSideWallAndConfirmsWithoutReference" fullname="PatrolDecisionTests.StandaloneNeuralProjectsThroughForegroundPipeOntoSideWallAndConfirmsWithoutReference" methodname="StandaloneNeuralProjectsThroughForegroundPipeOntoSideWallAndConfirmsWithoutReference" classname="PatrolDecisionTests" runstate="Runnable" seed="738197977" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.001371" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1023" name="UnifiedPipelineFiltersStructuralDistractorsAndConfirmsMultiFrameRealDefects" fullname="PatrolDecisionTests.UnifiedPipelineFiltersStructuralDistractorsAndConfirmsMultiFrameRealDefects" methodname="UnifiedPipelineFiltersStructuralDistractorsAndConfirmsMultiFrameRealDefects" classname="PatrolDecisionTests" runstate="Runnable" seed="2078141624" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.001269" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1024" name="WallLedgerEnforcesConfirmedOnlyStopsSameDayDedupAdjacentSeparationAndNextDayReset" fullname="PatrolDecisionTests.WallLedgerEnforcesConfirmedOnlyStopsSameDayDedupAdjacentSeparationAndNextDayReset" methodname="WallLedgerEnforcesConfirmedOnlyStopsSameDayDedupAdjacentSeparationAndNextDayReset" classname="PatrolDecisionTests" runstate="Runnable" seed="877257040" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.002087" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1027" name="PatrolLayoutTests" fullname="PatrolLayoutTests" classname="PatrolLayoutTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.022545" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="ParameterizedMethod" id="1039" name="ControlsAndThreeFeedsFitSafeArea" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.003943" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1028" name="ControlsAndThreeFeedsFitSafeArea(360,720)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(360,720)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="1769732666" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.001865" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1029" name="ControlsAndThreeFeedsFitSafeArea(480,320)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(480,320)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="1060383225" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000108" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1030" name="ControlsAndThreeFeedsFitSafeArea(640,360)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(640,360)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="1278056981" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000062" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1031" name="ControlsAndThreeFeedsFitSafeArea(800,450)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(800,450)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="2136317447" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000073" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1032" name="ControlsAndThreeFeedsFitSafeArea(1024,768)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(1024,768)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="633667011" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000058" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1033" name="ControlsAndThreeFeedsFitSafeArea(1280,720)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(1280,720)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="199733006" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000057" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1034" name="ControlsAndThreeFeedsFitSafeArea(1366,768)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(1366,768)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="1834004976" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000056" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1035" name="ControlsAndThreeFeedsFitSafeArea(1920,1080)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(1920,1080)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="1523243585" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000078" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1036" name="ControlsAndThreeFeedsFitSafeArea(2560,1440)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(2560,1440)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="1844689121" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000080" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1037" name="ControlsAndThreeFeedsFitSafeArea(3440,1440)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(3440,1440)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="676106317" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000069" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1038" name="ControlsAndThreeFeedsFitSafeArea(3840,2160)" fullname="PatrolLayoutTests.ControlsAndThreeFeedsFitSafeArea(3840,2160)" methodname="ControlsAndThreeFeedsFitSafeArea" classname="PatrolLayoutTests" runstate="Runnable" seed="2073960415" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000061" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+      </test-suite>
+      <test-suite type="TestFixture" id="1040" name="ReplayPlanTests" fullname="ReplayPlanTests" classname="ReplayPlanTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:57Z" duration="4.438164" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="ParameterizedMethod" id="1045" name="ClockDisplaysTheCorrectDay" fullname="ReplayPlanTests.ClockDisplaysTheCorrectDay" classname="ReplayPlanTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000853" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1041" name="ClockDisplaysTheCorrectDay(0,&quot;第 1 天 00:00:00&quot;)" fullname="ReplayPlanTests.ClockDisplaysTheCorrectDay(0,&quot;第 1 天 00:00:00&quot;)" methodname="ClockDisplaysTheCorrectDay" classname="ReplayPlanTests" runstate="Runnable" seed="1003131474" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000399" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1042" name="ClockDisplaysTheCorrectDay(86399,&quot;第 1 天 23:59:59&quot;)" fullname="ReplayPlanTests.ClockDisplaysTheCorrectDay(86399,&quot;第 1 天 23:59:59&quot;)" methodname="ClockDisplaysTheCorrectDay" classname="ReplayPlanTests" runstate="Runnable" seed="741546937" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000046" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1043" name="ClockDisplaysTheCorrectDay(86400,&quot;第 2 天 00:00:00&quot;)" fullname="ReplayPlanTests.ClockDisplaysTheCorrectDay(86400,&quot;第 2 天 00:00:00&quot;)" methodname="ClockDisplaysTheCorrectDay" classname="ReplayPlanTests" runstate="Runnable" seed="1468960977" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000032" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1044" name="ClockDisplaysTheCorrectDay(2591999,&quot;第 30 天 23:59:59&quot;)" fullname="ReplayPlanTests.ClockDisplaysTheCorrectDay(2591999,&quot;第 30 天 23:59:59&quot;)" methodname="ClockDisplaysTheCorrectDay" classname="ReplayPlanTests" runstate="Runnable" seed="466522850" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.000029" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+        <test-suite type="ParameterizedMethod" id="1052" name="ManualTracksRespectTheDateAndRewind" fullname="ReplayPlanTests.ManualTracksRespectTheDateAndRewind" classname="ReplayPlanTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:55Z" duration="2.868351" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1049" name="ManualTracksRespectTheDateAndRewind(1)" fullname="ReplayPlanTests.ManualTracksRespectTheDateAndRewind(1)" methodname="ManualTracksRespectTheDateAndRewind" classname="ReplayPlanTests" runstate="Runnable" seed="1931419864" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:53Z" duration="0.958871" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+            <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\78b6dbab59b64229ae6a0bcc2b54b57e.json {"wall":0,"start":0,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\396c16df395f4a798de92f60f195b0ed.json {"wall":0,"start":43200,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":true,"coupled":false}
+]]></output>
+          </test-case>
+          <test-case id="1050" name="ManualTracksRespectTheDateAndRewind(3)" fullname="ReplayPlanTests.ManualTracksRespectTheDateAndRewind(3)" methodname="ManualTracksRespectTheDateAndRewind" classname="ReplayPlanTests" runstate="Runnable" seed="1998482750" result="Passed" start-time="2026-12-30 01:33:53Z" end-time="2026-12-30 01:33:54Z" duration="0.973226" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+            <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\5b73610bea2644ee87b03fa6f496eab1.json {"wall":0,"start":172800,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\ac69b67492724439bc96f2a108502dea.json {"wall":0,"start":216000,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":true,"coupled":false}
+]]></output>
+          </test-case>
+          <test-case id="1051" name="ManualTracksRespectTheDateAndRewind(30)" fullname="ReplayPlanTests.ManualTracksRespectTheDateAndRewind(30)" methodname="ManualTracksRespectTheDateAndRewind" classname="ReplayPlanTests" runstate="Runnable" seed="1968786396" result="Passed" start-time="2026-12-30 01:33:54Z" end-time="2026-12-30 01:33:55Z" duration="0.935003" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+            <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\5899daff46724052b91edae3c9821735.json {"wall":0,"start":2505600,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\81d894a4e90c49c4a028054c057dbe4a.json {"wall":0,"start":2548800,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":true,"coupled":false}
+]]></output>
+          </test-case>
+        </test-suite>
+        <test-case id="1053" name="SitesUseSeparateMaterialAndClock" fullname="ReplayPlanTests.SitesUseSeparateMaterialAndClock" methodname="SitesUseSeparateMaterialAndClock" classname="ReplayPlanTests" runstate="Runnable" seed="1272924060" result="Passed" start-time="2026-12-30 01:33:55Z" end-time="2026-12-30 01:33:57Z" duration="1.541243" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\e9e93a649ea64a4d9826f54bcb9a0c28.json {"wall":1,"start":0,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\509aa01f4c9b4d7aa7adf1f2b1da293f.json {"wall":0,"start":86400,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+]]></output>
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="1048" name="TimelineMatchesTheFirstRenderedEdge" fullname="ReplayPlanTests.TimelineMatchesTheFirstRenderedEdge" classname="ReplayPlanTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.027007" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1046" name="TimelineMatchesTheFirstRenderedEdge(False)" fullname="ReplayPlanTests.TimelineMatchesTheFirstRenderedEdge(False)" methodname="TimelineMatchesTheFirstRenderedEdge" classname="ReplayPlanTests" runstate="Runnable" seed="899241268" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.006608" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1047" name="TimelineMatchesTheFirstRenderedEdge(True)" fullname="ReplayPlanTests.TimelineMatchesTheFirstRenderedEdge(True)" methodname="TimelineMatchesTheFirstRenderedEdge" classname="ReplayPlanTests" runstate="Runnable" seed="1174094124" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.002871" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+      </test-suite>
+      <test-suite type="TestFixture" id="1054" name="SimulationParameterTests" fullname="SimulationParameterTests" classname="SimulationParameterTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.138357" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1056" name="AnnotationTracksCommittedDecalsAcrossUpdatesAndImports" fullname="SimulationParameterTests.AnnotationTracksCommittedDecalsAcrossUpdatesAndImports" methodname="AnnotationTracksCommittedDecalsAcrossUpdatesAndImports" classname="SimulationParameterTests" runstate="Runnable" seed="735798854" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.037416" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1057" name="ApplyConfig_Twice_DoesNotDuplicateObjectsOrConfigEntries" fullname="SimulationParameterTests.ApplyConfig_Twice_DoesNotDuplicateObjectsOrConfigEntries" methodname="ApplyConfig_Twice_DoesNotDuplicateObjectsOrConfigEntries" classname="SimulationParameterTests" runstate="Runnable" seed="1881562625" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.014809" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1055" name="ApplyConfig_UpdatesDecalsSoundsTunnelAndCameraImmediately" fullname="SimulationParameterTests.ApplyConfig_UpdatesDecalsSoundsTunnelAndCameraImmediately" methodname="ApplyConfig_UpdatesDecalsSoundsTunnelAndCameraImmediately" classname="SimulationParameterTests" runstate="Runnable" seed="1658991181" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.008868" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1059" name="InvalidInputs_AreRejectedUniformly" fullname="SimulationParameterTests.InvalidInputs_AreRejectedUniformly" methodname="InvalidInputs_AreRejectedUniformly" classname="SimulationParameterTests" runstate="Runnable" seed="286189835" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.009744" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1060" name="JsonImportExport_RoundTripsAndRestoresTransactionallyWithoutDuplicates" fullname="SimulationParameterTests.JsonImportExport_RoundTripsAndRestoresTransactionallyWithoutDuplicates" methodname="JsonImportExport_RoundTripsAndRestoresTransactionallyWithoutDuplicates" classname="SimulationParameterTests" runstate="Runnable" seed="1257095958" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.037275" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1058" name="RuntimeParameterUpdates_RecomputeImmediatelyAndRejectInvalidAtomically" fullname="SimulationParameterTests.RuntimeParameterUpdates_RecomputeImmediatelyAndRejectInvalidAtomically" methodname="RuntimeParameterUpdates_RecomputeImmediatelyAndRejectInvalidAtomically" classname="SimulationParameterTests" runstate="Runnable" seed="28979782" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.028824" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1061" name="SimulationTimelineTests" fullname="SimulationTimelineTests" classname="SimulationTimelineTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.041115" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1069" name="DueNowEventsFireWithoutWaitingForWallClockQuantum" fullname="SimulationTimelineTests.DueNowEventsFireWithoutWaitingForWallClockQuantum" methodname="DueNowEventsFireWithoutWaitingForWallClockQuantum" classname="SimulationTimelineTests" runstate="Runnable" seed="1496901366" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.011754" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="1065" name="FramesPauseResumeRateAndResetAreDeterministic" fullname="SimulationTimelineTests.FramesPauseResumeRateAndResetAreDeterministic" classname="SimulationTimelineTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.002498" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1062" name="FramesPauseResumeRateAndResetAreDeterministic(30)" fullname="SimulationTimelineTests.FramesPauseResumeRateAndResetAreDeterministic(30)" methodname="FramesPauseResumeRateAndResetAreDeterministic" classname="SimulationTimelineTests" runstate="Runnable" seed="878612441" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.001479" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1063" name="FramesPauseResumeRateAndResetAreDeterministic(60)" fullname="SimulationTimelineTests.FramesPauseResumeRateAndResetAreDeterministic(60)" methodname="FramesPauseResumeRateAndResetAreDeterministic" classname="SimulationTimelineTests" runstate="Runnable" seed="1240254383" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.000179" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1064" name="FramesPauseResumeRateAndResetAreDeterministic(144)" fullname="SimulationTimelineTests.FramesPauseResumeRateAndResetAreDeterministic(144)" methodname="FramesPauseResumeRateAndResetAreDeterministic" classname="SimulationTimelineTests" runstate="Runnable" seed="371283508" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.000159" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+        <test-case id="1067" name="LongModeUsesFallbackAndProcessesEventsInTimeAndRegistrationOrder" fullname="SimulationTimelineTests.LongModeUsesFallbackAndProcessesEventsInTimeAndRegistrationOrder" methodname="LongModeUsesFallbackAndProcessesEventsInTimeAndRegistrationOrder" classname="SimulationTimelineTests" runstate="Runnable" seed="1426247718" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.003256" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1066" name="SeparateDeadlinesAndSameTimeUpdatesReadOneSnapshot" fullname="SimulationTimelineTests.SeparateDeadlinesAndSameTimeUpdatesReadOneSnapshot" methodname="SeparateDeadlinesAndSameTimeUpdatesReadOneSnapshot" classname="SimulationTimelineTests" runstate="Runnable" seed="651192375" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.000499" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1070" name="SliceBudgetResumeDoesNotSkipEventsOrRecomputeIntervals" fullname="SimulationTimelineTests.SliceBudgetResumeDoesNotSkipEventsOrRecomputeIntervals" methodname="SliceBudgetResumeDoesNotSkipEventsOrRecomputeIntervals" classname="SimulationTimelineTests" runstate="Runnable" seed="964637191" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.002738" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1068" name="SnapshotRestoresSeedsModelMemoryEventsAndPendingFrameBudget" fullname="SimulationTimelineTests.SnapshotRestoresSeedsModelMemoryEventsAndPendingFrameBudget" methodname="SnapshotRestoresSeedsModelMemoryEventsAndPendingFrameBudget" classname="SimulationTimelineTests" runstate="Runnable" seed="150385060" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:57Z" duration="0.001849" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1071" name="SiteCoupledSeepageTests" fullname="SiteCoupledSeepageTests" classname="SiteCoupledSeepageTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:34:03Z" duration="5.413821" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1073" name="CoupledSeepageLocusStaysAnchoredToCrackAndRewindsCleanly" fullname="SiteCoupledSeepageTests.CoupledSeepageLocusStaysAnchoredToCrackAndRewindsCleanly" methodname="CoupledSeepageLocusStaysAnchoredToCrackAndRewindsCleanly" classname="SiteCoupledSeepageTests" runstate="Runnable" seed="1475133015" result="Passed" start-time="2026-12-30 01:33:57Z" end-time="2026-12-30 01:33:58Z" duration="0.769253" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\c1cb6256848f4ec594eb1beea987c5a6.json {"wall":0,"start":0,"days":3,"z":16.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":true}
+]]></output>
+        </test-case>
+        <test-case id="1072" name="CoupledSolverEstablishesTwoWayPhysicsAndElevationCausality" fullname="SiteCoupledSeepageTests.CoupledSolverEstablishesTwoWayPhysicsAndElevationCausality" methodname="CoupledSolverEstablishesTwoWayPhysicsAndElevationCausality" classname="SiteCoupledSeepageTests" runstate="Runnable" seed="1748990262" result="Passed" start-time="2026-12-30 01:33:58Z" end-time="2026-12-30 01:34:03Z" duration="4.627176" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\0e9ee5de14f842eebda2309cf3e2baa1.json {"wall":0,"start":0,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":true}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\303f6d38fa994b5d86206cf8ea228527.json {"wall":0,"start":86400,"days":3,"z":18.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":true}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\d315974bb54e4956ba15e6841888b147.json {"wall":0,"start":0,"days":3,"z":18.0,"height":1.2000000476837158,"rate":1.0,"wet":false,"coupled":true}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\b9b91d31b6704e3eb87db0f201ca7b67.json {"wall":0,"start":0,"days":3,"z":18.0,"height":6.5,"rate":1.0,"wet":false,"coupled":true}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\cf6e4fe2a6094fe9951e442dff4140fe.json {"wall":2,"start":0,"days":3,"z":18.0,"height":1.0,"rate":1.0,"wet":false,"coupled":true}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\82ace89aff444357b794e32c190f905a.json {"wall":0,"start":0,"days":3,"z":18.0,"height":3.200000047683716,"rate":0.5,"wet":false,"coupled":true}
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1074" name="SiteCrackMorphologyTests" fullname="SiteCrackMorphologyTests" classname="SiteCrackMorphologyTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.021831" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1076" name="SiteCrackMeshGrowsRewindsAndPreservesAnchorAndWorldVertices" fullname="SiteCrackMorphologyTests.SiteCrackMeshGrowsRewindsAndPreservesAnchorAndWorldVertices" methodname="SiteCrackMeshGrowsRewindsAndPreservesAnchorAndWorldVertices" classname="SiteCrackMorphologyTests" runstate="Runnable" seed="1830730591" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.002228" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1075" name="SolverExportsRealCurvedAndBranchedMorphology" fullname="SiteCrackMorphologyTests.SolverExportsRealCurvedAndBranchedMorphology" methodname="SolverExportsRealCurvedAndBranchedMorphology" classname="SiteCrackMorphologyTests" runstate="Runnable" seed="1431551961" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.000446" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1077" name="Stage1MergeTests" fullname="Stage1MergeTests" classname="Stage1MergeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.143997" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1079" name="LongTimelineCanRewindAndDoesNotFreezeAfterDayThree" fullname="Stage1MergeTests.LongTimelineCanRewindAndDoesNotFreezeAfterDayThree" methodname="LongTimelineCanRewindAndDoesNotFreezeAfterDayThree" classname="Stage1MergeTests" runstate="Runnable" seed="297609699" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.000757" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1078" name="RetryDoesNotCreateAnotherArchiveOrLoseAnotherTasksEvidence" fullname="Stage1MergeTests.RetryDoesNotCreateAnotherArchiveOrLoseAnotherTasksEvidence" methodname="RetryDoesNotCreateAnotherArchiveOrLoseAnotherTasksEvidence" classname="Stage1MergeTests" runstate="Runnable" seed="1152463546" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.141727" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1080" name="UI04PlanAndScheduleTests" fullname="UI04PlanAndScheduleTests" classname="UI04PlanAndScheduleTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:06Z" duration="3.529744" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1084" name="ContinuousPlanSupportsPauseHoldRetryInterruptSnapshotAndResume" fullname="UI04PlanAndScheduleTests.ContinuousPlanSupportsPauseHoldRetryInterruptSnapshotAndResume" methodname="ContinuousPlanSupportsPauseHoldRetryInterruptSnapshotAndResume" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="503998460" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.003959" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1081" name="Day1IsEvolutionOnlyAndSingleDayHasZeroTrips" fullname="UI04PlanAndScheduleTests.Day1IsEvolutionOnlyAndSingleDayHasZeroTrips" methodname="Day1IsEvolutionOnlyAndSingleDayHasZeroTrips" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="1893913963" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.001221" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1082" name="DefaultTripCountsDistinguish15SimulatedDaysFrom15PatrolTrips" fullname="UI04PlanAndScheduleTests.DefaultTripCountsDistinguish15SimulatedDaysFrom15PatrolTrips" methodname="DefaultTripCountsDistinguish15SimulatedDaysFrom15PatrolTrips" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="1038785760" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.000640" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1087" name="ExperimentCatalogSavesReloadsAndDiscoversLegacyRecords" fullname="UI04PlanAndScheduleTests.ExperimentCatalogSavesReloadsAndDiscoversLegacyRecords" methodname="ExperimentCatalogSavesReloadsAndDiscoversLegacyRecords" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="1379373929" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.035389" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1086" name="ShorteningReportsOutOfRangeDaysBeforeTruncating" fullname="UI04PlanAndScheduleTests.ShorteningReportsOutOfRangeDaysBeforeTruncating" methodname="ShorteningReportsOutOfRangeDaysBeforeTruncating" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="655810372" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.000676" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1085" name="SingleDayRerunPreservesHistoryAndDoesNotAutoAdvance" fullname="UI04PlanAndScheduleTests.SingleDayRerunPreservesHistoryAndDoesNotAutoAdvance" methodname="SingleDayRerunPreservesHistoryAndDoesNotAutoAdvance" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="2100434005" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.000418" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1083" name="SingleMultiAndContinuousRangeSelectionsWork" fullname="UI04PlanAndScheduleTests.SingleMultiAndContinuousRangeSelectionsWork" methodname="SingleMultiAndContinuousRangeSelectionsWork" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="510953221" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:03Z" duration="0.000458" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1088" name="SiteEvolutionSupportsDynamic1To30DayHorizonsConsistently" fullname="UI04PlanAndScheduleTests.SiteEvolutionSupportsDynamic1To30DayHorizonsConsistently" methodname="SiteEvolutionSupportsDynamic1To30DayHorizonsConsistently" classname="UI04PlanAndScheduleTests" runstate="Runnable" seed="1578896354" result="Passed" start-time="2026-12-30 01:34:03Z" end-time="2026-12-30 01:34:06Z" duration="3.469014" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\0cd046b12b094d72b16c3a5484c7d680.json {"wall":0,"start":0,"days":3,"z":16.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+SITE_SOLVED E:\WCY-co\大三上实训\个人工作\YuetuSPS-UI01\LocalData\SiteEvolution\cd635d2e2d104873a3a4178aa0311a03.json {"wall":0,"start":0,"days":30,"z":16.0,"height":3.200000047683716,"rate":1.0,"wet":false,"coupled":false}
+]]></output>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1089" name="UI05DefectManagementTests" fullname="UI05DefectManagementTests" classname="UI05DefectManagementTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.038130" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1091" name="ImporterAcceptsValidSchemeJsonWithReadablePreview" fullname="UI05DefectManagementTests.ImporterAcceptsValidSchemeJsonWithReadablePreview" methodname="ImporterAcceptsValidSchemeJsonWithReadablePreview" classname="UI05DefectManagementTests" runstate="Runnable" seed="177723439" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.013612" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1090" name="ImporterRejectsCsvImagesModelWeightsAndMalformedJson" fullname="UI05DefectManagementTests.ImporterRejectsCsvImagesModelWeightsAndMalformedJson" methodname="ImporterRejectsCsvImagesModelWeightsAndMalformedJson" classname="UI05DefectManagementTests" runstate="Runnable" seed="157274464" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.011594" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1092" name="RandomPreviewComputesDeterministicDistributionWithoutSceneObjects" fullname="UI05DefectManagementTests.RandomPreviewComputesDeterministicDistributionWithoutSceneObjects" methodname="RandomPreviewComputesDeterministicDistributionWithoutSceneObjects" classname="UI05DefectManagementTests" runstate="Runnable" seed="1812445030" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.002407" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1093" name="UI06DailyTests" fullname="UI06DailyTests" classname="UI06DailyTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.049058" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1099" name="C073VersionSeparatesFromC072AndOccludedEndStaysPartial" fullname="UI06DailyTests.C073VersionSeparatesFromC072AndOccludedEndStaysPartial" methodname="C073VersionSeparatesFromC072AndOccludedEndStaysPartial" classname="UI06DailyTests" runstate="Runnable" seed="2012633080" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.012512" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1094" name="LatestFullWinsAndStopsAreIndependent" fullname="UI06DailyTests.LatestFullWinsAndStopsAreIndependent" methodname="LatestFullWinsAndStopsAreIndependent" classname="UI06DailyTests" runstate="Runnable" seed="1451136001" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.001368" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1096" name="LiveCommitIgnoresManualDuplicateAndForeignStops" fullname="UI06DailyTests.LiveCommitIgnoresManualDuplicateAndForeignStops" methodname="LiveCommitIgnoresManualDuplicateAndForeignStops" classname="UI06DailyTests" runstate="Runnable" seed="789118637" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000921" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1095" name="NoInterpolationOrDeltaFromPartialOrAnotherCamera" fullname="UI06DailyTests.NoInterpolationOrDeltaFromPartialOrAnotherCamera" methodname="NoInterpolationOrDeltaFromPartialOrAnotherCamera" classname="UI06DailyTests" runstate="Runnable" seed="716025259" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000476" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1098" name="ReopeningSeparatesExperimentsAndInterruptedTrips" fullname="UI06DailyTests.ReopeningSeparatesExperimentsAndInterruptedTrips" methodname="ReopeningSeparatesExperimentsAndInterruptedTrips" classname="UI06DailyTests" runstate="Runnable" seed="136468603" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.017597" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1100" name="RestoringC073ArchivePreservesRegisteredLengthFields" fullname="UI06DailyTests.RestoringC073ArchivePreservesRegisteredLengthFields" methodname="RestoringC073ArchivePreservesRegisteredLengthFields" classname="UI06DailyTests" runstate="Runnable" seed="1134122185" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.013451" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1097" name="ReviewAndEmptyDayAreDifferent" fullname="UI06DailyTests.ReviewAndEmptyDayAreDifferent" methodname="ReviewAndEmptyDayAreDifferent" classname="UI06DailyTests" runstate="Runnable" seed="994724652" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000686" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestFixture" id="1101" name="UI07TrendTests" fullname="UI07TrendTests" classname="UI07TrendTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.058087" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1112" name="CrossYearAndLeapMonthRespectCalendarEvenWithNoRecords" fullname="UI07TrendTests.CrossYearAndLeapMonthRespectCalendarEvenWithNoRecords" methodname="CrossYearAndLeapMonthRespectCalendarEvenWithNoRecords" classname="UI07TrendTests" runstate="Runnable" seed="157863778" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.007790" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1117" name="CsvRespectsFiltersMissingMeasurementsAndNeverOverwrites" fullname="UI07TrendTests.CsvRespectsFiltersMissingMeasurementsAndNeverOverwrites" methodname="CsvRespectsFiltersMissingMeasurementsAndNeverOverwrites" classname="UI07TrendTests" runstate="Runnable" seed="1690991249" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.012716" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="1109" name="DefaultsRespectRange" fullname="UI07TrendTests.DefaultsRespectRange" classname="UI07TrendTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.003458" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="1104" name="DefaultsRespectRange(1,Daily)" fullname="UI07TrendTests.DefaultsRespectRange(1,Daily)" methodname="DefaultsRespectRange" classname="UI07TrendTests" runstate="Runnable" seed="528778234" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000439" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1105" name="DefaultsRespectRange(31,Daily)" fullname="UI07TrendTests.DefaultsRespectRange(31,Daily)" methodname="DefaultsRespectRange" classname="UI07TrendTests" runstate="Runnable" seed="769761302" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000137" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1106" name="DefaultsRespectRange(32,Weekly)" fullname="UI07TrendTests.DefaultsRespectRange(32,Weekly)" methodname="DefaultsRespectRange" classname="UI07TrendTests" runstate="Runnable" seed="1146717494" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000076" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1107" name="DefaultsRespectRange(180,Weekly)" fullname="UI07TrendTests.DefaultsRespectRange(180,Weekly)" methodname="DefaultsRespectRange" classname="UI07TrendTests" runstate="Runnable" seed="1780380223" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000061" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="1108" name="DefaultsRespectRange(181,Monthly)" fullname="UI07TrendTests.DefaultsRespectRange(181,Monthly)" methodname="DefaultsRespectRange" classname="UI07TrendTests" runstate="Runnable" seed="566263231" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000093" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+        <test-case id="1118" name="HistorySeparatesSameKeyUnderTwoRootsWithoutStartingAReplay" fullname="UI07TrendTests.HistorySeparatesSameKeyUnderTwoRootsWithoutStartingAReplay" methodname="HistorySeparatesSameKeyUnderTwoRootsWithoutStartingAReplay" classname="UI07TrendTests" runstate="Runnable" seed="1906720342" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.014822" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1116" name="LiveTaskCompletionDoesNotDuplicateData" fullname="UI07TrendTests.LiveTaskCompletionDoesNotDuplicateData" methodname="LiveTaskCompletionDoesNotDuplicateData" classname="UI07TrendTests" runstate="Runnable" seed="2146871025" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000650" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1111" name="MondayWeeksAreClippedWithoutMovingTheQuery" fullname="UI07TrendTests.MondayWeeksAreClippedWithoutMovingTheQuery" methodname="MondayWeeksAreClippedWithoutMovingTheQuery" classname="UI07TrendTests" runstate="Runnable" seed="367813280" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.002740" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1114" name="OneArchivePerPeriodCountingFirstOutsideTheQuery" fullname="UI07TrendTests.OneArchivePerPeriodCountingFirstOutsideTheQuery" methodname="OneArchivePerPeriodCountingFirstOutsideTheQuery" classname="UI07TrendTests" runstate="Runnable" seed="452394279" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000649" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1113" name="OnlyCompletedEmptyTripsAreKnownZero" fullname="UI07TrendTests.OnlyCompletedEmptyTripsAreKnownZero" methodname="OnlyCompletedEmptyTripsAreKnownZero" classname="UI07TrendTests" runstate="Runnable" seed="40595562" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000956" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1110" name="ParseRangeRejectsReversedAndOutOfBoundsDates" fullname="UI07TrendTests.ParseRangeRejectsReversedAndOutOfBoundsDates" methodname="ParseRangeRejectsReversedAndOutOfBoundsDates" classname="UI07TrendTests" runstate="Runnable" seed="568453942" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000764" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1119" name="TrendComparisonSeparatesC072AndC073AndExportsReason" fullname="UI07TrendTests.TrendComparisonSeparatesC072AndC073AndExportsReason" methodname="TrendComparisonSeparatesC072AndC073AndExportsReason" classname="UI07TrendTests" runstate="Runnable" seed="1545209010" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.005188" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1102" name="UI08DistinctArchivesUseBestQualityAndRejectStaleValues" fullname="UI07TrendTests.UI08DistinctArchivesUseBestQualityAndRejectStaleValues" methodname="UI08DistinctArchivesUseBestQualityAndRejectStaleValues" classname="UI07TrendTests" runstate="Runnable" seed="1127515066" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.002467" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1103" name="UI08PartialAndUnavailableBreakLineWithoutChangingComparison" fullname="UI07TrendTests.UI08PartialAndUnavailableBreakLineWithoutChangingComparison" methodname="UI08PartialAndUnavailableBreakLineWithoutChangingComparison" classname="UI07TrendTests" runstate="Runnable" seed="1161023617" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.001161" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="1115" name="WeeklyMeasurementIgnoresPartialAndOtherViews" fullname="UI07TrendTests.WeeklyMeasurementIgnoresPartialAndOtherViews" methodname="WeeklyMeasurementIgnoresPartialAndOtherViews" classname="UI07TrendTests" runstate="Runnable" seed="753199324" result="Passed" start-time="2026-12-30 01:34:06Z" end-time="2026-12-30 01:34:06Z" duration="0.000710" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Saving results to: C:/Users/WCY/AppData/LocalLow/DefaultCompany/YuetuSPS\TestResults.xml
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

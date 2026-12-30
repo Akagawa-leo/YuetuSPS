@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using static PatrolDetection;
 
-// The detector selects one region. Only pixels from that frame enter the centreline.
+// The detector selects one region. Temporal anchors must also belong to the current registered foreground.
 [Serializable]
 public sealed class CrackLength
 {
@@ -12,8 +12,79 @@ public sealed class CrackLength
         public Vector2 a,b;
         public Vector3 from,to;
     }
-    public string version="C07-3",status="unavailable",reason;
-    public float millimetres=-1;
+    public string version="C07-5",status="unavailable",reason;
+    public float millimetres=-1,rawMM=-1;
+    public bool anchored;
+    [Serializable] public class Evidence
+    {
+        public int x,y,w,h,width,height;
+        public string mask,spine;
+        public PatrolDetection.Pose pose;
+    }
+    public Evidence evidence;
+
+    static Evidence Capture(Sample s,int channel,Box box,bool[] thin,bool[] support,int stride,int x0,int y0)
+    {
+        var packed=new byte[(box.w*box.h+7)/8];
+        var kept=new byte[packed.Length];
+        for(int i=0;i<box.w*box.h;i++)
+        {
+            int at=(box.y-y0+1+i/box.w)*stride+box.x-x0+1+i%box.w;
+            if(thin[at]) packed[i>>3]|=(byte)(128>>(i&7));
+            if(support[at]) kept[i>>3]|=(byte)(128>>(i&7));
+        }
+        return new Evidence{x=box.x,y=box.y,w=box.w,h=box.h,width=s.width,height=s.height,
+            mask=Convert.ToBase64String(kept),spine=Convert.ToBase64String(packed),pose=s.poses[channel]};
+    }
+
+    // Require strict containment. Even a single lost foreground pixel cancels
+    // the constraint, e.g. if a pipe, crop or a real retreat hides the tip.
+    static bool[] Anchors(Evidence old,Sample s,int channel,Box box,bool[] support,int stride,int x0,int y0)
+    {
+        var p=s.poses[channel];
+        if(old?.pose==null || old.width!=s.width || old.height!=s.height ||
+            !old.pose.position.Equals(p.position) || !old.pose.rotation.Equals(p.rotation) ||
+            !old.pose.projection.Equals(p.projection) || old.pose.camera!=p.camera ||
+            old.w<=0 || old.h<=0 || old.w>box.w || old.h>box.h ||
+            old.x<box.x || old.y<box.y || old.x>box.x+box.w-old.w || old.y>box.y+box.h-old.h ||
+            string.IsNullOrEmpty(old.mask) || string.IsNullOrEmpty(old.spine)) return null;
+        byte[] foreground,spine;
+        try { foreground=Convert.FromBase64String(old.mask);spine=Convert.FromBase64String(old.spine); }
+        catch(FormatException){return null;}
+        if(foreground.Length!=(old.w*old.h+7)/8 || spine.Length!=foreground.Length) return null;
+        var pins=new bool[support.Length];
+        int count=0;
+        for(int i=0;i<old.w*old.h;i++)
+        {
+            int bit=128>>(i&7);
+            int at=(old.y-y0+1+i/old.w)*stride+old.x-x0+1+i%old.w;
+            bool inside=(foreground[i>>3]&bit)!=0;
+            if(inside && !support[at]) return null;
+            if((spine[i>>3]&bit)==0) continue;
+            if(!inside) return null;
+            pins[at]=true;
+            count++;
+        }
+        return count>=18?pins:null;
+    }
+    public static CrackLength Track(PatrolArchive.Observation row,PatrolArchive.Observation previous,
+        Sample sample,Box box,byte[] rgb)
+    {
+        var raw=Estimate(sample,row.channel,box,rgb);
+        raw.rawMM=raw.millimetres;
+        var prior=previous?.length;
+        if(raw.evidence==null || prior?.evidence==null || raw.millimetres<=0 || prior.millimetres<=0 ||
+            row.decision!="matched" || !row.confirmed || !previous.confirmed || string.IsNullOrEmpty(row.archive) ||
+            previous.archive!=row.archive || previous.experiment!=row.experiment || previous.day+1!=row.day ||
+            previous.channel!=row.channel || previous.wall!=row.wall || prior.version!=raw.version ||
+            raw.visiblePixels>prior.visiblePixels*1.05f || prior.status!=raw.status || prior.components!=raw.components || prior.clipped!=raw.clipped ||
+            prior.occludedEnd!=raw.occludedEnd || prior.unprojected!=0 || raw.unprojected!=0) return raw;
+        var result=Estimate(sample,row.channel,box,rgb,prior.evidence);
+        if(!result.anchored || result.status!=raw.status || result.unprojected!=0 || result.millimetres<=0) return raw;
+        result.rawMM=raw.millimetres;
+        result.reason+=" · 连续配准骨架";
+        return result;
+    }
     public int threshold,components,skeletonPixels,unprojected;
     public bool clipped,registeredMask;
     public int visiblePixels;
@@ -43,7 +114,7 @@ public sealed class CrackLength
         : "不可测 · "+reason;
     public static CrackLength Missing(string why)=>new CrackLength{reason=why};
 
-    public static CrackLength Estimate(Sample s,int channel,Box roi,byte[] rgb)
+    public static CrackLength Estimate(Sample s,int channel,Box roi,byte[] rgb,Evidence previous=null)
     {
         if(roi==null || roi.label!="crack") return Missing("无裂缝区域");
         if(s?.poses==null || channel<0 || channel>=s.poses.Length || s.poses[channel]==null)
@@ -129,7 +200,40 @@ public sealed class CrackLength
             output.components++;
             output.clipped|=left==1 || right==w || top==1 || bottom==h;
         }
-        Thin(mask,stride,dirs);
+        var support=registered ? (bool[])mask.Clone() : null;
+        var pins=registered && previous!=null?Anchors(previous,s,channel,roi,support,stride,x0,y0):null;
+        // Identical foreground: reproject the exact same skeleton, without a second thinning pass.
+        bool unchanged=pins!=null && previous.x==roi.x && previous.y==roi.y && previous.w==roi.w &&
+            previous.h==roi.h && previous.mask==roi.visibleBits;
+        if(unchanged) Array.Copy(pins,mask,pins.Length);
+        else Thin(mask,stride,dirs,pins);
+        if(pins!=null && !unchanged)
+        {
+            // A one- or two-pixel spur can turn a recovered tip into a fork.
+            // Reconsider it from the whole input on every subsequent frame.
+            var added=new List<int>();
+            Array.Clear(seen,0,seen.Length);
+            for(int i=0;i<mask.Length;i++)
+            {
+                if(!mask[i] || pins[i] || seen[i]) continue;
+                added.Clear();
+                added.Add(i); seen[i]=true;
+                bool touches=false;
+                for(int j=0;j<added.Count;j++)
+                foreach(int d in dirs)
+                {
+                    int at=added[j]+d;
+                    if(pins[at]) {touches=true;continue;}
+                    if(!mask[at] || seen[at]) continue;
+                    seen[at]=true;
+                    added.Add(at);
+                }
+                if(touches && added.Count<3)
+                    foreach(int at in added) mask[at]=false;
+            }
+        }
+        if(registered) output.evidence=Capture(s,channel,roi,mask,support,stride,x0,y0);
+        output.anchored=pins!=null;
         var points=new Dictionary<int,Vector3>();
         var pixels=new Dictionary<int,Vector2>();
         for(int i=0;i<mask.Length;i++)
@@ -147,7 +251,7 @@ public sealed class CrackLength
             output.reason=output.skeletonPixels<18?"可辨骨架不足 18 像素":"有效墙面交点不足";
             return output;
         }
-        output.Trace(points,pixels,stride,dirs);
+        output.Trace(points,pixels,stride,dirs,support,mask,s,channel,roi.wall);
         if(output.segments.Count==0) return Missing("无法连成可测线段");
         double length=0;
         foreach(var e in output.segments) length+=Vector3.Distance(e.from,e.to);
@@ -159,7 +263,7 @@ public sealed class CrackLength
         return output;
     }
 
-    static void Thin(bool[] mask,int stride,int[] dirs)
+    static void Thin(bool[] mask,int stride,int[] dirs,bool[] pins)
     {
         // Zhang-Suen thinning, two simultaneous deletion passes per iteration.
         var remove=new List<int>();
@@ -172,7 +276,7 @@ public sealed class CrackLength
                 remove.Clear();
                 for(int i=stride;i<mask.Length-stride;i++)
                 {
-                    if(!mask[i]) continue;
+                    if(!mask[i] || (pins!=null && pins[i])) continue;
                     int neighbours=0,transitions=0;
                     for(int k=0;k<8;k++)
                     {
@@ -191,7 +295,8 @@ public sealed class CrackLength
         }while(changed);
     }
 
-    void Trace(Dictionary<int,Vector3> world,Dictionary<int,Vector2> uv,int stride,int[] dirs)
+    void Trace(Dictionary<int,Vector3> world,Dictionary<int,Vector2> uv,int stride,int[] dirs,bool[] support,
+        bool[] skeleton,Sample sample,int channel,string wall)
     {
         var graph=new Dictionary<int,List<int>>();
         foreach(int i in world.Keys) graph[i]=new List<int>();
@@ -204,6 +309,45 @@ public sealed class CrackLength
             if(d%2!=0 && (world.ContainsKey(i+dirs[d-1]) || world.ContainsKey(i+dirs[d+1]))) continue;
             if(Vector3.Distance(world[i],world[j])>.10f){unprojected++;continue;}
             graph[i].Add(j);graph[j].Add(i);
+        }
+        // Thinning retracts rounded branch tips. Follow the terminal tangent only
+        // inside the original registered component, after the quality checks.
+        void RestoreTip(int end,int inner)
+        {
+            if(support==null || graph[end].Count!=1) return;
+            var axis=uv[end]-uv[inner];
+            if(axis.sqrMagnitude<4) return;
+            axis.Normalize();
+            int at=end;
+            var origin=uv[end];
+            var from=world[end];
+            for(int step=0;step<3;step++)
+            {
+                int next=-1;
+                float best=.7f;
+                Vector2 target=origin;
+                foreach(int d in dirs)
+                {
+                    int j=at+d;
+                    if(!support[j] || skeleton[j]) continue;
+                    var delta=new Vector2(j%stride-end%stride,j/stride-end/stride);
+                    float along=Vector2.Dot(axis,delta);
+                    if(along<=Vector2.Dot(axis,origin-uv[end]) || delta.sqrMagnitude>10) continue;
+                    float alignment=along/delta.magnitude;
+                    if(alignment<=best) continue;
+                    bool clear=true;
+                    foreach(int k in dirs)
+                        if(j+k!=at && j+k!=end && skeleton[j+k]) {clear=false;break;}
+                    if(!clear) continue;
+                    best=alignment; next=j; target=uv[end]+delta;
+                }
+                if(next<0 || !PatrolWall.Pixel(sample,channel,target.x,target.y,out var hit) ||
+                    hit.point.y<0 || (wall=="right" && hit.point.x<=0) || (wall=="left" && hit.point.x>=0) ||
+                    Vector3.Distance(from,hit.point)>.10f) break;
+                skeleton[next]=true;
+                at=next; origin=target; from=hit.point;
+            }
+            if(at!=end) segments.Add(new Segment{a=uv[end],b=origin,from=world[end],to=from});
         }
         var visited=new HashSet<(int,int)>();
         bool Visit(int a,int b)=>visited.Add((Math.Min(a,b),Math.Max(a,b)));
@@ -224,6 +368,9 @@ public sealed class CrackLength
                     if(!Visit(at,j)) break;
                     line.Add(j);prev=at;at=j;
                 }
+                int tail=line.Count-1, span=Math.Min(4,tail);
+                RestoreTip(line[0],line[span]);
+                RestoreTip(line[tail],line[tail-span]);
                 // Smooth pixel staircases within a branch; never bridge a break.
                 int first=0;
                 while(first<line.Count-1)

@@ -1,0 +1,16 @@
+DAY 16 saved=12 frames=194 time=77.8
+DAY 17 saved=12 frames=388 time=127.3
+DAY 18 saved=12 frames=582 time=176.0
+DAY 19 saved=12 frames=776 time=224.6
+DAY 20 saved=12 frames=970 time=274.0
+DAY 21 saved=12 frames=1164 time=322.7
+DAY 22 saved=12 frames=1358 time=370.6
+DAY 23 saved=12 frames=1552 time=417.3
+DAY 24 saved=12 frames=1746 time=462.7
+DAY 25 saved=12 frames=1940 time=508.1
+DAY 26 saved=12 frames=2134 time=553.4
+DAY 27 saved=12 frames=2328 time=598.4
+DAY 28 saved=12 frames=2522 time=645.2
+DAY 29 saved=12 frames=2716 time=690.5
+DAY 30 saved=12 frames=2910 time=735.2
+RANDOM15_COMPLETE LocalData\L07\Random15-82631-12\Inspection\exp-RAND-Random15-82631-12 restored=180

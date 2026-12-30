@@ -1,0 +1,68 @@
+{
+  "observations": 90,
+  "anchored": 84,
+  "status": {
+    "partial": 45,
+    "estimated": 45
+  },
+  "raw": {
+    "n": 90,
+    "mae_mm": 135.99,
+    "median_abs_mm": 142.5,
+    "bias_mm": -135.99,
+    "max_abs_mm": 535.8,
+    "mape_pct": 6.09
+  },
+  "tracked": {
+    "n": 90,
+    "mae_mm": 125.91,
+    "median_abs_mm": 137.02,
+    "bias_mm": -125.91,
+    "max_abs_mm": 537.6,
+    "mape_pct": 5.64
+  },
+  "drops_by_site": {
+    "R02": {
+      "meshMM": 0,
+      "visibleRefMM": 0,
+      "rawMM": 2,
+      "newMM": 0
+    },
+    "R04": {
+      "meshMM": 0,
+      "visibleRefMM": 0,
+      "rawMM": 3,
+      "newMM": 0
+    },
+    "R06": {
+      "meshMM": 0,
+      "visibleRefMM": 0,
+      "rawMM": 0,
+      "newMM": 0
+    },
+    "R08": {
+      "meshMM": 0,
+      "visibleRefMM": 0,
+      "rawMM": 1,
+      "newMM": 0
+    },
+    "R10": {
+      "meshMM": 0,
+      "visibleRefMM": 0,
+      "rawMM": 3,
+      "newMM": 0
+    },
+    "R12": {
+      "meshMM": 0,
+      "visibleRefMM": 0,
+      "rawMM": 1,
+      "newMM": 0
+    }
+  },
+  "drops": {
+    "meshMM": 0,
+    "visibleRefMM": 0,
+    "rawMM": 10,
+    "newMM": 0
+  }
+}

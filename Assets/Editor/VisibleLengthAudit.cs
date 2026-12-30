@@ -37,7 +37,7 @@ public static class VisibleLengthAudit
         string root=args[Array.IndexOf(args,"-auditLength")+1];
         string evidence=args[Array.IndexOf(args,"-lengthEvidence")+1];
         using var csv=new StreamWriter(Path.Combine(replay.Rig.Detector.Root,"visible.csv"));
-        csv.WriteLine("day,site,wall,archive,oldStatus,oldMM,newStatus,newMM,visibleRefMM,meshMM,parts,unprojected,occludedEnd,pixels,reason");
+        csv.WriteLine("day,site,wall,archive,oldStatus,oldMM,newStatus,newMM,visibleRefMM,meshMM,parts,unprojected,occludedEnd,pixels,reason,rawMM,anchored");
         int count=0;
         Physics.SyncTransforms();
         // Earlier builds sampled onset AFTER shape parameters. Restore the archived
@@ -66,6 +66,7 @@ public static class VisibleLengthAudit
             if(Math.Abs(state.reveal-float.Parse(fields[2],System.Globalization.CultureInfo.InvariantCulture))>1e-5f)
                 throw new InvalidDataException("Inconsistent reference "+line);
         }
+        var history=new System.Collections.Generic.Dictionary<(string,int),PatrolArchive.Observation>();
         foreach(var dir in Directory.GetDirectories(root).OrderBy(x=>x))
         {
             string path=Path.Combine(dir,"archive.json");
@@ -84,7 +85,11 @@ public static class VisibleLengthAudit
                     rgb=new byte[colors.Length*3];
                     for(int i=0;i<colors.Length;i++){rgb[3*i]=colors[i].r;rgb[3*i+1]=colors[i].g;rgb[3*i+2]=colors[i].b;}
                 }
-                var m=CrackLength.Estimate(sample,row.channel,box,rgb);
+                history.TryGetValue((row.archive,row.day-1),out var previous);
+                var m=CrackLength.Track(row,previous,sample,box,rgb);
+                var snapshot=JsonUtility.FromJson<PatrolArchive.Observation>(JsonUtility.ToJson(row));
+                snapshot.length=m;
+                history[(row.archive,row.day)]=snapshot;
                 UnityEngine.Object.DestroyImmediate(image);
                 if(row.length.version==m.version && (row.length.status!=m.status || Math.Abs(row.length.millimetres-m.millimetres)>.1f))
                     throw new Exception("Replay mismatch "+row.observation);
@@ -95,7 +100,7 @@ public static class VisibleLengthAudit
                      (row.wall=="left" && Mathf.Abs(row.point.z-9)<.5f))) continue;
                 if(site==null) throw new InvalidDataException("Unmatched observation "+row.observation);
                 double reference=Visible(site,sample.poses[row.channel],row.seconds,File.ReadAllBytes(stem+".bin"),out double total);
-                csv.WriteLine(FormattableString.Invariant($"{row.day},{site.id},{row.wall},{row.archive},{row.length.status},{row.length.millimetres:F2},{m.status},{m.millimetres:F2},{reference:F2},{total:F2},{m.components},{m.unprojected},{m.occludedEnd},{m.skeletonPixels},{m.reason}"));
+                csv.WriteLine(FormattableString.Invariant($"{row.day},{site.id},{row.wall},{row.archive},{row.length.status},{row.length.millimetres:F2},{m.status},{m.millimetres:F2},{reference:F2},{total:F2},{m.components},{m.unprojected},{m.occludedEnd},{m.skeletonPixels},{m.reason},{m.rawMM:F2},{m.anchored}"));
                 count++;
             }
         }

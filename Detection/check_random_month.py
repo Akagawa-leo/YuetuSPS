@@ -12,7 +12,7 @@ def write(path,records):
         writer.writeheader()
         writer.writerows(records)
 
-def audit(key,partial=False,*,run_dir=None,log=None,output=None):
+def audit(key,partial=False,*,run_dir=None,log=None,output=None,late15=False):
     root=Path(run_dir) if run_dir else ROOT/key
     if log is None:
         logs=list((ROOT.parents[0]/'MergeChecks').glob(key+'-*.log'))
@@ -22,7 +22,9 @@ def audit(key,partial=False,*,run_dir=None,log=None,output=None):
     label=key.split('-')[0]
     assert label in ('Mixed5','Mixed15','Random15','Random30')
     mixed=label.startswith('Mixed')
-    last=int(label[5:])+1 if mixed else (16 if label=='Random15' else 30)
+    if late15: assert label=='Random15'
+    first=16 if late15 else 2
+    last=int(label[5:])+1 if mixed else (first+14 if label=='Random15' else 30)
     assert key==f"{label}-{scenario['seed']}-{len(sites)-(4 if mixed else 0)}"
     if mixed:
         assert Counter(s['origin'] for s in sites.values())==dict(fixed=2,manual=2,random=len(sites)-4)
@@ -47,7 +49,7 @@ def audit(key,partial=False,*,run_dir=None,log=None,output=None):
     archives=defaultdict(set)
     b_archives=defaultdict(set)
     assert summary[0]['status']=='not_run'
-    for day,row in enumerate(summary[1:],2):
+    for day,row in enumerate(summary[1:],first):
         if row['status']=='incomplete' and partial:continue
         assert row['day']==f'2026-01-{day:02d}' and row['status']=='executed'
         task=read(root/'tasks'/(row['task']+'.json'))
@@ -113,7 +115,7 @@ def audit(key,partial=False,*,run_dir=None,log=None,output=None):
     print(report.name,len(daily),totals)
     print('issues', [r for r in daily if r['miss']+r['unconfirmed']+r['false_positive']+r['duplicate']])
     if partial:return
-    assert len(daily)==last-1 and len(obs)==len(records)
+    assert len(daily)==last-first+1 and len(obs)==len(records)
     if run_dir:
         assert {p.parent.name for p in root.glob('*/stop.json')}==stop_ids, 'Unlisted physical stop'
         assert {p.parent.name for p in root.glob('*/resume.json')}==stop_ids, 'Incomplete stop'
@@ -139,7 +141,7 @@ def audit(key,partial=False,*,run_dir=None,log=None,output=None):
                 counts['registered']+=int(feed['registered'])
                 for b in feed['boxes']:
                     counts[b['method']]+=1
-    assert not expected_frames and marks==list(range(2,last+1)) and counts['complete']==1
+    assert not expected_frames and marks==list(range(first,last+1)) and counts['complete']==1
     totals.update(photos=6*totals['stops']+len(records),frames=frame,max_brake_m=max_brake,**counts)
     totals['precision']=totals['confirmed']/max(1,len(records))
     totals['recall']=totals['confirmed']/totals['expected']
@@ -169,8 +171,9 @@ if __name__=='__main__':
     parser.add_argument('--run-dir',type=Path,help='Isolated patrol folder with adjacent .log')
     parser.add_argument('--log',type=Path)
     parser.add_argument('--output',type=Path)
+    parser.add_argument('--late15',action='store_true',help='Require days 16 through 30 for Random15')
     args=parser.parse_args()
     selected_log=args.log
     if args.run_dir and not selected_log:
         selected_log=Path(str(args.run_dir)+'.log')
-    audit(args.key,args.partial,run_dir=args.run_dir,log=selected_log,output=args.output)
+    audit(args.key,args.partial,run_dir=args.run_dir,log=selected_log,output=args.output,late15=args.late15)
