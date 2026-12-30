@@ -10,6 +10,45 @@ import time
 
 LEASE = 0.8
 POLL = 0.25
+DIRECTION_FIELDS = ("direction", "moveDirection", "drivingDirection")
+
+
+def direction_of(data):
+    """Only return direction reported by the controller, never the requested action."""
+    values = set()
+    for field in DIRECTION_FIELDS:
+        raw = data.get(field)
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            continue
+        value = raw.strip().lower() if isinstance(raw, str) else None
+        if value not in ("forward", "backward", "stop"):
+            raise ValueError("direction_unknown_" + field)
+        values.add(value)
+    if len(values) > 1:
+        raise ValueError("direction_conflict")
+    return next(iter(values), None)
+
+
+def check_heartbeat(data, expected=None):
+    if not isinstance(data, dict) or type(data.get("isRunning")) is not bool:
+        raise ValueError("invalid_heartbeat")
+    running = data["isRunning"]
+    if expected is not None and running != (expected != "stop"):
+        raise ValueError("running_mismatch")
+    actual = direction_of(data)
+    if actual is not None:
+        if running != (actual != "stop"):
+            raise ValueError("direction_conflict")
+        if expected is not None and actual != expected:
+            raise ValueError("direction_mismatch")
+    return actual
+
+
+def heartbeat_summary(data):
+    if not isinstance(data, dict):
+        return {}
+    return {k: data[k] for k in ("isRunning", *DIRECTION_FIELDS, "currentPosition", "sysTime")
+            if k in data}
 
 
 def stand_host(value):
@@ -26,6 +65,7 @@ class Gateway:
         self.host, self.port = "127.0.0.1", port or 8088
         self.prefix = ""
         self.simulated = "stop"
+        self.last_state = None
         if mode == "stand":
             self.host = stand_host(os.environ.get("YUETU_AGV_HOST", ""))
             self.port = 80
@@ -48,28 +88,41 @@ class Gateway:
             if response.status != 200:
                 raise ValueError("HTTP_" + str(response.status))
             result = json.loads(response.read(65537))
+        except TimeoutError as exc:
+            raise TimeoutError(action + "_timeout") from exc
+        except http.client.RemoteDisconnected as exc:
+            raise ConnectionError(action + "_empty_reply") from exc
         finally:
             conn.close()
-        if result.get("code") != 200:
+        if not isinstance(result, dict) or result.get("code") != 200:
             raise ValueError("backend_rejected")
+        data = result.get("data")
         if self.mode == "stand":
-            return result.get("data")
-        data = result["data"]
-        if data.get("connectionMode") != self.mode:
+            return data
+        if not isinstance(data, dict) or data.get("connectionMode") != self.mode:
             raise ValueError("wrong_mode")
         if self.mode == "http":
-            upstream = data.get("upstream") or {}
-            if upstream.get("code") != 200:
+            upstream = data.get("upstream")
+            if not isinstance(upstream, dict) or upstream.get("code") != 200:
                 raise ValueError("vehicle_rejected")
             return upstream.get("data")
         return data
 
-    def verify(self, direction):
-        data = self.request("heartbeat")
-        if not isinstance(data, dict) or data.get("isRunning") is not (direction != "stop"):
-            raise ValueError("running_mismatch")
-        if direction != "stop" and data.get("direction") != direction:
-            raise ValueError("direction_mismatch")
+    def initial_heartbeat(self):
+        # Only retry the first read. Never repeat a drive command.
+        try:
+            return self.request("heartbeat")
+        except (TimeoutError, ConnectionError):
+            if self.mode != "stand":
+                raise
+            return self.request("heartbeat")
+
+    def verify(self, action):
+        self.last_state = self.request("heartbeat")
+        actual = check_heartbeat(self.last_state, action)
+        # The training vehicle reports only isRunning, currentPosition and sysTime.
+        if actual is None and action != "stop" and self.mode not in ("stand", "http"):
+            raise ValueError("direction_missing")
 
     def command(self, action):
         self.request(action)
@@ -134,23 +187,32 @@ def follow(gateway, commands, report):
                 stopped = barrier
         else:
             gateway.verify(current)
+        # The pipe acknowledges Unity's command and run state, not measured heading.
         report(current + " " + str(stopped))
         check_at = time.monotonic() + POLL
+
+
+def fault_message(exc, gateway):
+    reason = str(exc) if isinstance(exc, (ValueError, TimeoutError, ConnectionError)) else type(exc).__name__
+    if reason.startswith(("direction_", "running_", "invalid_heartbeat")):
+        reason += " " + json.dumps(heartbeat_summary(gateway.last_state), ensure_ascii=True)[:300]
+    return "fault " + reason
 
 
 def run(gateway, commands, report):
     # A mock rehearsal must not write to a backend configured for the real car.
     try:
-        initial = gateway.request("heartbeat")
+        initial = gateway.initial_heartbeat()
+        gateway.last_state = initial
         if not isinstance(initial, dict) or type(initial.get("isRunning")) is not bool:
             raise ValueError("invalid_heartbeat")
     except Exception as exc:
-        report("fault " + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))
+        report(fault_message(exc, gateway))
         return
     try:
         follow(gateway, commands, report)
     except Exception as exc:
-        report("fault " + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__))
+        report(fault_message(exc, gateway))
     finally:
         for _ in range(3):
             try:
@@ -178,7 +240,31 @@ def main(mode, port=None):
     os._exit(0)
 
 
+def heartbeat_only(probe):
+    """Single read for the field diagnostic tool. No control loop or stop POST."""
+    start = time.monotonic()
+    try:
+        probe.last_state = data = probe.request("heartbeat")
+        actual = check_heartbeat(data)
+        print(json.dumps(dict(host=probe.host, fields=list(data), state=heartbeat_summary(data),
+                              heartbeat="ok", direction=actual,
+                              ms=round((time.monotonic()-start)*1000))))
+        return 0
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        print(json.dumps(dict(host=probe.host, error=fault_message(exc, probe))))
+        return 1
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("sim", "stand", "mock", "http"), required=True)
-    main(parser.parse_args().mode)
+    parser.add_argument("--heartbeat-only", action="store_true",
+                        help="Read one heartbeat without starting the control loop")
+    args = parser.parse_args()
+    if args.heartbeat_only:
+        try:
+            probe = Gateway(args.mode)
+        except ValueError:
+            sys.exit("invalid_private_ipv4")
+        sys.exit(heartbeat_only(probe))
+    main(args.mode)

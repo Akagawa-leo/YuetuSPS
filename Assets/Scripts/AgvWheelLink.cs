@@ -109,6 +109,7 @@ public sealed class AgvWheelLink : MonoBehaviour
             confirmedStop=id;
             confirmed="stop";
         }
+        // The relay confirms a running state. A physical controller may omit direction.
         else if(parts[0]==command && command!="stop" && id==confirmedStop)
             confirmed=command;
     }
@@ -179,7 +180,9 @@ public sealed class AgvWheelLink : MonoBehaviour
         var rect=new Rect(Screen.width*.5f-106,10,212,62);
         if(Linked)
         {
-            var state=closing?"正在停车":confirmed=="forward"?"前进":confirmed=="backward"?"后退":
+            var state=closing?"正在停车":
+                confirmed=="forward"?(Mock?"前进":"运行中（指令前进）"):
+                confirmed=="backward"?(Mock?"后退":"运行中（指令后退）"):
                 Ready?"已停车":"同步中";
             GUI.Box(rect,LinkName+" · "+state);
             if(!closing && GUI.Button(new Rect(rect.x+6,35,200,30),"停车并断开联动")) Fail("已手动断开");
@@ -201,7 +204,7 @@ public sealed class AgvWheelLink : MonoBehaviour
                 GUI.Box(rect,Mock?"仅模拟，不连接实车":"确认车轮架空、实车可急停");
                 if(LinkMode=="stand")
                     GUI.Box(new Rect(rect.x,74,212,26),"目标 "+Environment.GetEnvironmentVariable("YUETU_AGV_HOST"));
-                if(GUI.Button(new Rect(rect.x+5,35,135,30),"连接并检查停车")) Connect();
+                if(GUI.Button(new Rect(rect.x+5,35,135,30),Mock?"连接并检查停车":"已架空，连接验停")) Connect();
                 if(GUI.Button(new Rect(rect.x+144,35,63,30),"取消")) confirming=false;
             }
         }

@@ -12,6 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def training_heartbeat(action):
+    # Same three fields as the supplied vehicle capture, with synthetic values.
+    return dict(isRunning=action != "stop", currentPosition=9.3782016, sysTime="2026-01-01 12:00:00")
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -35,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
             if s.demo:
                 print("模拟小车", action, flush=True)
             s.direction = action
-        state = dict(isRunning=s.direction != "stop", direction=s.direction)
+        state = s.feedback(s.direction)
         if s.mode == "http":
             data = dict(connectionMode=s.mode, upstream=dict(
                 code=500 if action == s.reject else 200, data=state))
@@ -57,6 +62,7 @@ def server(port=0):
     srv.mode = "mock"
     srv.demo = bool(port)
     srv.direction = "stop"
+    srv.feedback = lambda action: dict(isRunning=action != "stop", direction=action)
     srv.reject = None
     return srv
 
@@ -210,6 +216,96 @@ agv_link.main(sys.argv[1])
         self.expect("fault backend_rejected")
         self.expect("closed stopped")
         self.assertEqual(self.s.log, ["stop","forward","stop"])
+
+    def test_stand_three_field_heartbeat_round_trip(self):
+        self.s.mode = "stand"
+        self.s.feedback = training_heartbeat
+        self.start("stand")
+        self.expect("stop 0")
+        for command, reply in [("1 forward", "forward 0"), ("2 stop", "stop 2"),
+                               ("3 forward", "forward 2"), ("4 backward", "backward 2"),
+                               ("5 stop", "stop 5")]:
+            self.send(command)
+            self.expect(reply)
+        self.assertEqual(self.s.log, ["stop", "forward", "stop", "forward", "stop", "backward", "stop"])
+
+    def test_gateway_three_field_heartbeat_external_stop(self):
+        self.s.mode = "http"
+        self.s.feedback = training_heartbeat
+        self.start("http")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("forward 0")
+        self.s.direction = "stop"
+        self.expect("fault running_mismatch")
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, ["stop", "forward", "stop"])
+
+    def test_stand_must_confirm_running(self):
+        self.s.mode = "stand"
+        self.s.feedback = lambda action: training_heartbeat("stop")
+        self.start("stand")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("fault running_mismatch")
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, ["stop", "forward", "stop"])
+
+    def test_stand_does_not_reverse_until_stopped(self):
+        self.s.mode = "stand"
+        self.s.feedback = training_heartbeat
+        self.start("stand")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("forward 0")
+        self.s.feedback = lambda action: training_heartbeat("forward")
+        self.send("2 backward")
+        self.expect("fault running_mismatch")
+        self.expect("fault stop_unconfirmed")
+        self.assertEqual(self.s.log, ["stop", "forward"] + ["stop"] * 4)
+
+    def test_stand_non_boolean_running_rejected(self):
+        self.s.mode = "stand"
+        self.s.feedback = lambda action: dict(isRunning="false")
+        self.start("stand")
+        self.expect("fault invalid_heartbeat")
+        self.proc.wait(timeout=2)
+        self.assertEqual(self.s.log, [])
+
+    def test_stand_explicit_opposite_direction_still_stops(self):
+        self.s.mode = "stand"
+        self.s.feedback = lambda action: dict(training_heartbeat(action),
+                                              moveDirection="backward" if action == "forward" else action)
+        self.start("stand")
+        self.expect("stop 0")
+        self.send("1 forward")
+        self.expect("fault direction_mismatch")
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, ["stop", "forward", "stop"])
+
+    def test_stand_conflicting_directions_stop(self):
+        self.s.mode = "stand"
+        self.s.feedback = lambda action: dict(training_heartbeat(action), direction=action,
+                                              drivingDirection="forward" if action == "backward" else action)
+        self.start("stand")
+        self.expect("stop 0")
+        self.send("1 backward")
+        self.expect("fault direction_conflict")
+        self.expect("closed stopped")
+        self.assertEqual(self.s.log, ["stop", "backward", "stop"])
+
+    def test_read_only_probe_does_not_invent_direction_or_send_post(self):
+        self.s.mode = "http"
+        self.s.feedback = training_heartbeat
+        code = ("import sys,agv_link; "
+                "sys.exit(agv_link.heartbeat_only(agv_link.Gateway('http', int(sys.argv[1]))))")
+        out = subprocess.check_output([sys.executable, "-B", "-c", code, str(self.s.server_port)],
+                                      cwd=ROOT/"tools", timeout=3)
+        result = json.loads(out)
+        self.assertEqual(result["heartbeat"], "ok")
+        self.assertIsNone(result["direction"])
+        self.assertEqual(result["state"], training_heartbeat("stop"))
+        self.assertEqual(self.s.log, [])
 
 
 if __name__ == "__main__":
