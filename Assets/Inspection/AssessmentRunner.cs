@@ -641,6 +641,25 @@ namespace Yuetu.Inspection
                             (string.IsNullOrEmpty(codes) ? "" : " · " + codes) + "（规则原文保留）");
                 }
             }
+            var manual = AsObject(GetValue(pub, "manual_review"));
+            var pendingItems = GetValue(manual, "pending_items") as List<object>;
+            if (pendingItems != null)
+            {
+                foreach (var entry in pendingItems)
+                {
+                    var item = AsObject(entry);
+                    if (item == null) continue;
+                    var advisory = AsObject(GetValue(item, "ai_advisory"));
+                    if (advisory == null) continue;
+                    string proposed = GetString(advisory, "proposed_text");
+                    if (string.IsNullOrWhiteSpace(proposed)) continue;
+                    string label = GetString(advisory, "label");
+                    if (string.IsNullOrWhiteSpace(label)) label = "AI建议 · 存在风险 · 仅供参考";
+                    string codes = JoinStrings(GetValue(advisory, "risk_codes"), "、");
+                    auditLines.Add((GetString(item, "claim_id") ?? "") + " · " + label + "：" + proposed +
+                        (string.IsNullOrEmpty(codes) ? "" : "（风险：" + codes + "）") + "；正式结论保留规则原文");
+                }
+            }
             var sections = GetValue(pub, "sections") as List<object>;
             if (sections != null)
             {

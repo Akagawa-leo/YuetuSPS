@@ -583,6 +583,9 @@ public sealed class AssessmentRunnerTests
         File.WriteAllText(pubPath,
             "{\"status\":\"partial_fallback\",\"degraded\":true,\"model\":{\"name\":\"deepseek-flash\"}," +
             "\"fallback\":{\"items\":[{\"claim_id\":\"C15\",\"codes\":[\"unfounded_growth_claim\"]}]}," +
+            "\"manual_review\":{\"pending_items\":[{\"claim_id\":\"C15\",\"ai_advisory\":{" +
+            "\"label\":\"AI建议 · 存在风险 · 仅供参考\",\"proposed_text\":\"已确认裂缝扩展\"," +
+            "\"risk_codes\":[\"unfounded_growth_claim\"]}}]}," +
             "\"sections\":[{\"id\":\"overall\",\"items\":[{\"kind\":\"summary\",\"text\":\"仍需复核\"}]}," +
             "{\"id\":\"specific\",\"recheck\":{\"ordered\":[{\"text\":\"先查标定并对照复测\",\"decision\":\"修正\"}]}}]}",
             new UTF8Encoding(false));
@@ -603,6 +606,9 @@ public sealed class AssessmentRunnerTests
         StringAssert.Contains("C7 · 修正：原「重新测量」→「先核查标定并复测对照点」", string.Join("\n", result.P2DecisionLines.ToArray()));
         StringAssert.Contains("E:nearby:A-N1", string.Join("\n", result.P2DecisionLines.ToArray()));
         StringAssert.Contains("unfounded_growth_claim", string.Join("\n", result.P2AuditLines.ToArray()));
+        StringAssert.Contains("AI建议 · 存在风险 · 仅供参考", string.Join("\n", result.P2AuditLines.ToArray()));
+        StringAssert.Contains("已确认裂缝扩展", string.Join("\n", result.P2AuditLines.ToArray()));
+        StringAssert.Contains("正式结论保留规则原文", string.Join("\n", result.P2AuditLines.ToArray()));
         Assert.AreEqual(pubPath, result.P2PublicationPath);
     }
 

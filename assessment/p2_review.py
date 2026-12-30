@@ -2142,6 +2142,7 @@ def _validate_decide_output(
         "recheck_priority": [],
         "priority_errors": [],
         "warnings": warnings,
+        "rejected_attempts": {},
     }
     if not isinstance(raw, dict):
         structural_errors.append({"code": "invalid_output", "message": "模型输出不是对象"})
@@ -2339,7 +2340,7 @@ def _validate_decide_output(
                 corpus_texts=decision_corpus,
                 growth_allow_unnegated=future_claim or decision_type == "补充",
                 growth_require_uncertainty=decision_type == "补充",
-                check_definitive=bool(hypothesis_ids) or decision_type == "补充",
+                check_definitive=True,
                 condition_required=require_conditional,
                 original_text=claim["text"] if decision_type in {"修正", "暂缓"} else None,
             ):
@@ -2375,6 +2376,21 @@ def _validate_decide_output(
                 errors.append({**error, "field": "reopen_when"})
 
         if errors:
+            raw_evidence = raw_decision.get("evidence_ids", [])
+            raw_limits = raw_decision.get("limits", [])
+            raw_hypotheses = raw_decision.get("hypothesis_ids", [])
+            result["rejected_attempts"][primary] = {
+                "decision": decision_type if decision_type in DECISION_TYPES else None,
+                "proposed_text": replacement.strip() if isinstance(replacement, str) else None,
+                "reason": reason.strip() if isinstance(reason, str) else None,
+                "limits": [x.strip() for x in raw_limits if isinstance(x, str) and x.strip()][:6] if isinstance(raw_limits, list) else [],
+                "evidence_ids": [x for x in raw_evidence if isinstance(x, str)][:12] if isinstance(raw_evidence, list) else [],
+                "hypothesis_ids": [x for x in raw_hypotheses if isinstance(x, str)][:6] if isinstance(raw_hypotheses, list) else [],
+                "reopen_when": reopen_when.strip() if isinstance(reopen_when, str) else None,
+                "risk_codes": sorted({error.get("code", "unknown") for error in errors}),
+                "advisory_only": True,
+                "not_a_formal_conclusion": True,
+            }
             for error in errors:
                 add_item_error(primary, {**error, "claim_id": primary, "attempt_index": index})
             continue
@@ -2449,6 +2465,11 @@ def _merge_corrected(original: dict, corrected: dict) -> dict:
     merged["conflict_errors"] = corrected.get("conflict_errors") or []
     merged["recheck_priority"] = corrected.get("recheck_priority") or original.get("recheck_priority") or []
     merged["priority_errors"] = corrected.get("priority_errors") or []
+    rejected = dict(original.get("rejected_attempts", {}))
+    rejected.update(corrected.get("rejected_attempts", {}))
+    for cid in merged.get("decisions", {}):
+        rejected.pop(cid, None)
+    merged["rejected_attempts"] = rejected
     for cid, errors in corrected.get("item_errors", {}).items():
         codes = {error.get("code") for error in errors}
         if codes == {"missing_decision"} and cid in original.get("decisions", {}):
@@ -2836,9 +2857,11 @@ def _three_chapter_publication(
     recheck_requests: list[dict] | None = None,
     fallback_info: dict | None = None,
     model_info: dict | None = None,
+    advisories: dict[str, dict] | None = None,
 ) -> tuple[dict, dict]:
     """Build the structured publication and per-claim publication item map."""
     item_errors = item_errors or {}
+    advisories = advisories or {}
     hypotheses = hypotheses or {}
     conflicts = conflicts or []
     priority_map = priority_map or {}
@@ -3197,11 +3220,21 @@ def _three_chapter_publication(
                     "claim_id": entry["claim_id"],
                     "source_ref": entry.get("source_ref"),
                     "errors": entry.get("validation_errors", []),
+                    "ai_advisory": (
+                        {
+                            "label": "AI建议 · 存在风险 · 仅供参考",
+                            "advisory_only": True,
+                            "not_a_formal_conclusion": True,
+                            **advisories[entry["claim_id"]],
+                        }
+                        if entry["claim_id"] in advisories
+                        else None
+                    ),
                 }
                 for entry in decision_entries
                 if entry["status"] == "fail_closed"
             ],
-            "note": "规则冲突不覆盖原判定，转人工复核；必做项与硬规则保持原样。",
+            "note": "规则冲突不覆盖原判定，转人工复核；必做项与硬规则保持原样。审查未通过的 AI 尝试仅作为风险建议，不进入正式结论。",
         },
         "decisions": decision_entries,
         "omitted_claim_ids": rejected_claims,
@@ -3567,11 +3600,18 @@ def render_publication_markdown(publication: dict) -> str:
         lines.append("")
     pending_items = manual.get("pending_items") or []
     if pending_items:
-        lines.append("### 审查未通过条目（保留规则原文，待人工复核）")
+        lines.append("### 审查未通过条目（正式结论保留规则原文；以下 AI 建议存在风险，仅供参考）")
         lines.append("")
         for item in pending_items:
             codes = ", ".join(sorted({error.get("code", "unknown") for error in item.get("errors", [])}))
             lines.append(f"- {item.get('claim_id')}（{item.get('source_ref')}）：{codes}")
+            advisory = item.get("ai_advisory") or {}
+            proposed = advisory.get("proposed_text")
+            if proposed:
+                lines.append(f"  - AI 建议（存在风险，仅供参考，不构成正式结论）：{proposed}")
+            if advisory.get("reason"):
+                lines.append(f"  - AI 理由（未通过校验）：{advisory['reason']}")
+            lines.append("  - 正式结论仍采用规则原文，需人工复核后方可改变。")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -4120,6 +4160,7 @@ def review_report(
             recheck_requests=recheck_requests,
             fallback_info=item_fallback,
             model_info=model_info,
+            advisories=decide_result.get("rejected_attempts", {}),
         )
         planner_info = meta["planner"]
         review_status = status
@@ -4175,13 +4216,23 @@ def review_report(
                         "section": claim["section"],
                         "original_text": claim["text"],
                         "revised_text": claim["text"] + "【待人工复核：审查未通过，保留规则原文】",
-                        "reason": "审查未通过，按分项 fail-closed 保留规则原文",
+                        "reason": "审查未通过，按分项 fail-closed 保留规则原文；模型原建议仅作风险提示",
                         "evidence_ids": claim.get("evidence_ids", []),
                         "counter_evidence_ids": [],
                         "hypothesis_ids": [],
                         "limits": [],
                         "reopen_when": None,
                         "validation_errors": errors,
+                        "ai_advisory": (
+                            {
+                                "label": "AI建议 · 存在风险 · 仅供参考",
+                                "advisory_only": True,
+                                "not_a_formal_conclusion": True,
+                                **decide_result.get("rejected_attempts", {})[cid],
+                            }
+                            if cid in decide_result.get("rejected_attempts", {})
+                            else None
+                        ),
                         "publication_item_ids": meta["claim_items"].get(cid, []),
                         "visible_in_publication": bool(meta["claim_items"].get(cid)),
                         "review_status": "pending_human_review",

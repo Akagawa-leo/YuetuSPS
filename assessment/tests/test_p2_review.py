@@ -631,9 +631,11 @@ class P2ReviewTests(unittest.TestCase):
         self.assertEqual(summary_item["source"], "rule_fail_closed")
         self.assertIn("待人工复核", summary_item["text"])
         self.assertEqual(summary_item["decision"], None)
-        formal_text = publication["markdown"]
+        formal_text, advisory_text = publication["markdown"].split("### 审查未通过条目", 1)
         self.assertNotIn("增长到 0.28", formal_text)
         self.assertNotIn("明显扩展", formal_text)
+        self.assertIn("增长到 0.28", advisory_text)
+        self.assertIn("存在风险，仅供参考，不构成正式结论", advisory_text)
         self.assertIn(self.report["overall_analysis"]["summary"], summary_item["text"])
         # The bad claim failed closed only; other claims remained reviewed.
         accepted = [d for d in review["decisions"] if d["status"] == "accepted"]
@@ -1416,7 +1418,10 @@ class P2ReviewTests(unittest.TestCase):
         )
         self.assertEqual(branch_item["source"], "rule_fail_closed")
         self.assertIn("待人工复核", branch_item["text"])
-        self.assertNotIn("标定核查后按现状延续跟踪", result["publication"]["markdown"])
+        formal_text, advisory_text = result["publication"]["markdown"].split("### 审查未通过条目", 1)
+        self.assertNotIn("标定核查后按现状延续跟踪", formal_text)
+        self.assertIn("标定核查后按现状延续跟踪", advisory_text)
+        self.assertIn("存在风险，仅供参考，不构成正式结论", advisory_text)
 
         class HypothesisAsFactModel:
             def __call__(self, stage, payload):
@@ -1452,7 +1457,10 @@ class P2ReviewTests(unittest.TestCase):
         self.assertEqual(decision2["status"], "fail_closed")
         codes2 = {e["code"] for e in decision2["validation_errors"]}
         self.assertIn("hypothesis_as_fact", codes2)
-        self.assertNotIn("已确认共同测量偏差", result2["publication"]["markdown"])
+        formal2, advisory2 = result2["publication"]["markdown"].split("### 审查未通过条目", 1)
+        self.assertNotIn("已确认共同测量偏差", formal2)
+        self.assertIn("存在风险，仅供参考，不构成正式结论", advisory2)
+        self.assertIn("已确认共同测量偏差", advisory2)
 
     def test_invalid_hypothesis_counter_evidence_is_rejected(self):
         class BadHypothesisModel:
