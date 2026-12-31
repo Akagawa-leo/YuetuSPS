@@ -6,6 +6,7 @@ Review notes and unrestricted model text stay in the evidence bundle.
 from __future__ import annotations
 
 from datetime import date
+import re
 
 METRICS = {"length": ("可见长度", "毫米"), "width": ("宽度", "毫米"), "area": ("面积", "平方厘米")}
 
@@ -36,7 +37,17 @@ def _delta(case):
     if delta == 0:
         return f"两期记录的{name}数值相同"
     amount = f"{abs(delta):.6f}".rstrip("0").rstrip(".")
-    return f"{name}读数比对照期{'多' if delta > 0 else '少'}{amount}{unit}"
+    return f"{name}读数 {'多' if delta > 0 else '少'}了{amount}{unit}"
+
+
+def _reading(row, metric):
+    """Use the identical unit and precision as the photo, without repeating its heading."""
+    if metric in METRICS:
+        name, unit = METRICS[metric]
+        for part in row["value"].split("，"):
+            if part.startswith(name + " ") and part.endswith(unit):
+                return part[len(name)+1:].replace(" ", "")
+    return None
 
 
 def _case_scenes(add, case, index):
@@ -45,116 +56,205 @@ def _case_scenes(add, case, index):
     old, current = _pair(case)
     label, location = case["label"], case["location"]
     kicker = f"重点追踪  /  0{index}"
-    lines = [f"{'先来看' if index == 1 else '接着看'}{location}的这处{label}。"]
-    if old:
-        lines.append(f"请对照{_date(old['day'])}和本次的记录。")
-    if current["photo"] is None or (old and not old["photo"]):
-        lines.append("这里的原图有缺失，需要调取原始文件或补拍。")
-    lines.append(f"本次观测，{current['value']}。")
-    if case["comparable"]:
-        lines.append(_delta(case) + "。")
-    elif old:
-        lines.append("目前还缺少可比的测量依据。")
-    elif case["status"] == "new":
-        lines.append("这处病害在本次建档，首次记录将作为复查的起点。")
+    lines = [f"{'先来看' if index == 1 else '接下来关注'} {location}处的{label}。"]
+    if old and case["comparable"]:
+        lines.append(f"和{_date(old['day'])}相比，{_delta(case)}。" if case["raw_delta"]
+                     else _delta(case) + "。")
     else:
-        lines.append("当前没有找到能与本次观测配对的历史档案。")
+        lines.append(f"这次巡检，{current['value']}。")
+        if old and case["raw_delta"] is not None:
+            lines.append("两次测量条件不同，暂时无法判断变化。")
+        elif not old and not case["review"]:
+            lines.append("目前只有本次记录，暂时无法判断变化。")
+    if current["photo"] is None or (old and not old["photo"]):
+        lines.append("对照照片不全，请补查原图。")
     if case["review"]:
         verdict = "人工复核确认恶化" if case["status"] == "worsened" else "人工复核判定未恶化"
-        lines.append(f"经人工复核，这处{label}{'已确认恶化' if case['status']=='worsened' else '未发现恶化'}。")
+        lines.append(f"经人工复核，这处{label}{'已经确认恶化' if case['status'] == 'worsened' else '未见恶化'}。")
+    elif case["raw_increase"]:
+        verdict = "测值增加  /  待复核"
+        lines.append("这里还需要现场复核，才能判断是否恶化。")
     else:
-        verdict = case["conclusion"]
-        lines.append("单凭这组记录，还不能断定病害是否恶化。")
+        verdict = "等待复测" if not old else case["conclusion"]
     pair = [_photo(old, "对照期"), _photo(current, "本次巡检")] if old else [_photo(current)]
-    add("case", case["title"], kicker, "同一档案  /  两期对照" if old else "本次观测  /  建立复查基线",
-        lines, [verdict], pair)
-    if len(history) > 1:
-        missing = sum(r["state"] == "missing" for r in history)
-        partial = sum(r["coverage"] == "partial" for r in history)
-        lines = [f"我们从{_date(start['day'])}开始，回看这处{label}的历次记录。",
-                 f"第一次观测时，{start['value']}。"]
-        # Anchor each photo to its own sentence on short histories.
-        cues = [0]
-        if len(history) <= 5:
-            for row in history[1:]:
-                cues.append(len(lines))
-                lines.append(f"{_date(row['day'])}，{row['value']}。")
-        else:
-            mid = history[len(history)//2]
-            if mid["observation_id"]:
-                lines.append(f"到了{_date(mid['day'])}，记录显示，{mid['value']}。")
-        if missing:
-            lines.append(f"中间有{missing}趟没有关联记录，不能据此推断病害消失。")
-        if partial:
-            lines.append(f"其中有{partial}次只拍到了部分区域。")
+    add("case", case["title"], kicker, "两期照片对照" if old else "首次观测", lines, [verdict], pair)
+
+    if len(history) == 1:
         if label == "裂缝":
-            point = "对齐两端及周边参照物，区分取景差异与裂缝变化"
-            lines += ["对照照片时，先找到裂缝两端附近的固定参照物。",
-                      "如果某次取景切掉了末端，可见长度就会偏短。",
-                      "复查时，还要在相同位置测量宽度，逐次记录。"]
+            points = ["标记裂缝两端", "在固定测点测宽", "补拍画面外的末端"]
+            lines = ["请在全景照片上 标记裂缝两端的位置。",
+                     "选定宽度测点，拍一张带标尺的近照。",
+                     "如果末端超出画面，补拍时要和原图 留出一段重叠区域。"]
         elif label == "渗水":
-            point = "沿固定参照物核对湿润边界，单独记录滴水和流水"
-            lines += ["请留意湿润边界和附近接缝的相对位置。",
-                      "光照和反光都会影响照片上可见的范围。",
-                      "面积读数也不能直接反映出水量。" if current["area_cm2"] is not None
-                      else "目前没有面积测量值，下一次需要补测。"]
+            points = ["标出湿润边界", "定位出水点", "记录滴水或流水情况"]
+            lines = ["请沿着湿痕 标出这次的渗水范围。",
+                     "以附近的接缝为参照，拍清出水点的位置。",
+                     "复查时注意观察 墙面是湿润、滴水，还是已经出现流水。"]
         else:
-            point = "先核对同一部位，再结合原图复查病害类别"
-            lines += ["请把相邻的固定参照物对齐，核查是否属于同一部位。"]
-        scene = add("timeline", case["label_id"] + "的历次观测", "时间回放",
-            f"{start['day']} 至 {history[-1]['day']}  /  {len(history)} 个状态", lines,
-            [point], [_photo(r) for r in history])
-        if len(cues) == len(history):
-            scene["screen_lines"] = cues
+            points = ["保留位置参照物", "补拍带标尺的近照"]
+            lines = ["请拍下病害周围的接缝，方便下次定位。",
+                     "再补一张带标尺的近照，确认病害类型和范围。"]
+        add("advice", case["label_id"] + "的复拍要点", kicker, location, lines, points)
+        return
+
+    # Speak the baseline and the latest value once. Each intermediate image
+    # stays in the sequence even when its reading or photo is missing.
+    metric = case["metric"]
+    first = _reading(start, metric)
+    if first:
+        subject = {"length": "裂缝的可见长度", "width": "裂缝宽度", "area": "湿润面积"}[metric]
+        lines = [f"{_date(start['day'])}首次观测时，{subject}是{first}。"]
     else:
-        lines = ["接下来要解决的是，下一趟如何准确找到同一处位置。",
-                 "建议保留包含周围接缝的全景，再补一张带尺度的近照。",
-                 "记录拍摄方向和距离，让后续照片能和今天的画面对应。"]
-        if label == "裂缝":
-            lines += ["对这处裂缝，要分别记录两端的位置和宽度测点。",
-                      "末端超出画面时，请补拍相邻区域，并保留重叠部分。"]
-        elif label == "渗水":
-            lines += ["对这处渗水，要记录湿润边界和出水的具体位置。",
-                      "复拍时同时注明湿润、滴水或流水等实际状态。"]
-        add("advice", case["label_id"] + "的复拍要点", kicker, "首次对照准备", lines,
-            ["保留位置和周边参照物", "同机位复拍全景，补充带尺度的近照", "记录测点和拍摄范围，便于逐期复核"])
+        lines = [f"{_date(start['day'])}首次观测时，{start['value']}。"]
+    cues = [0]
+    if len(history) <= 5:
+        for row in history[1:-1]:
+            cues.append(len(lines))
+            reading = _reading(row, metric)
+            if not row["observation_id"]:
+                lines.append(f"{_date(row['day'])}缺少 这个位置的观测记录。")
+            elif first and reading:
+                day = _date(row["day"])
+                lines.append(f"{day}复测，读数是{reading}。" if len(cues) == 2
+                             else f"{day}测得{reading}。")
+            else:
+                lines.append(f"{_date(row['day'])}，{row['value']}。")
+        cues.append(len(lines))
+    else:
+        mid = history[len(history)//2]
+        missing = sum(not r["observation_id"] for r in history)
+        if missing:
+            lines.append(f"期间有{missing}趟巡检 缺少这个点位的记录。")
+        if mid["observation_id"]:
+            lines.append(f"到{_date(mid['day'])}，{mid['value']}。")
+    latest = _reading(current, metric)
+    if case["comparable"] and first and latest:
+        lines.append(f"这次测得的{METRICS[metric][0]}是{latest}。")
+    elif case["comparable"]:
+        lines.append(f"到{_date(current['day'])}，{current['value']}。")
+    else:
+        lines.append(f"最后一张是{_date(history[-1]['day'])}的记录。" if history[-1]["photo"]
+                     else "最后一次观测缺少照片，需要补拍。")
+    partial = sum(p["coverage"] == "partial" for p in history)
+    if partial:
+        lines.append(f"其中有{partial}次 只拍到了部分区域，复测时要补全画面。")
+    if label == "裂缝":
+        point = "对齐两端和周围接缝，核对裂缝范围"
+        if current["photo"] and start["photo"]:
+            lines.append("回看这组照片时，请留意裂缝两端 与附近接缝的相对位置。")
+        if current["width_mm"] is None:
+            lines.append("本次没有宽度数据，还不能确定 裂缝是否同时变宽。")
+    elif label == "渗水":
+        point = "对照湿润边界，检查接缝附近的出水情况"
+        if current["photo"] and start["photo"]:
+            lines.append("请对照画面中的接缝，查看湿润边界 有没有向外延伸。")
+        lines.append("实际出水量 还需要另行测量。"
+                     if current["area_cm2"] is not None else "目前没有面积测量值，下次请沿湿痕边缘补测。")
+    else:
+        point = "核查病害位置和类别"
+        lines.append("请按照片上的固定参照物 核对病害位置。")
+    scene = add("timeline", case["label_id"] + "的历次观测", "时间回放",
+                f"{start['day']} 至 {history[-1]['day']}  /  {len(history)} 个状态", lines,
+                [point], [_photo(r) for r in history])
+    if len(cues) == len(history):
+        scene["screen_lines"] = cues
 
 
 def _checks(add, brief):
-    """A short or empty patrol needs a coverage review, never borrowed examples."""
+    """Keep the follow-up specific to absent or incomplete observations."""
     n = brief["counts"]
-    lines = [f"这趟巡检有{brief['stops']}个停车记录，任务确认数为{brief['confirmed']}。",
-             "这两个数字可以用来核对归档是否完整。"]
-    if n["pending"]:
-        lines.append(f"还有{n['pending']}条观测等待确认归属，需要先核对位置。")
+    if n["total"] and not (n["pending"] or n["missing_photos"] or n["not_seen"]):
+        return
+    lines = []
     if n["not_seen"]:
-        lines.append(f"以往的档案中，有{n['not_seen']}处这次没有关联记录。")
+        lines.append(f"上次记录的病害中，有{n['not_seen']}处 这次没有对应的观测，请回到原位置核查。")
     if n["missing_photos"]:
-        lines.append(f"有{n['missing_photos']}条观测缺少可用的原图。")
-    lines += ["建议按去程和返程依次核对，检查左右两侧的记录能否对应。",
-              "发现某一段没有画面时，先查采集和保存记录，再决定补巡范围。"]
-    add("verdict", "核对本次巡检的覆盖范围", "档案核查", "按行程核对停车、观测和照片", lines,
-        [f"停车记录 {brief['stops']} 个  /  任务确认数 {brief['confirmed']}",
-         f"待归属 {n['pending']} 条  /  原图不可用 {n['missing_photos']} 条",
-         f"历史档案本趟未关联 {n['not_seen']} 处", "按行进方向核对相机覆盖，标出需要补巡的区段"])
+        lines.append(f"有{n['missing_photos']}条记录缺少原图，建议调取相机备份。")
+    if n["pending"]:
+        lines.append("请结合里程和拍摄方向，核对待确认的照片 属于哪一处病害。")
     if not n["total"]:
-        add("advice", "如何复核空白记录", "重点核查", "从采集到保存，逐段核查", [
-            "这趟没有可以展开的病害档案，我们先把可能遗漏的环节逐一核清。",
-            "第一步，从起点、折返点和终点取出原始画面。",
-            "确认相机有连续画面，照明正常，镜头没有被遮挡。",
-            "第二步，核对检测程序是否收到了对应的图像。",
-            "如果有照片，却查不到检测结果，就要回看该时段的运行日志。",
-            "第三步，逐条检查任务编号、拍摄时间和归档路径。",
-            "若照片保存在别的任务下，先核对来源，再修正关联。"],
-            ["核查两侧相机和照明", "核对图像输入与检测日志", "核对任务编号、时间和照片归属"])
-        add("advice", "补巡时需要留下哪些证据", "复查准备", "按原路线保留可对照的记录", [
-            "如果核查后仍有空白区段，建议把这些位置列入补巡清单。",
-            "经过对应位置时，先拍摄包含里程和周边参照物的全景。",
-            "发现裂缝，补拍两端和宽度测点，标注照片覆盖的范围。",
-            "发现渗水，记录湿润边界，另行注明是否有滴水或流水。",
-            "遇到模糊、遮挡或曝光异常，请在同一机位复拍。",
-            "补巡完成后，保留两次任务各自的原始记录，方便追溯。"],
-            ["标记空白区段，复拍相同位置", "裂缝记录端点和宽度测点", "渗水记录边界和出水状态", "分别保留原始记录"])
+        lines += ["请从起点、折返点和终点 各调取一组左右侧画面。",
+                  "沿去程和返程分别检查，标出光线不足、遮挡 或画面中断的位置。",
+                  "若原图完整却没有检测结果，请核查相应时段的检测日志。"]
+    add("verdict", "需要核查的记录", "档案核查", f"停车 {brief['stops']} 次  /  确认观测 {brief['confirmed']} 条",
+        lines, [f"历史点位未关联 {n['not_seen']} 处", f"原图缺失 {n['missing_photos']} 条",
+                f"待核观测 {n['pending']} 条"])
+    if not n["total"]:
+        add("advice", "补巡拍摄要点", "复查准备", "补齐缺失区段的画面", [
+            "对缺少有效画面的区段，建议沿原路线补巡。",
+            "先拍摄包含里程和周围接缝的全景，再从同一方向拍摄局部。",
+            "发现裂缝时，请拍清两端，标出宽度测点和标尺。",
+            "发现渗水时，请记录湿润边界，单独拍摄出水点。",
+            "如果遇到反光或遮挡，请在同一位置调整照明后复拍。"],
+            ["定位缺失区段", "保留全景与局部照片", "裂缝标记端点和宽度测点", "渗水记录边界和出水状态"])
+
+
+def _gallery(add, brief, focus):
+    """Show other locations without replaying the two featured cases."""
+    others = [c for c in brief["cases"] if c not in focus]
+    pending = brief["pending"]
+    photos, lines = [], []
+    for c in others[:4]:
+        row = c["history"][-1]
+        photos.append(_photo(row, c["title"]))
+        place = c["location"] + "处"
+        fact = f"{place}的{c['label']}，{row['value']}"
+        if c["status"] == "worsened":
+            fact += "，复核已确认恶化"
+        elif c["comparable"] and c["raw_delta"] == 0 and _reading(row, c["metric"]):
+            name = METRICS[c["metric"]][0]
+            fact = f"{place}的{c['label']}，{name}和上次一样，仍是{_reading(row, c['metric'])}"
+        elif c["status"] == "new":
+            fact = f"这次在{place} 首次记录到{c['label']}，{row['value']}"
+        lines.append(fact + "。")
+    for row in pending[:2]:
+        photos.append(_photo(row, "待核 · " + row["location"]))
+        lines.append(f"{row['location']}还有一条{row['label']}记录，位置需要核实。")
+    if not photos:
+        return
+    title = "其他点位的巡检照片" if focus else "待核观测"
+    add("gallery", title, "巡检现场", brief["day"], lines,
+        [f"本次巡检  /  {len(photos)} 条观测记录"], photos)["screen_lines"] = list(range(0, len(lines), 2))
+
+
+def _priorities(add, brief):
+    n, cases = brief["counts"], brief["cases"]
+    lines, points = [], []
+
+    def priority(title, line):
+        points.append(title)
+        lines.append(line)
+
+    groups = [(c["location"], c["label"]) for c in cases if c["status"] == "worsened"]
+    if groups:
+        loc, label = groups[0]
+        priority("优先处置  /  " + loc + " · " + label,
+                 f"建议优先安排专业人员 到{loc}处核查{label}，评估是否需要专项维修。")
+    increased = [c for c in cases if c["raw_increase"] and not c["review"]]
+    if increased:
+        c = increased[0]
+        priority(f"重点复测  /  {c['location']} · {c['label']}",
+                 f"{c['location']}处的{c['label']} 也需要尽快复测，核对两次取景范围和测量误差。")
+    if n["new"]:
+        if n["new"] == n["total"]:
+            priority("首次观测  /  标记复查点位",
+                     "请保留今天的拍摄位置和方向，下次在原处复拍。")
+        else:
+            priority(f"跟踪复查  /  {n['new']} 处首次观测",
+                     f"另有{n['new']}处首次观测的点位，请在下一趟巡检时 用相同机位拍摄。")
+    if n["pending"]:
+        priority("核对待查照片", "请把待查照片和沿线参照物逐一比对，确认后再更新统计。")
+    if not points:
+        if any(_pair(c)[0] for c in cases):
+            priority("核对两期测量条件", "请核对两次使用的标尺、测量方向和拍摄距离，再判断变化。")
+        elif cases:
+            priority("补齐历史记录", "请按本次拍摄的位置，查找能够对照的历史照片。")
+        else:
+            priority("核实巡检覆盖范围", "本次资料还不足以排除病害，请先确认沿线相机的覆盖范围。")
+    if len(points) < 4 and any("标定版本" in a for a in brief["actions"]):
+        priority("补录设备标定版本", "复测前请补录设备的标定版本，避免不同的测量尺度 影响判断。")
+    add("verdict", "复查优先顺序", "综合研判", "本次巡检  /  建议安排",
+        lines, points)["screen_lines"] = list(range(len(points)))
 
 
 def plan_patrol(brief, *, sample=False):
@@ -162,6 +262,8 @@ def plan_patrol(brief, *, sample=False):
     scenes = []
 
     def add(kind, title, kicker, detail, lines, points, photos=None):
+        # A single space indicates a phrase boundary. Keep numbers with units.
+        lines = [re.sub(r"(?<=\d) (?=米|毫米|平方厘米)|(?<=[侧顶]) (?=\d)", "", line) for line in lines]
         scene = dict(kind=kind, title=title, kicker=kicker, detail=detail, day=brief["day"],
                      lines=lines, points=points, photos=photos or [])
         if sample:
@@ -169,123 +271,65 @@ def plan_patrol(brief, *, sample=False):
         scenes.append(scene)
         return scene
 
-    # Prefer a reviewed deterioration, then a second defect type when possible.
     focus = cases[:1]
     if len(cases) >= 2:
         focus.append(next((c for c in cases[1:] if c["category"] != cases[0]["category"]
                            and c["history"][-1]["photo"]), cases[1]))
     reviewed, worsened = n["reviewed"], n["worsened"]
-    result = (f"已复核{reviewed}处，其中确认恶化{worsened}处。" if reviewed
-              else "目前还没有人工复核结论，恶化处数待确认。")
-    lines = ["大家好，我是数字巡检员小优。"]
-    if sample:
-        lines.append("这是一份使用仿真照片和示例数据制作的模拟汇报。")
-    lines.append(f"下面汇报{_date(brief['day'])}的地铁隧道巡检情况。")
+    lines = ["大家好，我是巡检员小优。"]
     if cases:
-        lines += [f"本次往返巡检，共记录{n['total']}处病害。",
-                  f"其中裂缝{n['crack']}处，渗水{n['water']}处" + (f"，其他病害{n['other']}处。" if n["other"] else "。")]
+        lines.append(f"{_date(brief['day'])}的{'模拟' if sample else '隧道'}巡检 共发现{n['total']}处病害，"
+                     f"其中裂缝{n['crack']}处，渗水{n['water']}处" +
+                     (f"，其他病害{n['other']}处。" if n["other"] else "。"))
+        if n["comparable"]:
+            lines.append(f"有{n['comparable']}处能与前次对比，其中{n['raw_increase']}处 测值上升。")
+        if reviewed == worsened == 1:
+            lines.append("目前已确认 一处病害恶化。")
+        elif reviewed:
+            lines.append(f"已复核的{reviewed}处中，有{worsened}处 确认恶化。" if worsened else
+                         f"已复核的{reviewed}处 均未发现恶化。")
+        else:
+            lines.append("是否有病害恶化，还有待人工复核。")
     else:
-        lines += ["本次往返巡检，没有形成可统计的病害档案。",
-                  "检测是否有效、拍摄范围是否完整，还需要核实。"]
-    lines.append(result)
-    if n["comparable"]:
-        lines.append(f"能比较读数的有{n['comparable']}处，其中{n['raw_increase']}处的测值高于对照期。")
+        lines.append(f"{_date(brief['day'])}的巡检 还没有可确认的病害记录。")
     if n["pending"]:
         cracks = sum(r["category"] == "crack" for r in brief["pending"])
         water = sum(r["category"] == "water" for r in brief["pending"])
-        lines += [f"另有{n['pending']}条观测还在核对，不计入病害总数。",
-                  f"待核记录中，裂缝有{cracks}条，渗水有{water}条。"]
-    add("overview", "本次巡检情况速览", "巡检快报", "往返一次  /  同一病害只计一次", lines,
-        ["本趟没有已关联的病害档案", "核实覆盖情况后再作判断"],
+        lines.append(f"另有{n['pending']}条待核观测，其中裂缝有{cracks}条，渗水有{water}条。")
+    add("overview", "本次巡检情况速览", "巡检快报", f"隧道往返巡检  /  共 {n['total']} 处已建档病害",
+        lines, ["本趟没有已关联的病害档案", "巡检覆盖情况待核查"],
         [_photo(c["history"][-1], c["title"]) for c in focus])
     scenes[0]["stats"] = [
         {"label": label, "value": str(value) if value is not None else "待核", "note": note}
-        for label, value, note in [("裂缝", n["crack"], "处  /  已建档"), ("渗水", n["water"], "处  /  已建档"),
+        for label, value, note in [("裂缝", n["crack"], "处"), ("渗水", n["water"], "处"),
                                    ("确认恶化", worsened, f"已复核 {reviewed} 处"),
                                    ("测值增加", n["raw_increase"], f"可比 {n['comparable']} 处")]]
-    if n["total"] or n["pending"]:
-        photos = [_photo(c["history"][-1], c["title"]) for c in cases[:10]]
-        photos += [_photo(r, "待核 · " + r["location"]) for r in brief["pending"][:2]]
-        lines = ["同一位置在往返途中可能被多次拍到，我们按档案合并统计。"]
-        if len(focus) == 2:
-            lines.insert(0, f"巡检车共停车{brief['stops']}次，确认并记录了{brief['confirmed']}次病害观测。")
-        if n["new"]:
-            lines.append(f"这次新建了{n['new']}份档案，建档日期并不代表病害出现的时间。")
-        if n["missing_photos"]:
-            lines.append(f"有{n['missing_photos']}条记录缺少可用的照片，画面中会保留提示。")
-        if n["not_seen"]:
-            lines.append(f"历史档案中有{n['not_seen']}处本趟未能对应，仍要回看原位置。")
-        if len(cases) > 2:
-            for case in [item for item in cases if item not in focus][:2]:
-                lines.append(f"{case['location']}的{case['label']}，{case['history'][-1]['value']}。")
-        if n["unassessable"]:
-            lines.append(f"有{n['unassessable']}处不具备读数对比条件，后续要补齐依据。")
-        add("gallery", "本趟观测与照片", "巡检档案", "按档案选取本次观测  /  待核记录单独标记", lines,
-            [f"本趟新建档案 {n['new']} 处  ·  待核观测 {n['pending']} 条  ·  缺图 {n['missing_photos']} 条"], photos)
+    _gallery(add, brief, focus)
     for index, case in enumerate(focus, 1):
         _case_scenes(add, case, index)
-    if len(focus) < 2:
-        _checks(add, brief)
-
-    lines = ["综合这次巡检结果，我们把后续工作分成以下几项。"]
-    points, cues = [], []
-    if reviewed:
-        cues.append(0)
-        lines.append(f"已经复核了{reviewed}处病害，其中{worsened}处确认恶化。")
-        if worsened:
-            lines.append("请优先把确认恶化的点位和前后两次照片交给专业人员复查。")
-        points.append(f"人工确认恶化 {worsened} 处  /  已复核 {reviewed} 处")
-    if n["comparable"]:
-        cues.append(len(lines) if points else 0)
-        lines += [f"读数上升的有{n['raw_increase']}处，判断时要同时考虑取景和测量误差。",
-                  "同一个位置，镜头距离或角度发生变化，也会影响结果。",
-                  "复查前，请先核对设备标定、测量单位和两次的覆盖范围。"]
-        points.append(f"测值增加 {n['raw_increase']} 处  /  结合标定、误差与覆盖范围复查")
-    if n["total"] > reviewed:
-        cues.append(len(lines) if points else 0)
-        lines.append(f"仍有{n['total']-reviewed}处病害没有复核结论，暂时保留原始记录。")
-        points.append(f"未复核 {n['total']-reviewed} 处  /  保留原图和原始测值")
-    if n["pending"] or not cases:
-        cues.append(len(lines) if points else 0)
-        lines += ["待核的照片应先确认归属，避免把相邻病害合并到一起。" if n["pending"]
-                  else "这次没有已归档的病害，仍要核实检测和覆盖情况。",
-                  "当证据不完整时，我们无法据此排除未被发现的问题。"]
-        points.append("逐项核实检测有效性和照片归属")
-    lines.append("本次汇报供巡检复查使用，现场处置仍需专业人员确认。")
-    add("verdict", "综合研判与复核顺序", "研判结果", "人工意见与测量变化分别统计", lines, points)
-    scenes[-1]["screen_lines"] = cues
+    _checks(add, brief)
+    _priorities(add, brief)
 
     lines, points, cues = [], [], []
     if n["crack"]:
         cues.append(len(lines))
-        lines += ["对于裂缝，建议优先复测相同位置的长度和宽度。",
-                  "把端点、测量方向和标尺放进画面，保留能重复定位的参照物。",
-                  "如果复测证实裂缝在发展，请安排专项检查，评估维修需求。"]
-        points.append("裂缝  /  标记端点，复测同一位置的长度与宽度")
+        lines += ["裂缝复查时，请在两端设好参照点，沿原来的方向 复测长度。",
+                  "在同一测点量取宽度，拍下标尺和裂缝的位置。",
+                  "如果复测证实裂缝在发展，建议安排专项检查。"]
+        points.append("裂缝  /  复测长度和宽度，必要时安排专项检查")
     if n["water"]:
         cues.append(len(lines))
-        lines += ["对于渗水，建议复拍湿润区域的全貌，另拍出水点的近景。",
-                  "把边界、出水状态和拍摄时间一起记录，便于下一次对照。",
-                  "建议由养护人员核查附近接缝和排水状况，再确定处理方案。"]
-        points.append("渗水  /  复拍边界和出水点，补记出水状态")
+        lines += ["渗水点要拍下完整的湿润范围，再近距离记录出水状态。",
+                  "请养护人员 排查附近的接缝和排水设施，查清水源后 再确定处理方案。"]
+        points.append("渗水  /  核查接缝与排水设施，追查水源")
     if not points:
-        cues.append(0)
-        lines += ["建议先整理这次任务的里程、拍摄方向和各相机的采集时间。",
-                  "把没有有效画面的区段单独列出，交给复查人员逐段确认。"]
-        points.append("先核实任务覆盖和观测归属，再安排复查")
-    actions = brief["actions"]
-    if any("标定版本" in a for a in actions):
-        lines.append("根据本次研判记录，还需要补录设备的标定版本。")
+        cues.append(len(lines))
+        lines += ["请把缺少有效画面的区段 单独列入补巡清单。",
+                  "补巡后，逐段对照相机记录和检测结果，核实有无遗漏。"]
+        points.append("复查采集记录和检测结果")
     cues.append(len(lines))
-    if len(focus) < 2:
-        lines += ["复查清单应标明具体位置、责任人和计划复查时间。",
-                  "复拍后，请将原图和新图并排核对，记录无法比较的原因。",
-                  "如果两次记录互相矛盾，保留两份原件，交由复核人员确认。"]
-    cues.append(len(lines)+1)
-    lines += ["最后，请把复核意见和处理结果写回对应档案。",
-              "下一次巡检时，按清单回到原位置，逐项检查处理效果。",
-              "以上就是本次巡检汇报，感谢收看。"]
-    points += ["记录复核意见、责任人和处理结果", "下次巡检回到原位置，逐项核对处理效果"]
-    add("advice", "处理建议与下次巡检", "行动建议", "复测  /  记录  /  跟踪", lines, points)
-    scenes[-1]["screen_lines"] = cues
+    lines += ["下次巡检，请回到这些位置，逐项核对处理效果。",
+              "本次巡检汇报完毕。"]
+    points.append("下一趟巡检  /  回到原位置核查处理效果")
+    add("advice", "处理建议与下次巡检", "行动建议", "养护复查", lines, points)["screen_lines"] = cues
     return scenes

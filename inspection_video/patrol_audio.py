@@ -40,19 +40,70 @@ def _chunks(text):
     yield text
 
 
+def _reading_time(scenes, frames):
+    """Give each view a reading beat after its last complete sentence."""
+    from .broadcast_layout import screen_count
+
+    weights = []
+    for scene in scenes:
+        n = len(scene["lines"])
+        # Match the renderer's screen changes, explicit or evenly spaced.
+        ends = scene.get("screen_lines")
+        if ends:
+            ends = [*ends[1:], n]
+        else:
+            count = min(n, screen_count(scene))
+            ends = [round(i*n/count) for i in range(1, count+1)]
+        weight = 3 if scene.get("photos") and scene["kind"] != "overview" else 1
+        weights.extend(weight if i in ends else 0 for i in range(1, n+1))
+    # Keep the sign-off short. For sparse evidence, share any excess among
+    # sentence boundaries to avoid one long freeze at the end of a slide.
+    if any(weights[:-1]):
+        weights[-1] = 0
+    needed = max(0, 180*RATE - frames)
+    normal = sum(weights)
+    extra = max(0, needed - normal*RATE)
+    slots = len(weights) - (weights[-1] == 0)
+    elapsed = previous = 0
+    for i, weight in enumerate(weights, 1):
+        elapsed += weight
+        end = round((needed-extra)*elapsed/normal + extra*min(i, slots)/slots)
+        yield end - previous
+        previous = end
+
+
 def _speak(scenes, folder, voice, progress):
     if voice != "system":
         from tools.assessment_voice import synthesize
     total = sum(len(scene["lines"]) for scene in scenes)
+    clips = []
+    for scene in scenes:
+        for line in scene["lines"]:
+            spoken = re.sub(r"(?<![\d.])2(?=处|次|条|份|趟|个)", "两", line)
+            # Spaces mark thought groups for Kokoro's prosody within a single
+            # sentence. Never synthesize words separately or add silence here.
+            if voice == "system":
+                data = _windows(spoken.replace(" ", ""), folder)
+            else:
+                data = synthesize(spoken, voice, phrase_spaces=voice == "warm")
+            require(len(data) >= RATE//5 and any(data), "empty_speech")
+            clips.append(data)
+            progress(len(clips) / total, f"正在合成小优播报 {len(clips)}/{total}")
+    return clips
+
+
+def _assemble(scenes, clips):
+    # Lay out the PCM and subtitle cues only once, on the final sample clock.
+    breath, transition = round(.14*RATE), round(.34*RATE)
+    frames = sum(len(c)//2 + breath for c in clips) + len(scenes)*transition
+    holds = _reading_time(scenes, frames)
+    audio = iter(clips)
     output = bytearray()
-    n = 0
     for scene in scenes:
         scene["start"] = len(output)/(2*RATE)
         captions, starts = [], []
         for line in scene["lines"]:
-            spoken = re.sub(r"(?<![\d.])2(?=处|次|条|份|趟|个)", "两", line)
-            data = _windows(spoken, folder) if voice == "system" else synthesize(spoken, voice)
-            require(len(data) >= RATE//5 and any(data), "empty_speech")
+            data = next(audio)
             starts.append(len(output)/(2*RATE))
             parts = list(_chunks(line))
             taken = 0
@@ -62,26 +113,22 @@ def _speak(scenes, folder, voice, progress):
                 captions.append({"text": chunk, "start": (len(output)+first*scale)/(2*RATE),
                                  "end": (len(output)+taken*scale)/(2*RATE)})
             output.extend(data)
-            output.extend(bytes(round(.14*RATE)*2))
-            n += 1
-            progress(n / total, f"正在合成小优播报 {n}/{total}")
-        output.extend(bytes(round(.34*RATE)*2))
+            output.extend(bytes((breath + next(holds))*2))
+        output.extend(bytes(transition*2))
         scene["captions"] = captions
         scene["end"] = len(output)/(2*RATE)
         if scene.get("screen_lines"):
             scene["screen_starts"] = [starts[i] for i in scene["screen_lines"]]
-    return output
+    return output, frames/RATE
 
 
 def _fit(pcm, scenes):
-    # Keep the warm voice's original delivery in range. For unusually short or
-    # long tasks change tempo without transposition, never truncate the report.
+    # Only an unusually long report needs to be sped up.
     duration = len(pcm)/(2*RATE)
-    if 181 <= duration <= 298:
+    if duration <= 298:
         return pcm
     from .broadcast_render import _encoder
-    target = 185 if duration < 181 else 294
-    tempo = duration / target
+    tempo = duration / 294
     cmd = [_encoder(), "-hide_banner", "-loglevel", "error", "-f", "s16le", "-ar", str(RATE),
            "-ac", "1", "-i", "pipe:0", "-af", f"atempo={tempo:.9f}", "-f", "s16le", "pipe:1"]
     adjusted = subprocess.run(cmd, input=pcm, capture_output=True, check=True, timeout=90,
@@ -101,15 +148,15 @@ def narrate(scenes, path, voice="warm", progress=None):
     warning = ""
     with tempfile.TemporaryDirectory(dir=Path(path).parent) as tmp:
         try:
-            pcm = _speak(scenes, Path(tmp), voice, progress)
+            clips = _speak(scenes, Path(tmp), voice, progress)
         except Exception as exc:
             if voice == "system":
                 raise
             warning = f"离线语音不可用，全文改用系统中文语音。{exc}"
             voice = "system"
             progress(0, "正在切换至系统中文语音")
-            pcm = _speak(scenes, Path(tmp), voice, progress)
-    original = len(pcm)/(2*RATE)
+            clips = _speak(scenes, Path(tmp), voice, progress)
+    pcm, original = _assemble(scenes, clips)
     pcm = _fit(pcm, scenes)
     seconds = len(pcm)/(2*RATE)
     require(180 <= seconds <= 299.9, "patrol_duration_out_of_range", str(seconds))

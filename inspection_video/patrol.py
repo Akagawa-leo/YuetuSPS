@@ -69,7 +69,7 @@ def _generate(root, task_id, job, voice, sample, force, update):
                 case["report"] = str(job/"reports"/Path(case["report"]).name)
         brief["sample"] = sample
         scenes = plan_patrol(brief, sample=sample)
-        signature = digest([brief, scenes, voice, "patrol-video-v1"])
+        signature = digest([brief, scenes, voice, "patrol-video-v2"])
         final = job / VIDEO
         if not force and final.is_file() and (job/"manifest.json").is_file():
             try:

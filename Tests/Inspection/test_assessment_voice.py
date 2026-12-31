@@ -13,6 +13,15 @@ class TextEncoder:
 
 
 class NarrationTests(unittest.TestCase):
+    def test_phrase_hints_keep_one_pass_per_sentence(self):
+        text = "先看 右侧16米处的裂缝。可见长度 多了44毫米。"
+        connected = narration_parts(text, TextEncoder, "warm", phrase_spaces=True)
+        self.assertEqual(len(connected), 2)
+        self.assertEqual("".join(map(chr, connected[1][0])), "可见长度 多了四十四毫米。")
+        self.assertGreaterEqual(connected[0][2], .33)
+        default = narration_parts(text, TextEncoder, "warm")
+        self.assertEqual([i for i in connected[0][0] if i != ord(" ")], default[0][0])
+
     def test_sentence_breaks_survive_across_different_reports(self):
         for text, count in (
             ("可见长度的原始差值是正590.3毫米。但两次观测不可比，不能据此判断变化趋势。建议复拍。", 3),

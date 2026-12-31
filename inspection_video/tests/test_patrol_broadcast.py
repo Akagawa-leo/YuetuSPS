@@ -53,10 +53,11 @@ class BroadcastTests(unittest.TestCase):
     def test_empty_first_and_unassociated_trips(self):
         empty = self.story(self.task(1, []))
         self.assertFalse(any(s["photos"] for s in empty))
-        self.assertIn("没有形成可统计", "".join(empty[0]["lines"]))
+        self.assertIn("还没有可确认的病害记录", "".join(empty[0]["lines"]))
         fresh = self.story(self.task(2, [("A", "seepage", None)]))
         self.assertNotIn("timeline", [s["kind"] for s in fresh])
         self.assertIn("面积未测", str(fresh))
+        self.assertNotIn("核对两期测量条件", str(fresh))
         review = self.story(self.task(3, [(None, "crack", 50), (None, "seepage", None)]))
         self.assertIn("裂缝有1条，渗水有1条", "".join(review[0]["lines"]))
         self.assertEqual(review[0]["stats"][2]["value"], "待核")
@@ -74,9 +75,28 @@ class BroadcastTests(unittest.TestCase):
         for s in timelines:
             self.assertEqual([p["date"] for p in s["photos"]], ["2026-01-01", "2026-01-02", "2026-01-03"])
             self.assertIsNone(s["photos"][1]["path"])
-        self.assertIn("多25毫米", str(scenes))
+        self.assertIn("多了25毫米", str(scenes))
         self.assertIn("目前没有面积测量值", str(scenes))
         self.assertNotIn("确认恶化0处", str(scenes))
+
+    def test_report_focuses_on_evidence_not_archive_procedure(self):
+        for d in range(1, 4):
+            self.task(d, [("A", "crack", 100+d), ("B", "water", None)])
+        task = self.task(4, [("A", "crack", 115), ("B", "water", None),
+                             ("C", "crack", 124), ("D", "crack", 35)])
+        scenes = self.story(task, sample=True)
+        script = "".join("".join(s["lines"]) for s in scenes).replace(" ", "")
+        for phrase in ("多次拍到", "合并统计", "建档日期", "新建了", "任务确认数", "我们把后续工作"):
+            self.assertNotIn(phrase, script)
+        self.assertIn("裂缝3处，渗水1处", script)
+        self.assertIn("多了12毫米", script)
+        self.assertLess(len(script), 800)
+        gallery, = (s for s in scenes if s["kind"] == "gallery")
+        self.assertEqual([p["observation_id"] for p in gallery["photos"]], ["obs4-2", "obs4-3"])
+        timeline = next(s for s in scenes if s["kind"] == "timeline")
+        self.assertEqual(timeline["screen_lines"], [0, 1, 2, 3])
+        for reading in ("101毫米", "102毫米", "103毫米", "115毫米"):
+            self.assertEqual(script.count(reading), 1)
 
     def test_caption_clock_and_three_to_five_minutes(self):
         scenes = self.story(self.task(1, []))
@@ -98,7 +118,7 @@ class BroadcastTests(unittest.TestCase):
                 self.assertLess(cue["start"], cue["end"])
                 previous = cue["end"]
             previous = s["end"]
-        self.assertEqual(scenes[-1]["captions"][-1]["text"], "以上就是本次巡检汇报，感谢收看。")
+        self.assertEqual(scenes[-1]["captions"][-1]["text"], "本次巡检汇报完毕。")
 
     def test_task_refresh_reuses_identical_report_and_rebuilds_for_review(self):
         self.task(1, [("A", "crack", 105)])
@@ -107,8 +127,9 @@ class BroadcastTests(unittest.TestCase):
 
         def speech(scenes, wav, voice, progress):
             wav.write_bytes(b"audio")
+            step = 200 / len(scenes)
             for i, scene in enumerate(scenes):
-                scene.update(start=i*30, end=(i+1)*30)
+                scene.update(start=i*step, end=(i+1)*step)
             return {"voice": voice}
 
         def video(scenes, wav, output, progress):

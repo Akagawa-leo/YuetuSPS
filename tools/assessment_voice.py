@@ -43,11 +43,11 @@ def spoken_numbers(text):
     return re.sub(r"[0-9]+(?:\.[0-9]+)?", convert, text)
 
 
-def sentences(text):
+def sentences(text, *, phrase_spaces=False):
     """Keep signs, decimal values and the accompanying units together."""
     text = text.translate(str.maketrans(",;:?!", "，；：？！"))
     for i, sentence in enumerate(re.split(r"[。！？；\n]+|\.(?![0-9])", text)):
-        sentence = re.sub(r"\s+", "", sentence).strip("，")
+        sentence = re.sub(r"\s+", " " if phrase_spaces else "", sentence).strip("， ")
         if not sentence:
             continue
         if sentence.startswith("建议"):
@@ -75,7 +75,7 @@ class Mandarin:
         for line in (folder / "lexicon-zh.txt").read_text(encoding="utf-8").splitlines():
             word, *phones = line.split()
             self.lexicon[word] = phones
-        self.lexicon.update({"，": [","], "。": ["."], "、": [","], "：": [":"]})
+        self.lexicon.update({"，": [","], "。": ["."], "、": [","], "：": [":"], " ": [" "]})
         # Contextual readings absent from the model's general-purpose lexicon.
         self.lexicon.update({
             "一处": ["ㄧ", "2", "ㄔ", "ㄨ", "4"],
@@ -103,14 +103,14 @@ class Mandarin:
         return ids
 
 
-def narration_parts(text, encoder, voice):
+def narration_parts(text, encoder, voice, *, phrase_spaces=False):
     # Render each complete sentence in one pass. Inter-sentence breaths are
     # added only after processing the audio and cannot be shortened by it.
-    lines = list(sentences(text))
+    lines = list(sentences(text, phrase_spaces=phrase_spaces))
     parts = []
     for i, (line, speed, pause) in enumerate(lines):
         if voice == "warm":
-            speed = min(speed, 1.05)
+            speed = min(speed + .02, 1.08)
             # trim() leaves another 105 ms around each join.
             pause = max(pause, .33) if i + 1 < len(lines) else .16
         parts.append((encoder.encode(line), speed, pause))
@@ -128,7 +128,7 @@ def smooth_pauses(samples, ids, durations, tokens):
     punctuation = starts[np.isin(ids, [tokens["."], tokens[","], tokens[":"]])]
     window = MODEL_RATE // 200  # 5 ms
     frames = samples[:len(samples) // window * window].reshape(-1, window)
-    quiet = np.mean(frames ** 2, axis=1) < .003 ** 2
+    quiet = np.mean(frames ** 2, axis=1) < .0045 ** 2
     gaps = np.flatnonzero(np.diff(np.r_[False, quiet, False])).reshape(-1, 2)
     fade = np.linspace(0, 1, window, dtype=np.float32)
 
@@ -136,13 +136,13 @@ def smooth_pauses(samples, ids, durations, tokens):
     pieces = []
     cursor = 0
     for first, last in gaps:
-        if first == 0 or last == len(quiet) or (last - first) * 5 <= 55:
+        if first == 0 or last == len(quiet) or (last - first) * 5 <= 50:
             continue
         begin, end = first * window, last * window
         if np.any((punctuation >= begin - margin) & (punctuation <= end + margin)):
             continue
-        # Keep at least 20 ms at each end and vary the gap with the delivery.
-        cut = round(.85 * (end - begin - .045 * MODEL_RATE))
+        # Leave the consonant release intact. Crossfade only inside the quiet span.
+        cut = round(.82 * (end - begin - .032 * MODEL_RATE))
         left = (begin + end - cut - window) // 2
         right = left + cut
         pieces.append(samples[cursor:left])
@@ -158,7 +158,7 @@ def voice_style(styles, voice, length):
         # conditioning with a more connected reading of the same length.
         style = style.copy()
         steady = styles[VOICES["steady"], length-1:length]
-        style[:, 128:] = .58 * style[:, 128:] + .42 * steady[:, 128:]
+        style[:, 128:] = .08 * style[:, 128:] + .92 * steady[:, 128:]
     return style
 
 
@@ -189,10 +189,10 @@ def _engine():
     return encoder, styles, session
 
 
-def synthesize(text, voice):
+def synthesize(text, voice, *, phrase_spaces=False):
     """Return mono signed 16-bit PCM at RATE, including natural sentence pauses."""
     encoder, styles, session = _engine()
-    parts = narration_parts(text, encoder, voice)
+    parts = narration_parts(text, encoder, voice, phrase_spaces=phrase_spaces)
     if not parts:
         raise ValueError("empty narration")
     audio = [np.zeros(1920, np.float32)]
